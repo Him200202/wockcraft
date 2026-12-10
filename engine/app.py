@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.5'
+VERSION = '1.0.6'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -420,6 +420,14 @@ def preview_entity_experimental(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
 
+def addon_catalog():
+    path = ROOT / 'ADDON-CATALOG.md'
+    entries = moblab.parse_addon_catalog(path.read_text()) if path.exists() else []
+    return {'entries': entries,
+            'guidance': 'Download the .mcaddon/.mcpack from the source link, '
+                        'then Mobs tab -> Attach addon / texture pack -> '
+                        'Preview -> Send to Xbox. Backup is made first.'}
+
 def catalog():
     path = ROOT / 'WORLD-CATALOG.md'
     entries = moblab.parse_catalog(path.read_text()) if path.exists() else []
@@ -607,6 +615,8 @@ class Handler(BaseHTTPRequestHandler):
                               [('Cache-Control', 'private, no-store')])
         if path == '/api/catalog':
             return self._send(200, catalog())
+        if path == '/api/addon-catalog':
+            return self._send(200, addon_catalog())
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/state':

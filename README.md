@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.5 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.6 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -51,6 +51,8 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   only until the native route is verified. Backup + Send to Xbox confirmation will
   gate any future experimental write; nothing experimental writes
   silently.
+- Addon catalog in-app from ADDON-CATALOG.md (mob mods, furniture,
+  guns, vehicles, magic, QoL): source link per addon, attach via Mobs tab.
 - World catalog in-app from WORLD-CATALOG.md: categories, creator
   credit, official source links, download-fresh-per-job guidance.
   No .mcworld files bundled or hosted.

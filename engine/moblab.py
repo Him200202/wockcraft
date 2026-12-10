@@ -261,6 +261,17 @@ def edit_actor(root, health=None, custom_name=None):
     return changes
 
 # ---------------------------------------------------------------- catalog
+def parse_addon_catalog(text):
+    entries, category = [], ''
+    for line in text.splitlines():
+        if line.startswith('### '):
+            category = line[4:].strip(); continue
+        m = re.match(r'^\d+\.\s+(.+?)\s+—\s+(.+?)\s+—\s+(https?://\S+)$', line.strip())
+        if m:
+            entries.append({'name': m.group(1), 'detail': m.group(2),
+                            'url': m.group(3), 'category': category})
+    return entries
+
 def parse_catalog(text):
     """Parse WORLD-CATALOG.md numbered entries -> [{name, creator, category,
     url, terms}]. Catalog links out; .mcworld files are never bundled/hosted."""

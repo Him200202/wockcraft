@@ -5690,12 +5690,12 @@ main>*{margin-block:0;min-width:0}
 body{background:#000}
 
 .field .name .field-ico{width:1.75rem;height:1.75rem;object-fit:contain;image-rendering:pixelated;vertical-align:-.55rem;margin-inline-end:.55rem}
-.kit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:var(--sg-space-3);margin-top:var(--sg-space-4)}
-.kit-card{display:grid;gap:.6rem;align-content:start;text-align:start;padding:var(--sg-space-4);border:1px solid var(--sg-line-1);border-radius:var(--sg-radius-sm);background:var(--sg-surface-3,transparent);color:inherit;font:inherit;cursor:pointer}
+.kit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr));gap:var(--sg-space-3);margin-top:var(--sg-space-4)}
+.kit-card{display:grid;gap:.6rem;align-content:start;min-width:0;overflow:hidden;box-sizing:border-box;text-align:start;padding:var(--sg-space-4);border:1px solid var(--sg-line-1);border-radius:var(--sg-radius-sm);background:var(--sg-surface-3,transparent);color:inherit;font:inherit;cursor:pointer}
 .kit-card:hover{border-color:var(--sg-line-2)}
 .kit-card[aria-pressed="true"]{border-color:var(--sg-coral);box-shadow:inset 0 0 0 1px var(--sg-coral)}
 .kit-name{font-weight:600}
-.kit-items{display:flex;flex-wrap:wrap;gap:.35rem}
+.kit-items{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
 .kit-item{position:relative;width:2.75rem;height:2.75rem;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:rgb(255 255 255/.04)}
 .kit-item img{width:100%;height:100%;object-fit:contain;display:block;padding:.2rem;box-sizing:border-box;image-rendering:pixelated}
 .kit-item b{position:absolute;right:.2rem;bottom:.05rem;font-size:.72rem;text-shadow:0 1px 2px #000}
@@ -5810,7 +5810,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.5. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.5</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.6. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.6</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5964,6 +5964,9 @@ body{background:#000}
 <div class="section-head"><h2>World catalog</h2><p id="catalogGuidance"></p></div>
 <div class="fields"><div class="field"><span class="name">Category</span><div class="inputs"><select id="catalogCat"><option value="">All</option></select></div></div></div>
 <div id="catalogList"></div>
+<div class="section-head"><h2>Addon catalog</h2><p id="addonGuidance"></p></div>
+<div class="fields"><div class="field"><span class="name">Category</span><div class="inputs"><select id="addonCat"><option value="">All</option></select></div></div></div>
+<div id="addonList"></div>
 </section>
 
 <section class="tab-panel" id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden>
@@ -6008,7 +6011,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.5</span></span>
+      <span class="foot-actions"><span id="version">v1.0.6</span></span>
     </div>
   </footer>
 <script>
@@ -6068,7 +6071,15 @@ async function loadCatalog(){const j=await (await fetch('/api/catalog')).json();
  const render=()=>{const cat=$('catalogCat').value;
   $('catalogList').innerHTML=j.entries.filter(e=>!cat||e.category===cat).map(e=>
    '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.creator+' · '+e.category+'<br>'+e.detail+' · '+e.terms+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Official creator page</a></span></div>').join('')};
- $('catalogCat').onchange=render;render()}
+ $('catalogCat').onchange=render;render();
+ const a=await (await fetch('/api/addon-catalog')).json();
+ $('addonGuidance').textContent=a.guidance;
+ const acats=[...new Set(a.entries.map(e=>e.category))];
+ $('addonCat').innerHTML='<option value="">All</option>'+acats.map(c=>'<option>'+c+'</option>').join('');
+ const arender=()=>{const cat=$('addonCat').value;
+  $('addonList').innerHTML=a.entries.filter(e=>!cat||e.category===cat).map(e=>
+   '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.category+'<br>'+e.detail+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Download addon</a></span></div>').join('')};
+ $('addonCat').onchange=arender;arender()}
 let catalogLoaded=false;
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);

@@ -89,6 +89,13 @@ class CatalogTests(unittest.TestCase):
         self.assertGreaterEqual(len(entries), 20)
         self.assertTrue(all(e['url'].startswith('http') for e in entries))
         self.assertTrue(any('Parkour' in e['category'] for e in entries))
+    def test_parse_addon_catalog(self):
+        text = (Path(__file__).resolve().parent.parent / 'ADDON-CATALOG.md').read_text()
+        entries = moblab.parse_addon_catalog(text)
+        self.assertGreaterEqual(len(entries), 15)
+        self.assertTrue(all(e['url'].startswith('http') for e in entries))
+        cats = {e['category'] for e in entries}
+        self.assertTrue({'Mob mods','Furniture','Guns','Vehicles','Magic','QoL'} <= cats)
 
 class InventoryAchievementTests(unittest.TestCase):
     def test_inventory_preset(self):

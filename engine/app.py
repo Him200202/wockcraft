@@ -38,14 +38,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'etag': None, 'container': None, 'level_atom': None, 'edited': None}
 
 try:
-    from . import minecraft, updater
+    from . import minecraft, moblab, updater, worldtools
     from .xbox_cloud import discovery, native_bridge
     from .xbox_cloud.common import ToolError, canonical, require_minecraft, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import minecraft, updater
+    from engine import minecraft, moblab, updater, worldtools
     from engine.xbox_cloud import discovery, native_bridge
     from engine.xbox_cloud.common import ToolError, canonical, require_minecraft, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -191,6 +191,7 @@ def preview_import(data_b64):
         raise ToolError('Import file is over 200 MB. Nothing was uploaded.')
     files = minecraft.read_mcworld(raw)
     SESSION['import_files'] = files
+    SESSION['pending_files'] = files
     summary = minecraft.world_summary(files['level.dat'])
     return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
 
@@ -200,7 +201,7 @@ def send_import(confirm):
     targets an existing world container, with its backup already made."""
     if confirm != 'UPLOAD':
         raise ToolError('Type UPLOAD to replace this world with the imported one. Nothing was uploaded.')
-    storage, manifest, files = SESSION['storage'], SESSION['manifest'], SESSION.get('import_files')
+    storage, manifest, files = SESSION['storage'], SESSION['manifest'], SESSION.get('pending_files') or SESSION.get('import_files')
     if not storage or not files or not SESSION.get('container'):
         raise ToolError('Download a world and choose an import file first. Nothing was uploaded.')
     if not STATE.get('backup'):
@@ -240,6 +241,149 @@ def send_import(confirm):
             try: storage.release_lock(uploaded=updated)
             except Exception: pass
 
+def preview_moblab(body):
+    if body.get('preset') == 'buffed_boss' and not body.get('experimental_ack'):
+        raise ToolError('Buffed boss pack is [experimental]; tick the '
+                        'experimental acknowledgement first. Nothing was uploaded.')
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; Mob Lab refused.')
+    pack_data = None
+    if body.get('pack_data'):
+        try:
+            pack_data = base64.b64decode(body['pack_data'], validate=True)
+        except Exception:
+            raise ToolError('Pack file could not be read. Nothing was uploaded.')
+    try:
+        new_files, changes = moblab.apply_mob_preset(
+            files, body.get('preset', ''), pack_data=pack_data,
+            boss_health=body.get('boss_health', 1000),
+            boss_damage=body.get('boss_damage', 25))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    SESSION['pending_files'] = new_files
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'files': len(new_files)}
+
+def preview_entity_experimental(body):
+    if not body.get('experimental_ack'):
+        raise ToolError('Direct mob/entity editing is [experimental]; tick '
+                        'the experimental acknowledgement first. Nothing was uploaded.')
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; [experimental] '
+                        'direct mob/entity editing refused.')
+    try:
+        return {'preview': moblab.experimental_entity_preview(
+            health=body.get('health'), custom_name=body.get('custom_name'))}
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+
+def catalog():
+    path = ROOT / 'WORLD-CATALOG.md'
+    entries = moblab.parse_catalog(path.read_text()) if path.exists() else []
+    return {'entries': entries,
+            'guidance': 'Download fresh from the official creator page per job, '
+                        'credit the creator, charge for the import service only. '
+                        'Wockcraft does not bundle or host .mcworld files. '
+                        'Check terms before a paid job; non-commercial worlds '
+                        'need creator permission.'}
+
+def rescue(body):
+    if body.get('action') == 'chunk_reset_plan' and not body.get('experimental_ack'):
+        raise ToolError('Chunk reset is [experimental]; tick the '
+                        'experimental acknowledgement first. Nothing was uploaded.')
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    action = body.get('action', 'report')
+    try:
+        if action == 'report':
+            return {'report': worldtools.rescue_report(files),
+                    'death': worldtools.death_location(files),
+                    'seed': worldtools.seed_info(files)}
+        if action == 'teleport_spawn':
+            if not STATE.get('backup'):
+                raise ToolError('No backup exists; rescue refused.')
+            new_files, changes = worldtools.teleport_player_to_spawn(files)
+            SESSION['pending_files'] = new_files
+            STATE.update(stage='send', changes=changes)
+            return {'changes': changes}
+        if action == 'chunk_reset_plan':
+            if not body.get('experimental_ack'):
+                raise ToolError('Chunk reset is [experimental]; tick the '
+                                'experimental acknowledgement first. Nothing was uploaded.')
+            if not STATE.get('backup'):
+                raise ToolError('No backup exists; [experimental] chunk reset refused.')
+            return {'plan': worldtools.chunk_reset_plan(
+                body.get('x', 0), body.get('z', 0),
+                body.get('dimension', 0), body.get('radius', 0))}
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    raise ToolError('Unknown rescue action.')
+
+def list_backups():
+    base = DATA / 'backups'
+    out = []
+    if base.exists():
+        for d in sorted(base.iterdir(), reverse=True):
+            if d.is_dir():
+                meta = {}
+                try:
+                    meta = json.loads((d / 'backup.json').read_text())
+                except Exception:
+                    pass
+                out.append({'name': d.name, 'container': meta.get('container'),
+                            'created': meta.get('created'),
+                            'atoms': len(meta.get('atoms') or {})})
+    return {'backups': out,
+            'note': 'Backups are dated and made automatically on every '
+                    'download; snapshot makes another dated copy. Wockcraft '
+                    'cannot run scheduled backups while closed.'}
+
+def snapshot_backup():
+    files = SESSION.get('files')
+    if not files or not SESSION.get('container'):
+        raise ToolError('Download a world first.')
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    backup = DATA / 'backups' / (stamp + '-snapshot-' +
+             SESSION['container'].replace(',', '_').replace('/', '_'))
+    backup.mkdir(parents=True, exist_ok=False)
+    inventory = {}
+    for name, data in files.items():
+        (backup / name.replace('/', '__').replace('\\', '__')).write_bytes(data)
+        inventory[name] = {'size': len(data), 'sha256': sha(data)}
+    (backup / 'backup.json').write_text(json.dumps(
+        {'container': SESSION['container'], 'etag': SESSION.get('etag'),
+         'atoms': inventory, 'created': stamp}, indent=2))
+    return {'backup': str(backup)}
+
+def restore_preview(name):
+    """Load a dated backup as pending files; send still needs typed UPLOAD
+    and replaces the currently downloaded world container."""
+    if not SESSION.get('container') or not SESSION.get('storage'):
+        raise ToolError('Sign in and download the target world first.')
+    if not STATE.get('backup'):
+        raise ToolError('No fresh backup of the target world; restore refused.')
+    safe = Path(str(name)).name
+    folder = DATA / 'backups' / safe
+    if not folder.is_dir():
+        raise ToolError('Backup not found.')
+    try:
+        meta = json.loads((folder / 'backup.json').read_text())
+        files = {atom: (folder / atom.replace('/', '__')).read_bytes()
+                 for atom in (meta.get('atoms') or {})}
+    except Exception:
+        raise ToolError('Backup is incomplete; restore refused.')
+    try:
+        minecraft.validate_world_files(files)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    SESSION['pending_files'] = files
+    STATE.update(stage='send', changes=['Restore backup ' + safe])
+    return {'changes': STATE['changes'], 'files': len(files)}
+
 def public_state():
     return {**STATE, 'version': VERSION, 'update': UPDATER.public()}
 
@@ -273,6 +417,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Disposition', 'attachment; filename="wockcraft-world.mcworld"')
             self.send_header('Content-Length', str(len(data)))
             self.end_headers(); self.wfile.write(data); return
+        if path == '/api/catalog':
+            return self._send(200, catalog())
+        if path == '/api/backups':
+            return self._send(200, list_backups())
         if path == '/api/state':
             return self._send(200, public_state())
         return self._send(404, {'error': 'not found'})
@@ -291,6 +439,13 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/send': result = send_back(body.get('confirm', ''))
                 elif path == '/api/import/preview': result = preview_import(body.get('data', ''))
                 elif path == '/api/import/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/moblab/preview': result = preview_moblab(body)
+                elif path == '/api/moblab/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)
+                elif path == '/api/rescue': result = rescue(body)
+                elif path == '/api/rescue/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/backups/snapshot': result = snapshot_backup()
+                elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''))
                 elif path == '/api/update/check':
                     UPDATER.check_now(); result = {'update': UPDATER.public()}
                 elif path == '/api/update/install':

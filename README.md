@@ -30,3 +30,35 @@ GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
 (C# WebView2 shell + engine). Tag v1.0.0 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
+
+## Mob Lab, catalog, inventory, rescue (post-1.0.0, unreleased)
+- Mob Lab: attach behavior/resource packs (.mcpack/.mcaddon, manifest
+  uuid/version validated, world_*_packs.json updated), presets passive
+  mobs / no hostile spawns / buffed boss pack [experimental]. Packs
+  disable achievements. Backup + typed UPLOAD unchanged; [experimental]
+  options need the experimental acknowledgement checkbox first.
+- Direct mob/entity editing [experimental]: actors live in Mojang
+  LevelDB (`actorprefix`/`digp` keys, NBT values). Entity NBT helpers
+  are implemented and tested, but writing LevelDB safely needs the
+  native leveldb-mcpe route — pure-Python writing is not shipped
+  (corruption risk), so this is experimental dry-run/preview only with
+  a clear warning. Same for chunk reset [experimental]: dry-run plan
+  only until the native route is verified. Backup + typed UPLOAD will
+  gate any future experimental write; nothing experimental writes
+  silently.
+- World catalog in-app from WORLD-CATALOG.md: categories, creator
+  credit, official source links, download-fresh-per-job guidance.
+  No .mcworld files bundled or hosted.
+- Inventory presets (starter kit, enchanted gear, spawn eggs, builder
+  blocks) when player data is in level.dat; skipped plainly when it
+  lives in LevelDB. Achievement grey area warning + acknowledgement.
+- Achievements re-enable: clears hasBeenLoadedInCreative/commands
+  flags. UNPROVEN until live test; Xbox may track it server-side.
+- World rescue: health checks, stuck-player teleport to spawn,
+  death-location read where recorded, seed info + external seed-map
+  viewer guidance (no fake biome rendering).
+- Backups manager: dated backups list, snapshot, restore preview
+  (typed UPLOAD to send). Automatic backup on every download;
+  scheduled backups cannot run while the app is closed.
+- Not built by design: customer portal, cross-platform export
+  (existing .mcworld export stays as-is).

@@ -40,12 +40,46 @@ input[type=text],input[type=number],select{background:#000;color:#fff;border:1px
 <label class="opt"><input type="checkbox" id="fall_damage_off"> Fall damage off</label>
 <label class="opt"><input type="checkbox" id="full_health"> Full health (if player data is in level.dat)</label>
 <label class="opt">XP level <input type="number" id="xp_level" min="0" max="10000" placeholder="Keep"></label>
+<label class="opt">Inventory preset <select id="inventory_preset"><option value="">None</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option></select></label>
+<label class="opt"><input type="checkbox" id="achievements_reenable"> Re-enable achievements (UNPROVEN, live test needed)</label>
+<p class="err">Survival worlds: achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
+<label class="opt"><input type="checkbox" id="risk_ack"> I understand the achievement risk</label>
 <button class="primary" id="preview">Preview edits</button><ul id="changes"></ul>
 <p><a href="/api/export"><button class="ghost" type="button">Export world (.mcworld)</button></a></p>
 <p class="muted">Import replaces this downloaded world (backup already made). New-world creation in Xbox cloud is unproven, so import targets an existing world.</p>
 <input type="file" id="importFile" accept=".mcworld,.zip"> <button class="ghost" id="importPreview">Check import file</button>
 <p class="muted" id="importInfo"></p>
 <input type="text" id="importConfirm" placeholder="UPLOAD"> <button class="primary" id="importSend">Import + replace world</button></div>
+<div class="card" id="mobCard" hidden><h2>Mob Lab</h2>
+<p class="muted">Custom mobs via behavior/resource packs, plus mob presets. Packs disable achievements. Backup is already made; sending still needs typed UPLOAD.</p>
+<label class="opt">Preset <select id="mob_preset"><option value="passive_mobs">Passive mobs (peaceful)</option><option value="no_hostile_spawns">No hostile spawns (spawning off)</option><option value="buffed_boss">Buffed boss pack [experimental]</option><option value="custom_pack">Attach addon / texture pack (.mcpack/.mcaddon)</option></select></label>
+<label class="opt">Boss health <input type="number" id="boss_health" value="1000"></label>
+<label class="opt">Boss damage <input type="number" id="boss_damage" value="25"></label>
+<p class="err">Direct mob/entity editing [experimental]: preview only until the native LevelDB route is verified — Wockcraft will not risk corrupting a world with pure-Python LevelDB writes. Backup is already made; any future experimental write will still need typed UPLOAD.</p>
+<label class="opt"><input type="checkbox" id="experimental_ack"> I understand [experimental] features can break a world / disable achievements and I have a backup</label>
+<label class="opt">Direct mob health [experimental] <input type="number" id="entity_health" placeholder="Keep"></label>
+<label class="opt">Direct mob name [experimental] <input type="text" id="entity_name" placeholder="Keep"></label>
+<button class="ghost" id="entityPreview">Preview direct mob edit [experimental] (dry run)</button>
+<input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"> <button class="ghost" id="mobPreview">Preview Mob Lab</button>
+<ul id="mobChanges"></ul>
+<input type="text" id="mobConfirm" placeholder="UPLOAD"> <button class="primary" id="mobSend">Send Mob Lab world</button></div>
+<div class="card" id="rescueCard" hidden><h2>World rescue + seed</h2>
+<button class="ghost" id="rescueReport">Run rescue checks</button>
+<button class="ghost" id="teleportSpawn">Teleport player to spawn</button>
+<div id="rescueOut" class="muted"></div>
+<p class="err">Chunk reset [experimental] is dry-run/preview only: chunk data lives in Mojang LevelDB and safe writing needs the native route, so Wockcraft will not risk corrupting a world.</p>
+<label class="opt">Chunk X <input type="number" id="chunkX" value="0"> Z <input type="number" id="chunkZ" value="0"> radius <input type="number" id="chunkR" value="0" min="0" max="16"></label>
+<label class="opt"><input type="checkbox" id="chunk_experimental_ack"> I understand chunk reset [experimental] is preview only and I have a backup</label>
+<button class="ghost" id="chunkPlan">Chunk reset plan [experimental] (dry run)</button>
+<input type="text" id="rescueConfirm" placeholder="UPLOAD"> <button class="primary" id="rescueSend">Send rescue world</button></div>
+<div class="card"><h2>Backups</h2><p class="muted" id="backupNote"></p>
+<button class="ghost" id="snapshot">Snapshot downloaded world</button>
+<button class="ghost" id="listBackups">List dated backups</button>
+<div id="backupList"></div>
+<input type="text" id="restoreConfirm" placeholder="UPLOAD"> <button class="primary" id="restoreSend">Send restored world</button></div>
+<div class="card"><h2>World catalog</h2><p class="muted" id="catalogGuidance"></p>
+<label class="opt">Category <select id="catalogCat"><option value="">All</option></select></label>
+<div id="catalogList"></div></div>
 <div class="card" id="sendCard" hidden><h2>Send back</h2>
 <p class="muted">A timestamped backup was made before editing. Type UPLOAD to send the edited world to Xbox cloud.</p>
 <input type="text" id="confirm" placeholder="UPLOAD"> <button class="primary" id="send">Send back</button>
@@ -62,11 +96,13 @@ async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'
  const j=await r.json(); if(!r.ok){$('error').textContent=j.error||'Failed'; throw new Error(j.error)} $('error').textContent=''; return j}
 function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
  if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
- if(s.selected){$('editCard').hidden=false;$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup}}
+ if(s.selected){$('editCard').hidden=false;$('mobCard').hidden=false;$('rescueCard').hidden=false;$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup}}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
  $('worlds').innerHTML=j.worlds.map(w=>'<p><button class="ghost" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download + backup: '+w.displayName+'</button></p>').join('');
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state)})};
-$('preview').onclick=async()=>{const o={gamemode:$('gamemode').value||undefined};
+$('preview').onclick=async()=>{const risky=$('enable_cheats').checked||$('gamemode').value==='creative'||$('inventory_preset').value||$('achievements_reenable').checked;
+ if(risky&&!$('risk_ack').checked){$('error').textContent='Tick the achievement-risk box first.';return}
+ const o={gamemode:$('gamemode').value||undefined,inventory_preset:$('inventory_preset').value||undefined,achievements_reenable:$('achievements_reenable').checked};
  ['enable_cheats','keep_inventory','set_time_day','clear_weather','show_coordinates','mob_griefing_off','fall_damage_off','full_health'].forEach(k=>o[k]=$(k).checked);
  if($('xp_level').value!=='')o.xp_level=Number($('xp_level').value);
  const j=await api('/api/edit',{options:o});$('changes').innerHTML=j.changes.map(c=>'<li>'+c+'</li>').join('');$('sendCard').hidden=false;showState(j.state)};
@@ -77,6 +113,47 @@ $('importPreview').onclick=async()=>{const f=$('importFile').files[0];if(!f)retu
 $('importSend').onclick=async()=>{const j=await api('/api/import/send',{confirm:$('importConfirm').value});
  $('importInfo').textContent='Imported and verified. Backup kept at '+j.backup;showState(j.state)};
 $('send').onclick=async()=>{const j=await api('/api/send',{confirm:$('confirm').value});$('done').textContent='Sent and verified. Backup kept at '+j.backup;showState(j.state)};
+$('mobPreview').onclick=async()=>{let pack_data;
+ if($('mob_preset').value==='custom_pack'){const f=$('packFile').files[0];if(!f)return;
+  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));pack_data=btoa(bin)}
+ if($('mob_preset').value==='buffed_boss'&&!$('experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
+ const j=await api('/api/moblab/preview',{preset:$('mob_preset').value,pack_data,experimental_ack:$('experimental_ack').checked,boss_health:Number($('boss_health').value),boss_damage:Number($('boss_damage').value)});
+ $('mobChanges').innerHTML=j.changes.map(c=>'<li>'+c+'</li>').join('');showState(j.state)};
+$('mobSend').onclick=async()=>{const j=await api('/api/moblab/send',{confirm:$('mobConfirm').value});
+ $('mobChanges').innerHTML='<li>Sent and verified. Backup kept at '+j.backup+'</li>';showState(j.state)};
+async function loadCatalog(){const j=await (await fetch('/api/catalog')).json();
+ $('catalogGuidance').textContent=j.guidance;
+ const cats=[...new Set(j.entries.map(e=>e.category))];
+ $('catalogCat').innerHTML='<option value="">All</option>'+cats.map(c=>'<option>'+c+'</option>').join('');
+ const render=()=>{const cat=$('catalogCat').value;
+  $('catalogList').innerHTML=j.entries.filter(e=>!cat||e.category===cat).map(e=>
+   '<p><b>'+e.name+'</b> — '+e.creator+' · '+e.category+'<br><span class="muted">'+e.detail+' · '+e.terms+'</span><br><a href="'+e.url+'" target="_blank" rel="noopener">Official creator page</a></p>').join('')};
+ $('catalogCat').onchange=render;render()}
+loadCatalog();
+$('rescueReport').onclick=async()=>{const j=await api('/api/rescue',{action:'report'});
+ $('rescueOut').innerHTML=j.report.checks.map(c=>'<p>'+(c.ok?'✓':'✗')+' '+c.name+': '+c.detail+'</p>').join('')
+ +'<p>Death location: '+(j.death.found?j.death.position.join(', '):j.death.detail)+'</p>'
+ +'<p>Seed: '+j.seed.seed+' · <a href="'+j.seed.viewer+'" target="_blank" rel="noopener">Seed map viewer</a><br>'+j.seed.guidance+'</p>'};
+$('teleportSpawn').onclick=async()=>{const j=await api('/api/rescue',{action:'teleport_spawn'});
+ $('rescueOut').textContent=j.changes.join(' ')+' Type UPLOAD to send.';showState(j.state)};
+$('entityPreview').onclick=async()=>{if(!$('experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
+ const j=await api('/api/moblab/entity-preview',{experimental_ack:true,health:$('entity_health').value===''?undefined:Number($('entity_health').value),custom_name:$('entity_name').value||undefined});
+ $('mobChanges').innerHTML=j.preview.changes.map(c=>'<li>'+c+'</li>').join('')+'<li>'+j.preview.warning+'</li>'};
+$('chunkPlan').onclick=async()=>{if(!$('chunk_experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
+ const j=await api('/api/rescue',{action:'chunk_reset_plan',experimental_ack:true,x:Number($('chunkX').value),z:Number($('chunkZ').value),radius:Number($('chunkR').value)});
+ $('rescueOut').textContent=j.plan.count+' chunks planned. '+j.plan.feasibility};
+$('rescueSend').onclick=async()=>{const j=await api('/api/rescue/send',{confirm:$('rescueConfirm').value});
+ $('rescueOut').textContent='Sent and verified. Backup kept at '+j.backup;showState(j.state)};
+$('snapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');
+ $('backupNote').textContent='Snapshot saved: '+j.backup};
+$('listBackups').onclick=async()=>{const j=await (await fetch('/api/backups')).json();
+ $('backupNote').textContent=j.note;
+ $('backupList').innerHTML=j.backups.map(b=>'<p>'+b.name+' · '+(b.container||'')+' <button class="ghost" data-restore="'+b.name+'">Restore preview</button></p>').join('');
+ document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=async()=>{
+  const r=await api('/api/backups/restore',{name:btn.dataset.restore});
+  $('backupNote').textContent=r.changes.join(' ')+' Type UPLOAD to send.';showState(r.state)})};
+$('restoreSend').onclick=async()=>{const j=await api('/api/rescue/send',{confirm:$('restoreConfirm').value});
+ $('backupNote').textContent='Restored and verified. Backup kept at '+j.backup;showState(j.state)};
 $('updateBtn').onclick=async()=>{const j=await api('/api/update/check');showState(j.state)};
 $('installUpdate').onclick=()=>api('/api/update/install');
 $('rollback').onclick=()=>api('/api/update/rollback');

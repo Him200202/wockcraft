@@ -138,6 +138,10 @@ GAMERULES = {  # option key -> (level.dat tag, value when enabled)
     "tnt_explodes_off": ("tntExplodes", 0),
     "show_coordinates": ("showCoordinates", 1),
     "natural_regeneration": ("naturalRegeneration", 1),
+    "mob_spawning_off": ("doMobSpawning", 0),
+    "mob_loot_off": ("doMobLoot", 0),
+    "entity_drops_off": ("doEntityDrops", 0),
+    "tile_drops_off": ("doTileDrops", 0),
 }
 
 def apply_quick_options(data, options):
@@ -183,6 +187,19 @@ def apply_quick_options(data, options):
                         _set(item.value, "DefaultMax", FLOAT, 20.0, changes, "Health max 20")
     elif options.get("xp_level") is not None or options.get("full_health"):
         changes.append("XP/health skipped: player data is not in level.dat on this world")
+    if options.get("difficulty") in ("peaceful", "easy", "normal", "hard"):
+        d = {"peaceful": 0, "easy": 1, "normal": 2, "hard": 3}[options["difficulty"]]
+        _set(root, "Difficulty", INT, d, changes, "Difficulty: " + options["difficulty"])
+    if options.get("inventory_preset"):
+        changes.extend(apply_inventory_preset(root, options["inventory_preset"]))
+    if options.get("achievements_reenable"):
+        # UNPROVEN until live test: clearing creative/cheat flags may or may
+        # not restore achievements; Xbox may track it server-side.
+        for name in ("hasBeenLoadedInCreative", "commandsEnabled", "cheatsEnabled"):
+            if name in root:
+                _set(root, name, BYTE, 0, changes, "Achievement flag cleared: " + name)
+        changes.append("WARNING: achievements re-enable is UNPROVEN until live-tested; "
+                       "cheats/creative/inventory edits are an achievement grey area")
     new = build_level_dat(version, root)
     # Round-trip verify before anything leaves this function.
     v2, root2 = parse_level_dat(new)
@@ -241,3 +258,75 @@ def build_mcworld(files):
         for name in sorted(files):
             z.writestr(name, files[name])
     return buf.getvalue()
+
+
+# ---- Inventory editor (player data in level.dat; on Xbox it often lives in
+# LevelDB ~local_player instead, in which case we report skipped, never guess)
+ENCHANT = {"protection": 0, "fire_protection": 1, "feather_falling": 2,
+           "blast_protection": 3, "projectile_protection": 4, "thorns": 5,
+           "respiration": 6, "depth_strider": 7, "aqua_affinity": 8,
+           "sharpness": 9, "smite": 10, "bane_of_arthropods": 11,
+           "knockback": 12, "fire_aspect": 13, "looting": 14,
+           "efficiency": 15, "silk_touch": 16, "unbreaking": 17,
+           "fortune": 18, "power": 19, "punch": 20, "flame": 21,
+           "infinity": 22, "mending": 26}
+def _item(name, count=1, slot=0, enchants=None):
+    item = {"Name": Tag(STRING, name), "Count": Tag(BYTE, count),
+            "Damage": Tag(SHORT, 0), "Slot": Tag(BYTE, slot),
+            "WasPickedUp": Tag(BYTE, 0)}
+    if enchants:
+        lst = []
+        for en, lvl in enchants:
+            if en not in ENCHANT: raise MinecraftError("Unknown enchantment: " + en)
+            lst.append(Tag(COMPOUND, {"id": Tag(SHORT, ENCHANT[en]),
+                                      "lvl": Tag(SHORT, int(lvl))}))
+        item["tag"] = Tag(COMPOUND, {"ench": Tag(LIST, (COMPOUND, lst))})
+    return Tag(COMPOUND, item)
+
+INVENTORY_PRESETS = {
+    "starter_kit": [("minecraft:diamond_sword", 1, None), ("minecraft:diamond_pickaxe", 1, None),
+                    ("minecraft:diamond_axe", 1, None), ("minecraft:shield", 1, None),
+                    ("minecraft:cooked_beef", 64, None), ("minecraft:torch", 64, None),
+                    ("minecraft:oak_planks", 64, None), ("minecraft:bed", 1, None)],
+    "enchanted_gear": [("minecraft:netherite_sword", 1, [("sharpness", 5), ("looting", 3), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:netherite_pickaxe", 1, [("efficiency", 5), ("fortune", 3), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:netherite_helmet", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:netherite_chestplate", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:netherite_leggings", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:netherite_boots", 1, [("protection", 4), ("feather_falling", 4), ("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:elytra", 1, [("unbreaking", 3), ("mending", 1)]),
+                       ("minecraft:totem_of_undying", 3, None)],
+    "spawn_eggs": [("minecraft:zombie_spawn_egg", 16, None), ("minecraft:skeleton_spawn_egg", 16, None),
+                   ("minecraft:creeper_spawn_egg", 16, None), ("minecraft:villager_spawn_egg", 16, None),
+                   ("minecraft:cow_spawn_egg", 16, None), ("minecraft:pig_spawn_egg", 16, None),
+                   ("minecraft:warden_spawn_egg", 4, None), ("minecraft:ender_dragon_spawn_egg", 1, None)],
+    "builder_blocks": [("minecraft:diamond_block", 64, None), ("minecraft:netherite_block", 16, None),
+                       ("minecraft:beacon", 4, None), ("minecraft:enchanting_table", 1, None),
+                       ("minecraft:anvil", 4, None), ("minecraft:ender_chest", 4, None)],
+}
+
+def apply_inventory_preset(root, preset):
+    if preset not in INVENTORY_PRESETS:
+        raise MinecraftError("Unknown inventory preset: " + str(preset))
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Inventory skipped: player data is not in level.dat on this world "
+                "(it lives in LevelDB; editing that needs the native LevelDB route)"]
+    p = player.value
+    inv = p.get("Inventory")
+    if inv is None:
+        inv = Tag(LIST, (COMPOUND, [])); p["Inventory"] = inv
+    if inv.type != LIST:
+        raise MinecraftError("Player Inventory has an unexpected type; nothing was changed")
+    items = inv.value[1]
+    used = {it.value["Slot"].value for it in items
+            if it.type == COMPOUND and "Slot" in it.value}
+    free = [s for s in range(36) if s not in used]
+    wanted = INVENTORY_PRESETS[preset]
+    if len(free) < len(wanted):
+        raise MinecraftError("Not enough free inventory slots (%d free, %d needed); "
+                             "nothing was changed" % (len(free), len(wanted)))
+    for slot, (name, count, ench) in zip(free, wanted):
+        items.append(_item(name, count, slot, ench))
+    return ["Inventory preset added: %s (%d items). WARNING: inventory edits are "
+            "an achievement grey area" % (preset, len(wanted))]

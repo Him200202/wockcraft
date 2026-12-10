@@ -87,7 +87,7 @@ class ProofCardTests(unittest.TestCase):
     def test_svg(self):
         svg = proof.proof_card_svg('My <World>', ['Gamemode: creative'],
                                    thumbnail=b'\xff\xd8\xffx',
-                                   thumbnail_type='image/jpeg', version='1.0.9')
+                                   thumbnail_type='image/jpeg', version='1.0.10')
         self.assertIn('WOCKCRAFT', svg)
         self.assertIn('My &lt;World&gt;', svg)
         self.assertIn('data:image/jpeg;base64,', svg)
@@ -195,10 +195,10 @@ class Ui107Tests(unittest.TestCase):
         for hook in ('preset_package', 'skinPackFile', 'listPacks', 'proofCard',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'scoreboardBtn', 'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.9'):
+                     'backupSchedule', 'v1.0.10'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.9')
+        self.assertEqual(app.VERSION, '1.0.10')
 
 if __name__ == '__main__':
     unittest.main()

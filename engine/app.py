@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.9'
+VERSION = '1.0.10'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -34,7 +34,8 @@ def data_dir():
 DATA = data_dir()
 LOCK = threading.Lock()
 STATE = {'stage': 'connect', 'identity': None, 'games': [], 'worlds': [], 'selected': None,
-         'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt'}
+         'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt',
+         'pendingSend': None}
 SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'etag': None, 'container': None, 'level_atom': None, 'edited': None,
            'previews': {}}
@@ -102,6 +103,16 @@ def plain_error(e):
 def stamp():
     return datetime.now().astimezone().strftime('%Y-%m-%d_%H-%M-%S_%f')
 
+def set_pending_send(kind, label):
+    # Exactly one Send to Xbox button exists (Send back page); it sends
+    # whatever was previewed last, tracked here server-side.
+    SESSION['pending_kind'] = kind
+    STATE['pendingSend'] = label
+
+def clear_pending_send():
+    SESSION['pending_kind'] = None
+    STATE['pendingSend'] = None
+
 def close_session():
     # Wockstar Controller.close(): storage transport owns the broker pipe.
     try:
@@ -155,6 +166,44 @@ def cache_world_preview(container, data):
     SESSION.setdefault('previews', {})[container] = (bytes(data), ctype)
     return True
 
+LEVEL_META_MAX_BYTES = 16 * 1024 * 1024
+
+def fetch_world_meta(storage, container):
+    """Best-effort Worlds-list metadata for one container, from a single
+    manifest read: total size, world_icon thumbnail, and the level.dat
+    summary (mode/name/last played/cheats/achievements) so every row can
+    show Survival/Creative/etc before download. Any failure leaves that
+    field unknown -- never a failed sign-in, and the world stays
+    selectable whatever its mode; the editor header re-shows the mode
+    after download either way."""
+    meta = {'preview': False, 'metaKnown': False}
+    try:
+        manifest, _response = storage.manifest(container)
+    except Exception as e:
+        log('World metadata unavailable (%s)' % type(e).__name__)
+        return meta
+    atoms = atoms_of(manifest)
+    sizes = [a.get('size') for a in atoms]
+    if sizes and all(isinstance(s, int) and s >= 0 for s in sizes):
+        meta['sizeBytes'] = sum(sizes)
+    try:
+        atom = find_preview_atom(manifest)
+        if atom:
+            meta['preview'] = cache_world_preview(
+                container, storage.download(atom['atom']))
+    except Exception as e:
+        log('World preview unavailable (%s)' % type(e).__name__)
+    try:
+        level = find_level_atom(manifest)
+        size = level.get('size')
+        if not isinstance(size, int) or size <= LEVEL_META_MAX_BYTES:
+            summary = minecraft.world_summary(storage.download(level['atom']))
+            meta.update(summary)
+            meta['metaKnown'] = True
+    except Exception as e:
+        log('World level.dat metadata unavailable (%s)' % type(e).__name__)
+    return meta
+
 def fetch_world_preview(storage, container):
     """Download only the world_icon atom for the Worlds list thumbnail.
     Best-effort: any failure means no preview, never a failed sign-in."""
@@ -181,7 +230,9 @@ def sign_in():
         raise ToolError('xbox_windows_required')
     close_session()
     STATE.update(stage='signin', identity=None, games=[], worlds=[],
-                 selected=None, backup=None, changes=[], error=None)
+                 selected=None, backup=None, changes=[], error=None,
+                 pendingSend=None)
+    SESSION['pending_kind'] = None
     SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
                    edited=None, files=None, folder=None, sent=False,
                    previews={}, games=[])
@@ -224,11 +275,23 @@ def choose_game(index):
     SESSION.update(broker=broker, storage=storage, target=target)
     worlds = [{'container': c.get('fileName'),
                'displayName': c.get('displayName') or c.get('fileName'),
-               'cloudAt': c.get('clientFileTime')} for c in containers]
+               'cloudAt': c.get('clientFileTime'),
+               # Container-level size if the index carries one; the
+               # manifest atom total below overrides it when readable.
+               'sizeBytes': next((c[k] for k in
+                   ('size', 'totalSize', 'sizeBytes', 'fileSize')
+                   if isinstance(c.get(k), int)), None)}
+              for c in containers]
     worlds.sort(key=lambda w: w.get('cloudAt') or '', reverse=True)
     for world in worlds:
-        world['preview'] = fetch_world_preview(storage, world['container'])
-        world['previewUrl'] = world_preview_url(world['container']) if world['preview'] else None
+        # Mode/name/last-played/cheats/achievements/size/thumbnail per
+        # row, best-effort. No mode filter: Survival, Creative,
+        # Adventure, Hardcore -- every world is selectable for editing.
+        meta = fetch_world_meta(storage, world['container'])
+        if meta.get('sizeBytes') is None:
+            meta.pop('sizeBytes', None)
+        world.update(meta)
+        world['previewUrl'] = world_preview_url(world['container']) if world.get('preview') else None
     STATE.update(stage='download', worlds=worlds, error=None)
     return worlds
 
@@ -259,12 +322,14 @@ def download_world(container_name):
     files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
     level_data = files[level['name']]
     summary = minecraft.world_summary(level_data)
+    summary['sizeBytes'] = sum(len(v) for v in files.values())
     for fname, fdata in files.items():
         if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
             if cache_world_preview(container_name, fdata):
                 summary['preview'] = True
                 summary['previewUrl'] = world_preview_url(container_name)
             break
+    clear_pending_send()
     SESSION.update(files=files, folder=folder, manifest=manifest,
                    etag=record.get('etag'), container=container_name,
                    container_record=record['container'], level_atom=level,
@@ -278,6 +343,7 @@ def preview_edit(options):
         raise ToolError('Download a world first.')
     edited, changes = minecraft.apply_quick_options(SESSION['level_data'], options or {})
     SESSION['edited'] = edited
+    set_pending_send('edit', 'World edit')
     STATE.update(stage='send', changes=changes)
     return changes
 
@@ -350,6 +416,7 @@ def preview_import(data_b64):
     files = minecraft.read_mcworld(raw)
     SESSION['import_files'] = files
     SESSION['pending_files'] = files
+    set_pending_send('files', 'Imported world')
     summary = minecraft.world_summary(files['level.dat'])
     return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
 
@@ -425,6 +492,7 @@ def preview_moblab(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = new_files
+    set_pending_send('files', 'Mob Lab edit')
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'files': len(new_files)}
 
@@ -480,6 +548,7 @@ def rescue(body):
                 raise ToolError('No backup exists; rescue refused.')
             new_files, changes = worldtools.teleport_player_to_spawn(files)
             SESSION['pending_files'] = new_files
+            set_pending_send('files', 'Rescue edit')
             STATE.update(stage='send', changes=changes)
             return {'changes': changes}
         if action == 'chunk_reset_plan':
@@ -568,6 +637,7 @@ def restore_preview(name):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = files
+    set_pending_send('files', 'Restore backup ' + safe)
     STATE.update(stage='send', changes=['Restore backup ' + safe])
     return {'changes': STATE['changes'], 'files': len(files)}
 
@@ -594,6 +664,7 @@ def remove_pack_preview(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = new_files
+    set_pending_send('files', 'Pack removal')
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'packs': moblab.list_attached_packs(new_files)}
 
@@ -616,8 +687,25 @@ def preview_structure(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = new_files
+    set_pending_send('files', 'Structure import')
     STATE.update(stage='send', changes=changes)
     return {'changes': changes}
+
+def send_pending(confirmed):
+    """The single Send to Xbox button: sends the last previewed edit,
+    whichever page previewed it. Confirmation still gates the send."""
+    if confirmed is not True:
+        raise ToolError('xbox_confirm_needed')
+    kind = SESSION.get('pending_kind')
+    if kind == 'edit':
+        result = send_back(True)
+    elif kind == 'files':
+        result = send_import(True)
+    else:
+        raise ToolError('Nothing to send yet: preview an edit first, '
+                        'then use Send to Xbox here.')
+    clear_pending_send()
+    return result
 
 def proof_card():
     selected = STATE.get('selected') or {}
@@ -767,6 +855,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
                 elif path == '/api/send': result = send_back(body.get('confirmed') is True)
+                elif path == '/api/send-pending': result = send_pending(body.get('confirmed') is True)
                 elif path == '/api/import/preview': result = preview_import(body.get('data', ''))
                 elif path == '/api/import/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/moblab/preview': result = preview_moblab(body)

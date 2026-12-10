@@ -186,6 +186,30 @@ ACHIEVEMENT_BLOCKER_FLAGS = (
 ACHIEVEMENT_EXPERIMENT_FLAGS = ("experiments_ever_used",
                                 "saved_with_toggled_experiments")
 
+# Bedrock level.dat GameType: 0 Survival, 1 Creative, 2 Adventure,
+# 5 Default, 6 Spectator. Hardcore is not a GameType: it is the separate
+# IsHardcore Byte on a Survival world (minecraft.wiki Bedrock level format).
+GAME_MODES = {0: "Survival", 1: "Creative", 2: "Adventure",
+              5: "Default", 6: "Spectator"}
+DIFFICULTIES = {0: "Peaceful", 1: "Easy", 2: "Normal", 3: "Hard"}
+
+def _truthy(root, *names):
+    for name in names:
+        t = root.get(name)
+        if t is not None and t.type in (BYTE, INT) and t.value:
+            return True
+    return False
+
+def game_mode(root):
+    """(label, is_hardcore) from level.dat; label None if GameType absent."""
+    hardcore = _truthy(root, "IsHardcore", "isHardcore", "hardcore")
+    gt = root.get("GameType")
+    if hardcore:
+        return "Hardcore", True
+    if gt is None or gt.type not in (BYTE, INT):
+        return None, False
+    return GAME_MODES.get(gt.value, "Unknown mode (GameType %s)" % gt.value), False
+
 def achievement_status(root):
     """Likely eligibility from level.dat only. Packs in the world files and
     Xbox profile state are not visible here, so this is never a guarantee."""
@@ -453,8 +477,14 @@ def world_summary(data):
     _v, root = parse_level_dat(data)
     def val(name):
         t = root.get(name); return t.value if t else None
+    mode, hardcore = game_mode(root)
+    cheats = _truthy(root, "commandsEnabled", "cheatsEnabled")
     return {"levelName": val("LevelName"), "gameType": val("GameType"),
-            "difficulty": val("Difficulty"), "commandsEnabled": val("commandsEnabled"),
+            "gameMode": mode, "isHardcore": hardcore,
+            "difficulty": val("Difficulty"),
+            "difficultyLabel": DIFFICULTIES.get(val("Difficulty")),
+            "commandsEnabled": val("commandsEnabled"),
+            "cheatsEnabled": cheats,
             "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed"),
             "achievements": achievement_status(root)}
 

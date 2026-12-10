@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.9 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.10 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -115,3 +115,23 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Wockstar-style game picker: account check lists all cloud-storage
   titles found (icon/name), Minecraft highlighted; choosing it runs
   the Minecraft guard before any world download/send.
+
+## 1.0.10 additions
+
+- Worlds list shows each world's mode up front: the level.dat atom is
+  read best-effort per container at list stage (name, Survival /
+  Creative / Adventure / Hardcore badge from GameType + IsHardcore,
+  last played, difficulty, cheats on/off, achievement blockers, total
+  size, cloud time, thumbnail). If that read fails the row says mode
+  loads on download, and the editor header + World tab show the mode
+  after download either way.
+- Every world is selectable for editing regardless of mode
+  ("Download & edit" on every row; no mode filter).
+- World tab Game mode (GameType) is now a prominent group at the top
+  showing the current mode, with Keep / Survival / Creative / Adventure.
+- Exactly one Send to Xbox button in the whole app, on the Send back
+  page. Import / Mob Lab / pack removal / structure / rescue / restore
+  previews no longer carry their own send buttons; the last previewed
+  edit is tracked server-side (pendingSend) and the single button sends
+  it via /api/send-pending, still confirmation-gated. Rescue page has
+  no send button.

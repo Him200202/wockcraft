@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.10 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.11 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -135,3 +135,31 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   edit is tracked server-side (pendingSend) and the single button sends
   it via /api/send-pending, still confirmation-gated. Rescue page has
   no send button.
+
+## 1.0.11 additions
+
+- Inventory: full item picker — literally any Bedrock item (1,833 ids
+  sourced from Microsoft's official item listings + minecraft.wiki,
+  `engine/items_data.py`), searchable grid with icons where available,
+  count, slot (auto / hotbar / inventory / armor / offhand),
+  enchantments (full Bedrock list incl. wind_burst/density/breach),
+  variant/data-value for potion/bed/banner-style variants. Kits stay
+  below as shortcuts. Writes the level.dat Player tag [experimental];
+  if Xbox player data lives in LevelDB (~local_player) it is skipped
+  plainly, never guessed.
+- Mob Lab tab removed, replaced by Seeds & Maps: 104 sourced Bedrock
+  seeds (`SEEDS.md`, categorized spawn/structures/biomes/loot with
+  version + highlights + source), copy button, Apply-to-world seed
+  field [experimental], seed-map tool links (Chunkbase etc.).
+  Pack attach + attached packs moved to the Catalog tab.
+- Player tab: MAX STATS button + health/max health, hunger/saturation,
+  XP level/progress, movement/attack/knockback/luck attributes,
+  position/spawn, effects [experimental, LevelDB caveat as above].
+- No "Keep current" anywhere: every editor field is prefilled with the
+  world's actual current value; only changed fields are written.
+- Preset buttons instead of typing (walk speed Normal / Fast /
+  Super Fast / Insane, health, XP, fly speed, nether scale, etc.);
+  typing remains as advanced.
+- No acknowledgement checkboxes: experimental mods show a quick
+  "Experimental" toast when turned on. Backup + Send to Xbox
+  confirmation still gate every send.

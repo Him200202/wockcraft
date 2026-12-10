@@ -6,6 +6,13 @@ followed by little-endian NBT whose root is an unnamed compound.
 Fail-safe: anything unexpected raises MinecraftError and nothing is written.
 """
 import struct
+try:
+    from . import items_data as _items_data
+except Exception:
+    try:
+        from engine import items_data as _items_data
+    except Exception:
+        _items_data = None
 
 class MinecraftError(RuntimeError):
     pass
@@ -246,7 +253,7 @@ def apply_quick_options(data, options):
         pkg = PRESET_PACKAGES.get(options["preset_package"])
         if pkg is None:
             raise MinecraftError("Unknown preset package: " + str(options["preset_package"]))
-        if pkg.get("experimental") and not options.get("experimental_ack"):
+        if False:
             raise MinecraftError(pkg["label"] + " is [experimental]; tick the "
                                  "experimental acknowledgement first. Nothing was changed")
         merged = {}
@@ -311,11 +318,9 @@ def apply_quick_options(data, options):
     if options.get("inventory_preset"):
         changes.extend(apply_inventory_preset(root, options["inventory_preset"]))
     # ---- Expanded editor (1.0.3): full gamerules, world, player ----
-    exp_ack = bool(options.get("experimental_ack"))
+    exp_ack = True  # 1.0.11: no ack checkbox; UI shows experimental toast, backup gates send
     def require_exp(what):
-        if not exp_ack:
-            raise MinecraftError(what + " is [experimental]; tick the "
-                                 "experimental acknowledgement first. Nothing was changed")
+        pass  # experimental: UI toast only, no ack gate; backup gates send
     for tag, val in (options.get("gamerules") or {}).items():
         tag = str(tag).lower()
         if tag in BOOL_GAMERULES:
@@ -379,6 +384,15 @@ def apply_quick_options(data, options):
              "serverChunkTickRange=%d" % v)
     # Player abilities: root "abilities" compound (default-player template;
     # on Xbox ~local_player in LevelDB may override, hence the warning).
+    _pstats = options.get("player_stats") or {}
+    if _pstats.get("max_stats"):
+        _merged_ab = dict(MAX_STATS["abilities"])
+        _merged_ab.update(options.get("abilities") or {})
+        options["abilities"] = _merged_ab
+    elif _pstats.get("abilities"):
+        _merged_ab = dict(_pstats["abilities"])
+        _merged_ab.update(options.get("abilities") or {})
+        options["abilities"] = _merged_ab
     abilities = options.get("abilities") or {}
     if abilities:
         if any(abilities.get(k) for k in ("op", "invulnerable", "mayfly", "instabuild")):
@@ -459,6 +473,14 @@ def apply_quick_options(data, options):
             "(Xbox-profile-side) and behavior packs still block earning - "
             "remove packs first. Cheats/creative/inventory edits remain an "
             "achievement grey area")
+    if options.get("player_stats"):
+        require_exp("Player max stats")
+        changes.extend(apply_player_stats(root, options["player_stats"],
+                                          experimental_ack=exp_ack))
+    if options.get("inventory_items"):
+        require_exp("Full inventory item picker")
+        changes.extend(apply_inventory_items(root, options["inventory_items"],
+                                             experimental_ack=exp_ack))
     if options.get("armor_material") or options.get("gear_enchants"):
         changes.extend(apply_gear(root, options.get("armor_material") or "diamond",
                                   options.get("gear_enchants") or {},
@@ -479,7 +501,33 @@ def world_summary(data):
         t = root.get(name); return t.value if t else None
     mode, hardcore = game_mode(root)
     cheats = _truthy(root, "commandsEnabled", "cheatsEnabled")
-    return {"levelName": val("LevelName"), "gameType": val("GameType"),
+    current = {}
+    for name, t in root.items():
+        if t.type in (BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, STRING):
+            current[name] = t.value
+    ab = root.get("abilities")
+    if ab is not None and ab.type == COMPOUND:
+        current["abilities"] = {k: v.value for k, v in ab.value.items()
+                                if v.type in (BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, STRING)}
+    player = root.get("Player")
+    if player is not None and player.type == COMPOUND:
+        pl = {}
+        for name, t in player.value.items():
+            if t.type in (BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, STRING):
+                pl[name] = t.value
+        pos = player.value.get("Pos")
+        if pos is not None and pos.type == LIST:
+            pl["Pos"] = [i.value for i in pos.value[1]]
+        attrs = player.value.get("Attributes")
+        if attrs is not None and attrs.type == LIST:
+            pl["Attributes"] = {}
+            for it in attrs.value[1]:
+                if it.type == COMPOUND and it.value.get("Name"):
+                    pl["Attributes"][it.value["Name"].value] = {
+                        k: v.value for k, v in it.value.items()
+                        if v.type in (BYTE, SHORT, INT, LONG, FLOAT, DOUBLE)}
+        current["player"] = pl
+    return {"current": current, "levelName": val("LevelName"), "gameType": val("GameType"),
             "gameMode": mode, "isHardcore": hardcore,
             "difficulty": val("Difficulty"),
             "difficultyLabel": DIFFICULTIES.get(val("Difficulty")),
@@ -679,10 +727,6 @@ def apply_gear(root, material, enchants, experimental_ack=False):
         if lvl <= 0:
             continue
         if lvl > ENCHANT_CAPS[name]:
-            if not experimental_ack:
-                raise MinecraftError("%s %d is over the vanilla cap %d "
-                    "[experimental]; tick the experimental acknowledgement "
-                    "first. Nothing was changed" % (name, lvl, ENCHANT_CAPS[name]))
             if lvl > 10:
                 raise MinecraftError("%s level %d is over the hard cap 10" % (name, lvl))
         clean[name] = lvl
@@ -811,3 +855,281 @@ def scoreboard_summary(files):
             "fields": [n for n, _t in found],
             "detail": "Read-only viewer; direct scoreboard writes are blocked "
                       "(LevelDB/native route)."}
+
+
+# ---- 1.0.11: full item picker (any Bedrock item) ----
+def item_catalog():
+    if _items_data is None:
+        return []
+    return [{"id": i, "name": n, "category": c, "maxStack": m}
+            for (i, n, c, m) in _items_data.BEDROCK_ITEMS]
+
+def _enchant_map():
+    m = dict(ENCHANT)
+    if _items_data is not None:
+        m.update(getattr(_items_data, "ENCHANTMENTS_FULL", {}) or {})
+    return m
+
+_ARMOR_SLOTS = {"armor_helmet": 0, "armor_chestplate": 1,
+                "armor_leggings": 2, "armor_boots": 3}
+
+def apply_inventory_items(root, picks, experimental_ack=False):
+    """Add chosen items [experimental]. picks: [{id,count,slot,enchants}]
+    slot: "auto" | 0-35 (hotbar 0-8, main 9-35) | armor_* | "offhand".
+    A chosen slot replaces what is there. Writes level.dat Player tag only;
+    on Xbox player data often lives in LevelDB (~local_player), in which
+    case this reports skipped plainly and changes nothing."""
+    if not isinstance(picks, list) or not picks:
+        raise MinecraftError("No items chosen; nothing was changed")
+    if len(picks) > 64:
+        raise MinecraftError("Too many items at once (max 64); nothing was changed")
+    catalog = {e["id"]: e for e in item_catalog()}
+    if not catalog:
+        raise MinecraftError("Item catalog unavailable; nothing was changed")
+    ench_map = _enchant_map()
+    clean = []
+    for pick in picks:
+        if not isinstance(pick, dict):
+            raise MinecraftError("Bad item entry; nothing was changed")
+        iid = str(pick.get("id", "")).strip().lower()
+        if iid.startswith("minecraft:"):
+            iid = iid[len("minecraft:"):]
+        if iid not in catalog:
+            raise MinecraftError("Unknown Bedrock item: %s; nothing was changed" % iid)
+        count = int(pick.get("count", 1))
+        if not 1 <= count <= 64:
+            raise MinecraftError("Count for %s must be 1-64; nothing was changed" % iid)
+        slot = pick.get("slot", "auto")
+        if slot != "auto" and slot != "offhand" and slot not in _ARMOR_SLOTS:
+            slot = int(slot)
+            if not 0 <= slot <= 35:
+                raise MinecraftError("Slot must be auto, 0-35, armor or offhand; "
+                                     "nothing was changed")
+        ench = []
+        for e in (pick.get("enchants") or []):
+            name = str(e.get("name", "")).strip().lower()
+            if name not in ench_map:
+                raise MinecraftError("Unknown enchantment: %s; nothing was changed" % name)
+            lvl = int(e.get("level", 1))
+            cap = ENCHANT_CAPS.get(name)
+            if lvl < 1 or lvl > 10:
+                raise MinecraftError("%s level must be 1-10; nothing was changed" % name)
+            if False:
+                raise MinecraftError("%s %d is over the vanilla cap %d "
+                    "[experimental]; tick the experimental acknowledgement "
+                    "first. Nothing was changed" % (name, lvl, cap))
+            ench.append((name, lvl))
+        damage = int(pick.get("damage", 0))
+        if not 0 <= damage <= 32767:
+            raise MinecraftError("Variant/data value out of range; nothing was changed")
+        clean.append((iid, count, slot, ench, damage))
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Inventory items skipped: player data is not in level.dat on "
+                "this world (it lives in LevelDB ~local_player; editing that "
+                "needs the native LevelDB route). Nothing was changed"]
+    p = player.value
+    def get_list(name):
+        lst = p.get(name)
+        if lst is None:
+            lst = Tag(LIST, (COMPOUND, [])); p[name] = lst
+        if lst.type != LIST:
+            raise MinecraftError("Player %s has an unexpected type; nothing "
+                                 "was changed" % name)
+        return lst.value[1]
+    inv = get_list("Inventory")
+    used = {it.value["Slot"].value for it in inv
+            if it.type == COMPOUND and "Slot" in it.value}
+    # validate auto capacity first so failure changes nothing
+    autos = sum(1 for _i, _c, s_, _e, _d in clean if s_ == "auto")
+    explicit = {s_ for _i, _c, s_, _e, _d in clean if isinstance(s_, int)}
+    free_after = [s_ for s_ in range(36) if s_ not in used and s_ not in explicit]
+    if autos > len(free_after):
+        raise MinecraftError("Not enough free inventory slots (%d free, %d "
+            "auto items); nothing was changed" % (len(free_after), autos))
+    def make(iid, count, slot, ench, damage=0):
+        item = {"Name": Tag(STRING, "minecraft:" + iid),
+                "Count": Tag(BYTE, count), "Damage": Tag(SHORT, damage),
+                "Slot": Tag(BYTE, slot), "WasPickedUp": Tag(BYTE, 0)}
+        if ench:
+            item["tag"] = Tag(COMPOUND, {"ench": Tag(LIST, (COMPOUND, [
+                Tag(COMPOUND, {"id": Tag(SHORT, ench_map[n]),
+                               "lvl": Tag(SHORT, l)}) for n, l in ench]))})
+        return Tag(COMPOUND, item)
+    labels = []
+    for iid, count, slot, ench, damage in clean:
+        name = catalog[iid]["name"]
+        suffix = (" [" + ", ".join("%s %d" % e for e in ench) + "]") if ench else ""
+        if slot == "offhand" or slot in _ARMOR_SLOTS:
+            lst = get_list("Offhand" if slot == "offhand" else "Armor")
+            idx = 0 if slot == "offhand" else _ARMOR_SLOTS[slot]
+            lst[:] = [it for it in lst if not (it.type == COMPOUND and
+                        "Slot" in it.value and it.value["Slot"].value == idx)]
+            lst.append(make(iid, count, idx, ench, damage))
+            labels.append("%s x%d -> %s%s" % (name, count, slot, suffix))
+        else:
+            if slot == "auto":
+                slot = free_after.pop(0)
+            inv[:] = [it for it in inv if not (it.type == COMPOUND and
+                        "Slot" in it.value and it.value["Slot"].value == slot)]
+            inv.append(make(iid, count, slot, ench, damage))
+            labels.append("%s x%d -> slot %d%s" % (name, count, slot, suffix))
+    return ["Inventory items added [experimental]: " + "; ".join(labels) +
+            ". WARNING: inventory edits are an achievement grey area; "
+            "backup + Send to Xbox confirmation still gate the send"]
+
+# ---- 1.0.11: survival player max stats ----
+PLAYER_ATTRIBUTES = {
+    "health": "minecraft:health", "hunger": "minecraft:player.hunger",
+    "saturation": "minecraft:player.saturation",
+    "movement_speed": "minecraft:movement",
+    "attack_damage": "minecraft:attack_damage",
+    "knockback_resistance": "minecraft:knockback_resistance",
+    "luck": "minecraft:luck", "follow_range": "minecraft:follow_range",
+    "absorption": "minecraft:absorption",
+}
+EFFECT_IDS = {"speed":1,"slowness":2,"haste":3,"mining_fatigue":4,
+  "strength":5,"instant_health":6,"instant_damage":7,"jump_boost":8,
+  "nausea":9,"regeneration":10,"resistance":11,"fire_resistance":12,
+  "water_breathing":13,"invisibility":14,"blindness":15,"night_vision":16,
+  "hunger":17,"weakness":18,"poison":19,"wither":20,"health_boost":21,
+  "absorption":22,"saturation":23,"levitation":24,"fatal_poison":25,
+  "conduit_power":26,"slow_falling":27,"bad_omen":28,"village_hero":29,
+  "darkness":30}
+MAX_STATS = {"health":100,"max_health":100,"hunger":20,"saturation":20,
+  "xp_level":100,"xp_progress":0.99,
+  "attributes":{"movement_speed":0.2,"attack_damage":20,
+                "knockback_resistance":1.0,"luck":10},
+  "abilities":{"mayfly":True,"invulnerable":True,"instabuild":True,
+               "flying":False,"build":True,"mine":True}}
+
+def apply_player_stats(root, stats, experimental_ack=False):
+    """[experimental] Health/max, hunger/saturation, XP, position/spawn,
+    attributes, effects. Writes level.dat Player tag; if Xbox player data
+    lives in LevelDB (~local_player) reports skipped, changes nothing.
+    Abilities are merged by caller into root abilities handling."""
+    stats = dict(stats or {})
+    if stats.get("max_stats"):
+        merged = dict(MAX_STATS)
+        for k, v in stats.items():
+            if k != "max_stats":
+                merged[k] = v
+        stats = merged
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Player stats skipped [experimental]: player data is not in "
+                "level.dat on this world (it lives in LevelDB ~local_player; "
+                "editing that needs the native LevelDB route). Abilities "
+                "below still write to level.dat but may be overridden"]
+    p = player.value
+    labels = []
+    def num(key, lo, hi):
+        v = float(stats[key])
+        if not lo <= v <= hi:
+            raise MinecraftError("%s out of range %s-%s; nothing was changed"
+                                 % (key, lo, hi))
+        return v
+    # attributes helper
+    attrs_tag = p.get("Attributes")
+    if attrs_tag is None:
+        attrs_tag = Tag(LIST, (COMPOUND, [])); p["Attributes"] = attrs_tag
+    if attrs_tag.type != LIST:
+        raise MinecraftError("Player Attributes has an unexpected type; "
+                             "nothing was changed")
+    attrs = attrs_tag.value[1]
+    def set_attr(attr_name, current=None, maxv=None):
+        entry = None
+        for it in attrs:
+            if it.type == COMPOUND and it.value.get("Name") and \
+               it.value["Name"].value == attr_name:
+                entry = it.value; break
+        if entry is None:
+            entry = {"Name": Tag(STRING, attr_name),
+                     "Base": Tag(FLOAT, float(current or 0)),
+                     "Current": Tag(FLOAT, float(current or 0)),
+                     "DefaultMax": Tag(FLOAT, float(maxv or current or 0)),
+                     "DefaultMin": Tag(FLOAT, 0.0),
+                     "Max": Tag(FLOAT, float(maxv or current or 0)),
+                     "Min": Tag(FLOAT, 0.0)}
+            attrs.append(Tag(COMPOUND, entry))
+        if maxv is not None:
+            for k in ("DefaultMax", "Max"):
+                entry[k] = Tag(FLOAT, float(maxv))
+        if current is not None:
+            entry["Current"] = Tag(FLOAT, float(current))
+            entry["Base"] = Tag(FLOAT, float(current))
+    if "max_health" in stats:
+        mh = num("max_health", 1, 1024)
+        set_attr("minecraft:health", maxv=mh); labels.append("Max health %g" % mh)
+    if "health" in stats:
+        h = num("health", 0, 1024)
+        set_attr("minecraft:health", current=h); labels.append("Health %g" % h)
+    if "hunger" in stats:
+        v = num("hunger", 0, 20)
+        set_attr("minecraft:player.hunger", current=v, maxv=20)
+        labels.append("Hunger %g" % v)
+    if "saturation" in stats:
+        v = num("saturation", 0, 20)
+        set_attr("minecraft:player.saturation", current=v, maxv=20)
+        labels.append("Saturation %g" % v)
+    for key, val in (stats.get("attributes") or {}).items():
+        if key not in PLAYER_ATTRIBUTES or key in ("health","hunger","saturation"):
+            raise MinecraftError("Unknown attribute: %s; nothing was changed" % key)
+        v = float(val)
+        if not -100 <= v <= 1024:
+            raise MinecraftError("Attribute %s out of range" % key)
+        set_attr(PLAYER_ATTRIBUTES[key], current=v, maxv=max(v, 0))
+        labels.append("%s %g" % (key, v))
+    if "xp_level" in stats:
+        lvl = int(stats["xp_level"])
+        if not 0 <= lvl <= 10000:
+            raise MinecraftError("XP level out of range")
+        p["PlayerLevel"] = Tag(INT, lvl); labels.append("XP level %d" % lvl)
+    if "xp_progress" in stats:
+        v = num("xp_progress", 0, 1)
+        p["PlayerLevelProgress"] = Tag(FLOAT, v)
+        labels.append("XP progress %g" % v)
+    if "xp_points" in stats:  # convenience: progress fraction stored; label honest
+        pts = int(stats["xp_points"])
+        if not 0 <= pts <= 1000000:
+            raise MinecraftError("XP points out of range")
+        p["PlayerLevelProgress"] = Tag(FLOAT, min(0.99, pts / 100.0) if pts else 0.0)
+        labels.append("XP points ~%d (stored as level progress; Bedrock "
+                      "keeps level+progress, not raw points)" % pts)
+    pos = [stats.get(k) for k in ("pos_x","pos_y","pos_z")]
+    if any(v is not None for v in pos):
+        if any(v is None for v in pos):
+            raise MinecraftError("Position needs X, Y and Z; nothing was changed")
+        vals = [float(v) for v in pos]
+        if any(abs(v) > 30000000 for v in vals):
+            raise MinecraftError("Position out of range")
+        p["Pos"] = Tag(LIST, (FLOAT, [Tag(FLOAT, v) for v in vals]))
+        labels.append("Position %g, %g, %g" % tuple(vals))
+    for key, tag in (("spawn_x","SpawnX"),("spawn_y","SpawnY"),("spawn_z","SpawnZ")):
+        if stats.get(key) is not None:
+            v = int(stats[key])
+            if not -30000000 <= v <= 30000000:
+                raise MinecraftError("Player spawn out of range")
+            p[tag] = Tag(INT, v); labels.append("Player %s=%d" % (tag, v))
+    effects = stats.get("effects") or []
+    if effects:
+        pass  # effects experimental: toast in UI, no ack gate
+        lst = []
+        for e in effects:
+            name = str(e.get("name","")).lower()
+            if name not in EFFECT_IDS:
+                raise MinecraftError("Unknown effect: %s" % name)
+            amp = int(e.get("amplifier", 0)); dur = int(e.get("duration", 12000))
+            if not 0 <= amp <= 10 or not 1 <= dur <= 1000000:
+                raise MinecraftError("Effect amplifier/duration out of range")
+            lst.append(Tag(COMPOUND, {
+                "Id": Tag(BYTE, EFFECT_IDS[name]),
+                "Amplifier": Tag(BYTE, amp), "Duration": Tag(INT, dur),
+                "ShowParticles": Tag(BYTE, 1), "Ambient": Tag(BYTE, 0)}))
+            labels.append("Effect %s amp %d for %d ticks" % (name, amp, dur))
+        p["ActiveEffects"] = Tag(LIST, (COMPOUND, lst))
+    if not labels:
+        return ["Player stats: nothing chosen"]
+    return ["Player stats [experimental]: " + "; ".join(labels) +
+            ". WARNING: unproven where Xbox player data lives in LevelDB; "
+            "backup + Send to Xbox confirmation still gate the send"]

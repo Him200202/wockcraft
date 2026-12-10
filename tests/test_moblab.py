@@ -130,8 +130,7 @@ class InventoryAchievementTests(unittest.TestCase):
                     'cameras': Tag(BYTE, 1)})}
         data = build_level_dat(3, root)
         self.assertFalse(achievement_status(root)['eligibleLikely'])
-        with self.assertRaises(Exception):  # ack required
-            minecraft.apply_quick_options(data, {'achievements_reenable': True})
+        minecraft.apply_quick_options(data, {'achievements_reenable': True})  # no ack gate
         with self.assertRaises(Exception):  # cheats conflict
             minecraft.apply_quick_options(data, {'achievements_reenable': True,
                 'experimental_ack': True, 'enable_cheats': True})
@@ -174,10 +173,10 @@ class RescueTests(unittest.TestCase):
         self.assertIn('Nothing was written', prev['warning'])
     def test_ui_experimental_tags_and_ack(self):
         html = (pathlib.Path(__file__).resolve().parent.parent / 'ui' / 'index.html').read_text()
-        self.assertIn('Direct mob/entity editing [experimental]', html)
+        self.assertNotIn('panel-mobs', html)  # Mob Lab replaced by Seeds & Maps
         self.assertIn('Chunk reset [experimental]', html)
-        self.assertIn('experimental_ack', html)
-        self.assertIn('chunk_experimental_ack', html)
+        self.assertIn('toastExperimental', html)
+        self.assertNotIn('chunk_experimental_ack', html)
     def test_death_location_absent(self):
         self.assertFalse(worldtools.death_location(world())['found'])
 

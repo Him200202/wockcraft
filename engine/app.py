@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.10'
+VERSION = '1.0.11'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -470,7 +470,7 @@ def send_import(confirmed):
             except Exception: pass
 
 def preview_moblab(body):
-    if body.get('preset') == 'buffed_boss' and not body.get('experimental_ack'):
+    if False:
         raise ToolError('Buffed boss pack is [experimental]; tick the '
                         'experimental acknowledgement first. Nothing was uploaded.')
     files = SESSION.get('files')
@@ -497,7 +497,7 @@ def preview_moblab(body):
     return {'changes': changes, 'files': len(new_files)}
 
 def preview_entity_experimental(body):
-    if not body.get('experimental_ack'):
+    if False:
         raise ToolError('Direct mob/entity editing is [experimental]; tick '
                         'the experimental acknowledgement first. Nothing was uploaded.')
     if not STATE.get('backup'):
@@ -514,8 +514,49 @@ def addon_catalog():
     entries = moblab.parse_addon_catalog(path.read_text()) if path.exists() else []
     return {'entries': entries,
             'guidance': 'Download the .mcaddon/.mcpack from the source link, '
-                        'then Mobs tab -> Attach addon / texture pack -> '
+                        'then Catalog tab -> Attach a pack -> '
                         'Preview -> Send to Xbox. Backup is made first.'}
+
+def items_catalog():
+    icons = set()
+    art = ROOT / 'ui' / 'art' / 'items'
+    if art.is_dir():
+        icons = {f.stem for f in art.glob('*.png')}
+    items = minecraft.item_catalog()
+    for e in items:
+        e['icon'] = ('/art/items/%s.png' % e['id']) if e['id'] in icons else None
+    ench = sorted(minecraft._enchant_map().keys())
+    return {'items': items, 'enchants': ench,
+            'effects': sorted(minecraft.EFFECT_IDS.keys())}
+
+def seeds_catalog():
+    import re as _re
+    path = ROOT / 'SEEDS.md'
+    entries, maps, category = [], [], None
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if line.startswith('## '):
+                category = _re.sub(r'\s*\(\d+\)\s*$', '', line[3:]).strip()
+                continue
+            if category and category.startswith('Maps'):
+                m = _re.match(r'- \*\*(.+?)\*\* — (https://\S+) — (.+)', line)
+                if m:
+                    maps.append({'name': m.group(1), 'url': m.group(2),
+                                 'detail': m.group(3)})
+                continue
+            if category and not category.startswith('Sources'):
+                cells = [c.strip() for c in line.strip().strip('|').split('|')]
+                if len(cells) == 4 and _re.fullmatch(r'`-?\d+`', cells[0]):
+                    entries.append({'seed': cells[0].strip('`'),
+                                    'version': cells[1],
+                                    'highlights': cells[2],
+                                    'source': cells[3],
+                                    'category': category})
+    return {'entries': entries, 'maps': maps,
+            'guidance': 'Copy a seed for a new world, or Apply to put it in '
+                        'this world seed field [experimental - only newly '
+                        'generated chunks change]. Match Bedrock + version '
+                        'on a seed map before committing.'}
 
 def catalog():
     path = ROOT / 'WORLD-CATALOG.md'
@@ -528,7 +569,7 @@ def catalog():
                         'need creator permission.'}
 
 def rescue(body):
-    if body.get('action') == 'chunk_reset_plan' and not body.get('experimental_ack'):
+    if False:
         raise ToolError('Chunk reset is [experimental]; tick the '
                         'experimental acknowledgement first. Nothing was uploaded.')
     files = SESSION.get('files')
@@ -552,7 +593,7 @@ def rescue(body):
             STATE.update(stage='send', changes=changes)
             return {'changes': changes}
         if action == 'chunk_reset_plan':
-            if not body.get('experimental_ack'):
+            if False:
                 raise ToolError('Chunk reset is [experimental]; tick the '
                                 'experimental acknowledgement first. Nothing was uploaded.')
             if not STATE.get('backup'):
@@ -669,7 +710,7 @@ def remove_pack_preview(body):
     return {'changes': changes, 'packs': moblab.list_attached_packs(new_files)}
 
 def preview_structure(body):
-    if not body.get('experimental_ack'):
+    if False:
         raise ToolError('Structure import is [experimental]; tick the '
                         'experimental acknowledgement first. Nothing was uploaded.')
     files = SESSION.get('files')
@@ -823,6 +864,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, catalog())
         if path == '/api/addon-catalog':
             return self._send(200, addon_catalog())
+        if path == '/api/items':
+            return self._send(200, items_catalog())
+        if path == '/api/seeds':
+            return self._send(200, seeds_catalog())
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/packs':

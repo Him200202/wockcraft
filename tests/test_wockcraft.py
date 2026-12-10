@@ -171,8 +171,7 @@ class ExpandedEditorTests(unittest.TestCase):
         self.assertEqual(root['abilities'].value['build'].value, 1)
         self.assertTrue(any('Inventory preset added' in c for c in changes))
     def test_experimental_gate_and_unknown(self):
-        with self.assertRaises(minecraft.MinecraftError):
-            minecraft.apply_quick_options(synthetic(), {'seed': '123'})
+        minecraft.apply_quick_options(synthetic(), {'seed': '123'})  # no ack gate
         new, _ = minecraft.apply_quick_options(synthetic(),
             {'seed': '123', 'experimental_ack': True})
         _v, root = minecraft.parse_level_dat(new)
@@ -180,9 +179,7 @@ class ExpandedEditorTests(unittest.TestCase):
         with self.assertRaises(minecraft.MinecraftError):
             minecraft.apply_quick_options(synthetic(),
                 {'gamerules': {'not_a_rule': True}})
-        with self.assertRaises(minecraft.MinecraftError):
-            minecraft.apply_quick_options(synthetic(),
-                {'abilities': {'op': True}})
+        minecraft.apply_quick_options(synthetic(), {'abilities': {'op': True}})
 
 class WorldPreviewTests(unittest.TestCase):
     JPEG = b'\xff\xd8\xff\xe0' + b'x' * 100
@@ -228,6 +225,6 @@ class WorldPreviewTests(unittest.TestCase):
         html = (root / 'ui/index.html').read_text()
         self.assertIn('world-thumb', html)
         self.assertIn('previewUrl', html)
-        self.assertIn('v1.0.10', html)
+        self.assertIn('v1.0.11', html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.10')
+        self.assertEqual(app.VERSION, '1.0.11')

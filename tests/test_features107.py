@@ -76,9 +76,9 @@ class PresetPackageTests(unittest.TestCase):
         self.assertEqual(root['Difficulty'].value, 3)
         self.assertEqual(root['dodaylightcycle'].value, 0)
     def test_maxed_needs_ack_and_unknown_refused(self):
-        with self.assertRaises(minecraft.MinecraftError):
-            minecraft.apply_quick_options(synthetic(),
-                                          {'preset_package': 'maxed_survival'})
+        # 1.0.11: no ack gate (experimental toast only)
+        minecraft.apply_quick_options(synthetic(),
+                                      {'preset_package': 'maxed_survival'})
         with self.assertRaises(minecraft.MinecraftError):
             minecraft.apply_quick_options(synthetic(),
                                           {'preset_package': 'nope'})
@@ -87,7 +87,7 @@ class ProofCardTests(unittest.TestCase):
     def test_svg(self):
         svg = proof.proof_card_svg('My <World>', ['Gamemode: creative'],
                                    thumbnail=b'\xff\xd8\xffx',
-                                   thumbnail_type='image/jpeg', version='1.0.10')
+                                   thumbnail_type='image/jpeg', version='1.0.11')
         self.assertIn('WOCKCRAFT', svg)
         self.assertIn('My &lt;World&gt;', svg)
         self.assertIn('data:image/jpeg;base64,', svg)
@@ -116,9 +116,8 @@ class GearTests(unittest.TestCase):
                 for e in sword.value['tag'].value['ench'].value[1]}
         self.assertEqual(ench[minecraft.ENCHANT['sharpness']], 5)
     def test_overcap_gate_and_no_player_skip(self):
-        with self.assertRaises(minecraft.MinecraftError):
-            minecraft.apply_quick_options(synthetic(), {
-                'armor_material': 'iron', 'gear_enchants': {'protection': 9}})
+        minecraft.apply_quick_options(synthetic(), {
+            'armor_material': 'iron', 'gear_enchants': {'protection': 9}})
         new, changes = minecraft.apply_quick_options(synthetic(), {
             'armor_material': 'iron', 'gear_enchants': {'protection': 9},
             'experimental_ack': True})
@@ -141,8 +140,7 @@ class TemplateUnlockTests(unittest.TestCase):
     def test_unlock(self):
         data = synthetic({'isWorldTemplate': Tag(BYTE, 1),
                           'lockedTemplate': Tag(BYTE, 1)})
-        with self.assertRaises(minecraft.MinecraftError):
-            minecraft.apply_quick_options(data, {'template_unlock': True})
+        minecraft.apply_quick_options(data, {'template_unlock': True})
         new, changes = minecraft.apply_quick_options(
             data, {'template_unlock': True, 'experimental_ack': True})
         _v, root = minecraft.parse_level_dat(new)
@@ -192,13 +190,13 @@ class Ui107Tests(unittest.TestCase):
     def test_ui_hooks_and_version(self):
         root = Path(__file__).resolve().parent.parent
         html = (root / 'ui/index.html').read_text()
-        for hook in ('preset_package', 'skinPackFile', 'listPacks', 'proofCard',
+        for hook in ('preset_package', 'packFile', 'listPacks', 'proofCard',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'scoreboardBtn', 'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.10'):
+                     'backupSchedule', 'v1.0.11'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.10')
+        self.assertEqual(app.VERSION, '1.0.11')
 
 if __name__ == '__main__':
     unittest.main()

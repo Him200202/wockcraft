@@ -5674,6 +5674,13 @@ main>*{margin-block:0;min-width:0}
 .list-row{display:grid;gap:.1rem;padding:var(--sg-space-4) 0;border-bottom:1px solid var(--sg-line-1)}
 .list-row:first-child{border-top:1px solid var(--sg-line-1)}
 .list-row .nm{font-weight:600;overflow-wrap:anywhere}
+.world-row{display:grid;grid-template-columns:10rem minmax(0,1fr) auto;gap:var(--sg-space-4);align-items:center;padding:var(--sg-space-4) 0;border-bottom:1px solid var(--sg-line-1)}
+.world-row:first-child{border-top:1px solid var(--sg-line-1)}
+.world-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:var(--sg-surface-3)}
+.world-meta{display:grid;gap:.15rem;min-width:0}
+.world-meta .nm{font-weight:600;overflow-wrap:anywhere}
+.world-meta .detail{color:var(--sg-text-2);font-size:var(--sg-text-small)}
+@media (max-width:640px){.world-row{grid-template-columns:7rem minmax(0,1fr)}.world-row .btn{grid-column:1/-1}}
 .changes{margin:var(--sg-space-4) 0 0;padding-inline-start:1.1rem;display:grid;gap:.4rem;color:var(--sg-text-2);font-size:var(--sg-text-small)}
 .changes:empty{display:none}
 .err{color:var(--sg-sign-red-text)} .ok{color:var(--sg-lagoon)}
@@ -5789,7 +5796,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.3. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.3</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.4. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.4</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5987,7 +5994,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.3</span></span>
+      <span class="foot-actions"><span id="version">v1.0.4</span></span>
     </div>
   </footer>
 <script>
@@ -6008,7 +6015,10 @@ function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.vers
  if(s.identity||s.selected)$('editorCard').hidden=false;if(s.selected)$('opsCard').hidden=false;
  if(s.selected){$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup;$('editorTitle').textContent=s.selected.levelName||s.selected.container}}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
- document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;$('worlds').innerHTML=j.worlds.map(w=>'<div class="row" style="margin-top:16px"><button class="btn" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download world: '+w.displayName+'</button></div>').join('');
+ document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;
+ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ $('worlds').innerHTML=j.worlds.map(w=>{const when=w.cloudAt?new Date(w.cloudAt):null;const detail=when&&!isNaN(when)?when.toLocaleString():(w.cloudAt||'');
+  return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(w.displayName)+'</span>'+(detail?'<span class="detail">'+esc(detail)+'</span>':'')+'</span><button class="btn" data-c="'+esc(w.container)+'">Download world</button></div>'}).join('');
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})};
 $('preview').onclick=async()=>{const risky=$('enable_cheats').checked||$('gamemode').value==='creative'||$('inventory_preset').value||$('achievements_reenable').checked;
  if(risky&&!$('risk_ack').checked){$('error').textContent='Tick the achievement-risk box first.';return}

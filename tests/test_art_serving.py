@@ -52,5 +52,25 @@ class ArtServingTests(unittest.TestCase):
         status, _, _ = self.get('/api/state', {'Cookie': cookie.split(';')[0]})
         self.assertEqual(status, 200)
 
+    def test_world_preview_serves_with_cookie_only(self):
+        jpeg = b'\xff\xd8\xff\xe0' + b'x' * 100
+        old = app.SESSION.get('previews')
+        app.SESSION['previews'] = {'w1,savedgame': (jpeg, 'image/jpeg')}
+        try:
+            path = '/api/world-preview?container=w1%2Csavedgame'
+            status, _, _ = self.get(path)
+            self.assertEqual(status, 403)
+            status, headers, _ = self.get('/?sg_token=test-token-123')
+            cookie = headers['Set-Cookie'].split(';')[0]
+            status, headers, body = self.get(path, {'Cookie': cookie})
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get('Content-Type'), 'image/jpeg')
+            self.assertEqual(body, jpeg)
+            status, _, _ = self.get('/api/world-preview?container=nope',
+                                    {'Cookie': cookie})
+            self.assertEqual(status, 404)
+        finally:
+            app.SESSION['previews'] = old or {}
+
 if __name__ == '__main__':
     unittest.main()

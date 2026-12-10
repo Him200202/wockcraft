@@ -14,11 +14,12 @@ import os
 import sys
 import threading
 import uuid
+from urllib.parse import parse_qs, quote, urlsplit
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -35,7 +36,8 @@ LOCK = threading.Lock()
 STATE = {'stage': 'connect', 'identity': None, 'worlds': [], 'selected': None,
          'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt'}
 SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
-           'etag': None, 'container': None, 'level_atom': None, 'edited': None}
+           'etag': None, 'container': None, 'level_atom': None, 'edited': None,
+           'previews': {}}
 
 try:
     from . import minecraft, moblab, updater, worldtools
@@ -106,7 +108,7 @@ def close_session():
         if SESSION.get('storage'): SESSION['storage'].http.close()
         elif SESSION.get('broker'): SESSION['broker'].close()
     except Exception: pass
-    SESSION.update(broker=None, storage=None, target=None)
+    SESSION.update(broker=None, storage=None, target=None, previews={})
 
 def require_connection():
     if not SESSION.get('storage'):
@@ -116,6 +118,59 @@ def require_connection():
 def broker_for(target=None):
     return native_bridge.start(target, data_dir=DATA / 'xbox-cloud',
                                scripts_dir=Path(__file__).parent / 'xbox_cloud' / 'windows', log=log)
+
+# Bedrock worlds carry world_icon.jpeg (800x450 thumbnail, when present)
+# in the world folder, so a cloud container whose atoms mirror the world
+# files includes it. Exact Xbox atom naming is not live-proven yet, so
+# match by basename (any folder prefix), validate the image bytes, and
+# fall back to no preview rather than failing sign-in.
+PREVIEW_NAMES = ('world_icon.jpeg', 'world_icon.jpg', 'world_icon.png')
+PREVIEW_MAX_BYTES = 5 * 1024 * 1024
+
+def preview_content_type(data):
+    if data[:3] == b'\xff\xd8\xff':
+        return 'image/jpeg'
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'image/png'
+    return None
+
+def find_preview_atom(manifest):
+    atoms = atoms_of(manifest)
+    for wanted in PREVIEW_NAMES:
+        for atom in atoms:
+            name = str(atom.get('name', '')).replace('\\', '/').lower()
+            if name == wanted or name.endswith('/' + wanted):
+                size = atom.get('size')
+                if isinstance(size, int) and size > PREVIEW_MAX_BYTES:
+                    return None
+                return atom
+    return None
+
+def cache_world_preview(container, data):
+    if not container or not data or len(data) > PREVIEW_MAX_BYTES:
+        return False
+    ctype = preview_content_type(data)
+    if not ctype:
+        return False
+    SESSION.setdefault('previews', {})[container] = (bytes(data), ctype)
+    return True
+
+def fetch_world_preview(storage, container):
+    """Download only the world_icon atom for the Worlds list thumbnail.
+    Best-effort: any failure means no preview, never a failed sign-in."""
+    try:
+        manifest, _response = storage.manifest(container)
+        atom = find_preview_atom(manifest)
+        if not atom:
+            return False
+        return cache_world_preview(container, storage.download(atom['atom']))
+    except Exception as e:
+        log('World preview unavailable (%s)' % type(e).__name__)
+        return False
+
+def world_preview_url(container):
+    return '/api/world-preview?container=' + quote(str(container), safe='')
+
 
 def sign_in():
     # Wockstar Controller.sign_in + confirm, in one page step: sign-in
@@ -128,7 +183,7 @@ def sign_in():
     STATE.update(stage='signin', identity=None, worlds=[], selected=None,
                  backup=None, changes=[], error=None)
     SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
-                   edited=None, files=None, folder=None, sent=False)
+                   edited=None, files=None, folder=None, sent=False, previews={})
     broker = broker_for()
     try:
         games = [g for g in discovery.discover(broker)
@@ -150,6 +205,9 @@ def sign_in():
                'displayName': c.get('displayName') or c.get('fileName'),
                'cloudAt': c.get('clientFileTime')} for c in containers]
     worlds.sort(key=lambda w: w.get('cloudAt') or '', reverse=True)
+    for world in worlds:
+        world['preview'] = fetch_world_preview(storage, world['container'])
+        world['previewUrl'] = world_preview_url(world['container']) if world['preview'] else None
     STATE.update(stage='download', identity=identity, worlds=worlds, error=None)
     return worlds
 
@@ -180,6 +238,12 @@ def download_world(container_name):
     files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
     level_data = files[level['name']]
     summary = minecraft.world_summary(level_data)
+    for fname, fdata in files.items():
+        if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
+            if cache_world_preview(container_name, fdata):
+                summary['preview'] = True
+                summary['previewUrl'] = world_preview_url(container_name)
+            break
     SESSION.update(files=files, folder=folder, manifest=manifest,
                    etag=record.get('etag'), container=container_name,
                    container_record=record['container'], level_atom=level,
@@ -525,6 +589,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Disposition', 'attachment; filename="wockcraft-world.mcworld"')
             self.send_header('Content-Length', str(len(data)))
             self.end_headers(); self.wfile.write(data); return
+        if path == '/api/world-preview':
+            container = (parse_qs(urlsplit(self.path).query).get('container') or [''])[0]
+            cached = (SESSION.get('previews') or {}).get(container)
+            if not cached:
+                return self._send(404, {'error': 'no preview'})
+            data, ctype = cached
+            return self._send(200, data, ctype,
+                              [('Cache-Control', 'private, no-store')])
         if path == '/api/catalog':
             return self._send(200, catalog())
         if path == '/api/backups':

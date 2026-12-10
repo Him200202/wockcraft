@@ -183,3 +183,51 @@ class ExpandedEditorTests(unittest.TestCase):
         with self.assertRaises(minecraft.MinecraftError):
             minecraft.apply_quick_options(synthetic(),
                 {'abilities': {'op': True}})
+
+class WorldPreviewTests(unittest.TestCase):
+    JPEG = b'\xff\xd8\xff\xe0' + b'x' * 100
+    def test_find_preview_atom_variants(self):
+        from engine import app
+        atom_id = '22222222-2222-2222-2222-222222222222'
+        for name in ('world_icon.jpeg', 'world/world_icon.jpeg',
+                     'WORLD_ICON.JPEG', 'world\\world_icon.jpg'):
+            m = {'atoms': [{'name': 'level.dat', 'atom': atom_id + ',binary'},
+                           {'name': name, 'atom': atom_id + ',binary', 'size': 10}]}
+            self.assertEqual(app.find_preview_atom(m)['name'], name)
+        m = {'atoms': [{'name': 'level.dat', 'atom': atom_id + ',binary'}]}
+        self.assertIsNone(app.find_preview_atom(m))
+        big = {'atoms': [{'name': 'world_icon.jpeg', 'atom': atom_id + ',binary',
+                          'size': app.PREVIEW_MAX_BYTES + 1}]}
+        self.assertIsNone(app.find_preview_atom(big))
+    def test_fetch_and_cache_preview(self):
+        from engine import app
+        atom_id = '33333333-3333-3333-3333-333333333333'
+        class FakeStorage:
+            def manifest(self, name):
+                return {'atoms': [{'name': 'world_icon.jpeg',
+                                   'atom': atom_id + ',binary', 'size': 104}]}, None
+            def download(self, atom):
+                assert atom == atom_id + ',binary'
+                return WorldPreviewTests.JPEG
+        old = app.SESSION.get('previews')
+        try:
+            app.SESSION['previews'] = {}
+            self.assertTrue(app.fetch_world_preview(FakeStorage(), 'w1,savedgame'))
+            data, ctype = app.SESSION['previews']['w1,savedgame']
+            self.assertEqual((data, ctype), (self.JPEG, 'image/jpeg'))
+            self.assertIn('container=w1%2Csavedgame', app.world_preview_url('w1,savedgame'))
+            # Non-image bytes and failures fall back to no preview.
+            self.assertFalse(app.cache_world_preview('w2', b'not an image'))
+            class Broken:
+                def manifest(self, name): raise RuntimeError('nope')
+            self.assertFalse(app.fetch_world_preview(Broken(), 'w3'))
+        finally:
+            app.SESSION['previews'] = old or {}
+    def test_ui_thumbnail_and_version(self):
+        root = Path(__file__).resolve().parent.parent
+        html = (root / 'ui/index.html').read_text()
+        self.assertIn('world-thumb', html)
+        self.assertIn('previewUrl', html)
+        self.assertIn('v1.0.4', html)
+        from engine import app
+        self.assertEqual(app.VERSION, '1.0.4')

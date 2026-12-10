@@ -9,7 +9,9 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## What it does
 - Sign in through the Windows Xbox app (broker), list Minecraft cloud
-  worlds (TitleId 1828326430, SCID resolved via TitleHub).
+  worlds (TitleId 1828326430, SCID resolved via TitleHub) with each
+  world's `world_icon.jpeg` thumbnail when the cloud container carries
+  one (best-effort: no icon atom, no thumbnail, sign-in still works).
 - Download a world with a timestamped backup before any edit.
 - Quick options on level.dat: gamemode, cheats/commands, keep
   inventory and other gamerules, time of day, clear weather, XP level
@@ -27,7 +29,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.3 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.4 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 

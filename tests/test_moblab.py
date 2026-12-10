@@ -114,10 +114,37 @@ class InventoryAchievementTests(unittest.TestCase):
         self.assertIn('Inventory', root['Player'].value)
     def test_achievements_reenable_warns(self):
         new, changes = minecraft.apply_quick_options(
-            world()['level.dat'], {'achievements_reenable': True})
+            world()['level.dat'], {'achievements_reenable': True, 'experimental_ack': True})
         _v, root = minecraft.parse_level_dat(new)
         self.assertEqual(root['hasBeenLoadedInCreative'].value, 0)
         self.assertTrue(any('UNPROVEN' in c for c in changes))
+    def test_achievements_full_blockers_and_conflicts(self):
+        from engine.minecraft import (Tag, BYTE, INT, COMPOUND, build_level_dat,
+                                      parse_level_dat, achievement_status)
+        root = {'GameType': Tag(INT, 1), 'Generator': Tag(INT, 2),
+                'hasLockedBehaviorPack': Tag(BYTE, 1),
+                'isFromLockedTemplate': Tag(BYTE, 1),
+                'experiments': Tag(COMPOUND, {
+                    'experiments_ever_used': Tag(BYTE, 1),
+                    'saved_with_toggled_experiments': Tag(BYTE, 1),
+                    'cameras': Tag(BYTE, 1)})}
+        data = build_level_dat(3, root)
+        self.assertFalse(achievement_status(root)['eligibleLikely'])
+        with self.assertRaises(Exception):  # ack required
+            minecraft.apply_quick_options(data, {'achievements_reenable': True})
+        with self.assertRaises(Exception):  # cheats conflict
+            minecraft.apply_quick_options(data, {'achievements_reenable': True,
+                'experimental_ack': True, 'enable_cheats': True})
+        new, changes = minecraft.apply_quick_options(data,
+            {'achievements_reenable': True, 'experimental_ack': True})
+        _v, r = parse_level_dat(new)
+        self.assertEqual(r['GameType'].value, 0)
+        self.assertEqual(r['hasLockedBehaviorPack'].value, 0)
+        self.assertEqual(r['experiments'].value['cameras'].value, 0)
+        # flat remains an honest blocker, never converted
+        self.assertEqual(achievement_status(r)['blockers'],
+                         ['Generator=flat (flat worlds cannot earn achievements)'])
+        self.assertTrue(any('does NOT unlock' in c for c in changes))
 
 class RescueTests(unittest.TestCase):
     def test_report_and_teleport(self):

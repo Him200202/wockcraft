@@ -174,6 +174,45 @@ WORLD_FLAGS = {
     "CenterMapsToOrigin", "useMsaGamertagsOnly",
 }
 EXPERIMENTAL_FLAGS = {"immutableWorld", "educationFeaturesEnabled"}
+# Achievement eligibility is world-side; earned achievements themselves are
+# Xbox-profile/server-side and cannot be unlocked from level.dat. These are
+# the documented/community-verified blocking flags in level.dat.
+ACHIEVEMENT_BLOCKER_FLAGS = (
+    "hasBeenLoadedInCreative", "commandsEnabled", "cheatsEnabled",
+    "hasLockedBehaviorPack", "hasLockedResourcePack", "isFromLockedTemplate",
+    "isWorldTemplateOptionLocked", "isWorldTemplate", "IsWorldTemplate",
+    "isTemplate", "lockedTemplate", "educationFeaturesEnabled",
+)
+ACHIEVEMENT_EXPERIMENT_FLAGS = ("experiments_ever_used",
+                                "saved_with_toggled_experiments")
+
+def achievement_status(root):
+    """Likely eligibility from level.dat only. Packs in the world files and
+    Xbox profile state are not visible here, so this is never a guarantee."""
+    blockers = []
+    for name in ACHIEVEMENT_BLOCKER_FLAGS:
+        t = root.get(name)
+        if t is not None and t.type in (BYTE, INT) and t.value:
+            blockers.append(name)
+    gt = root.get("GameType")
+    if gt is not None and gt.value == 1:
+        blockers.append("GameType=creative")
+    elif gt is not None and gt.value not in (0, 2):
+        blockers.append("GameType=%s (not survival/adventure)" % gt.value)
+    gen = root.get("Generator")
+    if gen is not None and gen.value == 2:
+        blockers.append("Generator=flat (flat worlds cannot earn achievements)")
+    exp = root.get("experiments")
+    if exp is not None and exp.type == COMPOUND:
+        for name, t in exp.value.items():
+            if t.type in (BYTE, INT) and t.value:
+                blockers.append("experiments." + name)
+    return {"eligibleLikely": not blockers, "blockers": blockers,
+            "note": "level.dat only; behavior packs, templates and Xbox "
+                    "profile state can still block earning. Earned "
+                    "achievements are Xbox-profile-side and cannot be "
+                    "unlocked by editing a world."}
+
 
 def apply_quick_options(data, options):
     """options: dict of selected quick options. Returns (new_bytes, [change labels])."""
@@ -357,13 +396,45 @@ def apply_quick_options(data, options):
         if not done:
             changes.append("Hunger skipped: player data is not in level.dat on this world")
     if options.get("achievements_reenable"):
-        # UNPROVEN until live test: clearing creative/cheat flags may or may
-        # not restore achievements; Xbox may track it server-side.
-        for name in ("hasBeenLoadedInCreative", "commandsEnabled", "cheatsEnabled"):
-            if name in root:
-                _set(root, name, BYTE, 0, changes, "Achievement flag cleared: " + name)
-        changes.append("WARNING: achievements re-enable is UNPROVEN until live-tested; "
-                       "cheats/creative/inventory edits are an achievement grey area")
+        # [experimental] UNPROVEN on Xbox cloud worlds until live-tested.
+        # Clears every documented level.dat blocker and forces Survival.
+        # It cannot unlock achievements (Xbox-profile/server-side) and
+        # cannot keep achievements while cheats/creative stay on.
+        require_exp("Re-enable achievements")
+        if options.get("enable_cheats") or options.get("gamemode") == "creative":
+            raise MinecraftError("Re-enable achievements conflicts with cheats/"
+                "creative in the same edit: achievements cannot stay on "
+                "while cheats or creative are enabled. Nothing was changed")
+        cleared = []
+        for name in ACHIEVEMENT_BLOCKER_FLAGS:
+            t = root.get(name)
+            if t is not None and t.type in (BYTE, INT) and t.value:
+                root[name] = Tag(t.type, 0); cleared.append(name)
+        exp = root.get("experiments")
+        if exp is not None and exp.type == COMPOUND:
+            for name, t in list(exp.value.items()):
+                if t.type in (BYTE, INT) and t.value:
+                    exp.value[name] = Tag(t.type, 0)
+                    cleared.append("experiments." + name)
+        gt = root.get("GameType")
+        if gt is not None and gt.value != 0:
+            _set(root, "GameType", INT, 0, changes,
+                 "Gamemode forced to survival for achievements")
+        if cleared:
+            changes.append("Achievement blockers cleared [experimental]: "
+                           + ", ".join(cleared))
+        else:
+            changes.append("No achievement blocker flags found in level.dat")
+        status = achievement_status(root)
+        if status["blockers"]:
+            changes.append("WARNING: still blocked by " +
+                           ", ".join(status["blockers"]) +
+                           "; flat worlds cannot be converted safely")
+        changes.append("WARNING: achievements re-enable is UNPROVEN on Xbox "
+            "cloud worlds until live-tested. It does NOT unlock achievements "
+            "(Xbox-profile-side) and behavior packs still block earning - "
+            "remove packs first. Cheats/creative/inventory edits remain an "
+            "achievement grey area")
     if options.get("armor_material") or options.get("gear_enchants"):
         changes.extend(apply_gear(root, options.get("armor_material") or "diamond",
                                   options.get("gear_enchants") or {},
@@ -384,7 +455,8 @@ def world_summary(data):
         t = root.get(name); return t.value if t else None
     return {"levelName": val("LevelName"), "gameType": val("GameType"),
             "difficulty": val("Difficulty"), "commandsEnabled": val("commandsEnabled"),
-            "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed")}
+            "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed"),
+            "achievements": achievement_status(root)}
 
 import io, zipfile
 

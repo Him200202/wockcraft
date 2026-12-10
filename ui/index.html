@@ -5810,7 +5810,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.7. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.7</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.8. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.8</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5915,7 +5915,7 @@ body{background:#000}
 <div class="field"><span class="name">Nether scale</span><div class="inputs"><input type="number" id="nether_scale" placeholder="Keep" ></div></div>
 <div class="field"><span class="name">Chunk tick range</span><div class="inputs"><input type="number" id="server_chunk_tick_range" placeholder="Keep" ></div></div>
 <div class="field"><span class="name">World template unlock [experimental]</span><div class="inputs"><label class="toggle"><input type="checkbox" id="template_unlock"><span class="track"></span></label><span class="detail">Clears isWorldTemplate / locked-template flags if present. Template worlds may re-lock or lose marketplace content.</span></div></div>
-<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/nether_star.png">Re-enable achievements (UNPROVEN, live test needed)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="achievements_reenable"><span class="track"></span><span class="vh">Re-enable achievements (UNPROVEN, live test needed)</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/nether_star.png">Re-enable achievements [experimental]</span><div class="inputs"><label class="toggle"><input type="checkbox" id="achievements_reenable"><span class="track"></span><span class="vh">Re-enable achievements [experimental]</span></label><span class="detail" id="achievementStatus">Clears creative/cheat/pack-lock/template/experiment flags and forces Survival. UNPROVEN on Xbox cloud worlds. It cannot unlock achievements (Xbox-profile-side) or keep them on with cheats/creative; behavior packs still block earning, flat worlds stay blocked. Needs the experimental acknowledgement below.</span></div></div>
 </div></section>
 
 <section class="tab-panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
@@ -6003,7 +6003,7 @@ body{background:#000}
 
 <div class="editor-foot">
 <p class="callout"><b>Survival worlds:</b> achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
-<label class="check"><input type="checkbox" id="edit_experimental_ack"><span>I understand [experimental] edits (seed, operator/fly/invulnerable, immutable/education) and I have a backup</span></label>
+<label class="check"><input type="checkbox" id="edit_experimental_ack"><span>I understand [experimental] edits (seed, operator/fly/invulnerable, immutable/education, achievements) and I have a backup</span></label>
 <label class="check"><input type="checkbox" id="risk_ack"><span>I understand the achievement risk</span></label>
 <div class="row"><button class="btn primary" id="preview">Preview edits</button></div>
 <ul class="changes" id="changes"></ul>
@@ -6032,7 +6032,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.7</span></span>
+      <span class="foot-actions"><span id="version">v1.0.8</span></span>
     </div>
   </footer>
 <script>
@@ -6051,7 +6051,7 @@ function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.vers
  $('updateBtn').title=isNew?'Update available: Wockcraft '+s.update.latest:'Wockcraft '+s.version+'. Check for updates';
  if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
  if(s.identity||s.selected)$('editorCard').hidden=false;if(s.selected)$('opsCard').hidden=false;
- if(s.selected){$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup;$('editorTitle').textContent=s.selected.levelName||s.selected.container;
+ if(s.selected){$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup;if(s.selected.achievements)$('achievementStatus').textContent=(s.selected.achievements.eligibleLikely?'Achievements: no blockers in level.dat (packs/profile can still block). ':'Achievements blocked by: '+s.selected.achievements.blockers.join(', ')+'. ')+$('achievementStatus').textContent;$('editorTitle').textContent=s.selected.levelName||s.selected.container;
   if(s.selected.seed!==undefined&&s.selected.seed!==null)$('seedDisplay').textContent=String(s.selected.seed)}}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
  document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;

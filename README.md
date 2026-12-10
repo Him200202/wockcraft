@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.7 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.8 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -59,8 +59,12 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Inventory presets (starter kit, enchanted gear, spawn eggs, builder
   blocks) when player data is in level.dat; skipped plainly when it
   lives in LevelDB. Achievement grey area warning + acknowledgement.
-- Achievements re-enable: clears hasBeenLoadedInCreative/commands
-  flags. UNPROVEN until live test; Xbox may track it server-side.
+- Achievements re-enable [experimental]: clears creative/cheat,
+  locked-pack, template and experiment flags, forces Survival, and
+  reports remaining blockers (flat worlds stay blocked). UNPROVEN on
+  Xbox cloud worlds until live test. It cannot unlock achievements
+  (Xbox-profile/server-side) or keep them on with cheats/creative;
+  behavior packs still block earning and must be removed.
 - World rescue: health checks, stuck-player teleport to spawn,
   death-location read where recorded, seed info + external seed-map
   viewer guidance (no fake biome rendering).
@@ -94,3 +98,8 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Still blocked, not faked: direct LevelDB entity/chunk/scoreboard
   writes, chunk reset write, item-by-item inventory editor beyond
   presets, generator/biome change.
+
+## 1.0.8 additions
+- Achievement status in world summary (level.dat blockers listed) and
+  expanded re-enable [experimental] above. No unlock-all: earned
+  achievements live on the Xbox profile, not in the world.

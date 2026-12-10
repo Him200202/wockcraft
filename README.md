@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.12 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.13 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -183,3 +183,19 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   opaque: preserved byte-for-byte, and a changed opaque atom is refused
   rather than guess-written. Worlds-list metadata (mode/name/thumbnail)
   uses the same hash lookup + bounded content scan.
+
+## 1.0.13 additions
+
+- Free tab navigation: the six top tabs (Connect / Sign in / Download /
+  Operations / Edit / Send back) are always clickable, in any order,
+  as many times as the user likes -- no lockout, no forced order.
+  Clicking a tab only hides/shows cards; the server keeps the sign-in,
+  the chosen game, the downloaded world and any previewed edits, and
+  form values stay in the page, so going back finds everything exactly
+  as left. The tab is persisted server-side (`POST /api/navigate`, and
+  `GET /api/state` reports `step`), so a reload resumes on the same
+  tab. The only prompt is leaving Edit with edits that have not been
+  previewed yet -- those are the only edits that could be lost -- with
+  one confirm; previewing re-baselines the form so it no longer
+  prompts. Flow buttons (Continue, Open editor, Go to Send back,
+  Preview edits) all go through the same navigation.

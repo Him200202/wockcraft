@@ -5821,7 +5821,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.12. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.12</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.13. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.13</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6062,7 +6062,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.12</span></span>
+      <span class="foot-actions"><span id="version">v1.0.13</span></span>
     </div>
   </footer>
 <script>
@@ -6080,8 +6080,11 @@ function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.vers
  $('updateBtn').querySelector('.mast-pill-label').textContent=isNew?'Update available':'v'+s.version;
  $('updateBtn').title=isNew?'Update available: Wockcraft '+s.update.latest:'Wockcraft '+s.version+'. Check for updates';
  if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
- if(s.pendingSend)$('sendCard').hidden=false;
- if(s.identity||s.selected)$('editorCard').hidden=false;if(s.selected)$('opsCard').hidden=false;
+ if(s.games&&s.games.length)gamesAvailable=true;
+ /* 1.0.13: which card shows is the user's navigation choice
+    (goStep/showStepCards), never forced here -- showState only fills
+    in the data. The step the server reports is adopted by the wrapper
+    below, so a reload resumes on the same tab. */
  if(s.selected){const sel=s.selected,mode=sel.gameMode||'Mode unknown';
   $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup;
   $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here and Preview edits shows the change before anything is sent.';
@@ -6103,6 +6106,7 @@ function worldDetails(w){const bits=[];
  const cloud=fmtWhen(w.cloudAt);if(cloud)bits.push('Cloud: '+cloud);
  return bits.join(' · ')}
 function renderWorlds(worlds){
+ worldsLoaded=true;
  document.querySelector('[data-count="worlds"]').textContent=worlds.length;
  $('worlds').innerHTML=worlds.length?worlds.map(w=>{
   const name=w.levelName||w.displayName||w.container;
@@ -6110,11 +6114,12 @@ function renderWorlds(worlds){
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
+ gamesAvailable=j.games.length>0;
  $('gamesCard').hidden=false;
  $('games').innerHTML=j.games.length?j.games.map(g=>
   '<div class="world-row game-row'+(g.minecraft?' is-minecraft':'')+'"><img class="world-thumb" loading="lazy" alt="" src="'+esc(g.icon||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(g.name)+(g.minecraft?' · Minecraft':'')+'</span>'+(g.id?'<span class="detail">Title '+esc(g.id)+'</span>':'')+'</span><button class="btn'+(g.minecraft?' primary':'')+'" data-game="'+g.index+'"'+(g.minecraft&&g.ready?'':' disabled')+'>'+(g.minecraft?'Choose Minecraft':'Not Minecraft')+'</button></div>').join('')
   :'<p class="detail">No titles found on this account. Play Minecraft on the Xbox while online, save once, then check again.</p>';
- document.querySelectorAll('[data-game]').forEach(b=>b.onclick=async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);$('gamesCard').hidden=true;$('editorCard').hidden=false;renderWorlds(r.worlds)})};
+ document.querySelectorAll('[data-game]').forEach(b=>b.onclick=async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);goStep('download');renderWorlds(r.worlds)})};
 $('preview').onclick=async()=>{
  const o={experimental_ack:true,achievements_reenable:$('achievements_reenable').checked};
  const diff=(id,key)=>{if(changed($(id),id))o[key||id]=$('gamemode')&&typeof $(id).value==='string'&&isNaN(Number($(id).value))?$(id).value:Number($(id).value)};
@@ -6152,7 +6157,7 @@ $('preview').onclick=async()=>{
  if($('ps_effect').value)ps.effects=[{name:$('ps_effect').value,amplifier:Number($('ps_effect_amp').value)||0,duration:Number($('ps_effect_dur').value)||12000}];
  if(Object.keys(ps).length)o.player_stats=ps;
  if(queuedItems.length)o.inventory_items=queuedItems.map(({label,...rest})=>rest);
- const j=await api('/api/edit',{options:o});$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');readyToSend('World edit');showState(j.state);setStep('send')};
+ const j=await api('/api/edit',{options:o});markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');readyToSend('World edit');showState(j.state);goStep('send')};
 $('importPreview').onclick=async()=>{const f=$('importFile').files[0];if(!f)return;
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
@@ -6199,10 +6204,10 @@ $('listBackups').onclick=async()=>{const j=await (await fetch('/api/backups')).j
   $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to send it back.';readyToSend('Restore backup');showState(r.state)})};
 $('openXboxApp').onclick=async()=>{await api('/api/open-xbox-app')};
 $('openXboxApp2').onclick=async()=>{await api('/api/open-xbox-app')};
-$('continueBtn').onclick=()=>{$('connectCard').hidden=true;$('signinCard').hidden=false;setStep('signin')};
+$('continueBtn').onclick=()=>{goStep('signin')};
 $('opsSnapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');$('opsNote').textContent='Backup saved: '+j.backup};
-$('openEditor').onclick=()=>{setStep('edit');selectTab('world');$('editorCard').scrollIntoView({behavior:'smooth'})};
-$('editorSend').onclick=()=>{$('sendCard').hidden=false;setStep('send');$('sendCard').scrollIntoView({behavior:'smooth'})};
+$('openEditor').onclick=()=>{if(goStep('edit')){selectTab('world');$('editorCard').scrollIntoView({behavior:'smooth'})}};
+$('editorSend').onclick=()=>{goStep('send')};
 $('updateBtn').onclick=async()=>{const d=$('updateDialog');d.hidden=!d.hidden;if(!d.hidden){const j=await api('/api/update/check');showState(j.state);d.scrollIntoView({behavior:'smooth',block:'start'})}};
 $('closeUpdate').onclick=()=>{$('updateDialog').hidden=true};
 $('installUpdate').onclick=()=>api('/api/update/install');
@@ -6210,11 +6215,97 @@ $('rollback').onclick=()=>api('/api/update/rollback');
 
 // Wockstar single-flow stepper (layout only; endpoints unchanged)
 function setStep(name){const steps=[...document.querySelectorAll('.step')];const idx=Math.max(0,steps.findIndex(el=>el.dataset.step===name));
- steps.forEach(el=>{el.classList.toggle('current',el.dataset.step===name)});
+ steps.forEach(el=>{el.classList.toggle('current',el.dataset.step===name);
+  if(el.dataset.step===name)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  el.disabled=false});
  /* lit line ends at the current step's centre: equal 1fr columns, so (idx+.5)/count */
  $('route').style.setProperty('--lit',((idx+.5)/steps.length).toFixed(4))}
 const _showState=showState;showState=function(s){_showState(s);
- if(s&&s.selected){setStep('edit')}else if(s&&s.identity){setStep('download')}};
+ /* 1.0.13 free navigation: adopt the server-reported tab (it tracks
+    the user's last goStep, or the flow's own advance after sign-in /
+    download / preview), but never force a tab from identity/selected
+    alone -- the user may be re-reading an earlier tab. */
+ if(s&&s.games&&s.games.length)gamesAvailable=true;
+ if(s&&s.step&&STEPS.includes(s.step)&&s.step!==currentStep){
+  currentStep=s.step;setStep(s.step);showStepCards(s.step)}};
+
+// ---- 1.0.13: free tab navigation ----
+// The six top tabs are always clickable, in any order, as many times
+// as the user likes. Nothing is cleared by moving: the server keeps
+// the sign-in, the chosen game, the downloaded world and any previewed
+// edits, and the page only hides/shows cards (form values stay in the
+// DOM, so going back finds them exactly as left). The only prompt is
+// leaving Edit with edits that have not been previewed yet -- those
+// are the only edits that could be lost (by closing the app, not by
+// switching tabs), so the user gets one confirm, then the move happens.
+const STEPS=['connect','signin','download','operations','edit','send'];
+let currentStep='connect', gamesAvailable=false, worldsLoaded=false, savedOneShot=null;
+function showStepCards(name){
+ const show=(id,on)=>{const el=$(id);if(el)el.hidden=!on};
+ show('connectCard',name==='connect');
+ show('signinCard',name==='signin');
+ show('gamesCard',name==='signin'&&gamesAvailable);
+ show('opsCard',name==='operations');
+ show('editorCard',name==='download'||name==='edit');
+ show('sendCard',name==='send');
+ if(name==='download'){
+  selectTab('worlds');
+  if(!worldsLoaded&&!$('worlds').innerHTML.trim())
+   $('worlds').innerHTML='<p class="detail">Sign in first, choose Minecraft, then your worlds list shows here.</p>'}
+}
+function keyFor(el){
+ if(!el)return null;
+ if(el.dataset.gr)return 'gr_'+el.dataset.gr;
+ if(el.dataset.grint)return 'grint_'+el.dataset.grint;
+ if(el.dataset.flag)return 'flag_'+el.dataset.flag;
+ if(el.dataset.ability)return 'ab_'+el.dataset.ability;
+ if(el.dataset.abilityNum)return 'abn_'+el.dataset.abilityNum;
+ if(el.dataset.enchant)return 'ench_'+el.dataset.enchant;
+ return el.id||null}
+function hasUnsavedEdits(){
+ // Edits not yet previewed: queued items, pending enchants, any
+ // prefilled field changed from the downloaded world's values, and
+ // the one-shot controls (full health/hunger, template unlock,
+ // re-enable achievements, preset/kit/armor picks, effect) changed
+ // from their last previewed baseline (or their defaults).
+ if(queuedItems.length||pendingEnchants.length)return true;
+ let unsaved=false;
+ document.querySelectorAll('#editorCard input,#editorCard select,#editorCard textarea').forEach(el=>{
+  const k=keyFor(el);if(k&&changed(el,k))unsaved=true});
+ [['full_health',false],['full_hunger',false],['template_unlock',false],['achievements_reenable',false]].forEach(([id,def])=>{
+  const el=$(id);if(el&&(savedOneShot?savedOneShot[id]:def)!==el.checked)unsaved=true});
+ [['preset_package',''],['inventory_preset',''],['armor_material',''],['ps_effect','']].forEach(([id,def])=>{
+  const el=$(id);if(el&&(savedOneShot?savedOneShot[id]:def)!==el.value)unsaved=true});
+ document.querySelectorAll('[data-enchant]').forEach(el=>{
+  const base=savedOneShot?Number(savedOneShot['ench_'+el.dataset.enchant]||0):0;
+  if(Number(el.value||0)!==base)unsaved=true});
+ return unsaved}
+function markEditsSaved(){
+ // After a successful Preview, the current form values ARE the saved
+ // (previewed) state: re-baseline them so leaving Edit no longer
+ // prompts, and clear the item/enchant queues (they went into the
+ // preview). Values are kept on screen, not reset.
+ document.querySelectorAll('#editorCard input,#editorCard select,#editorCard textarea').forEach(el=>{
+  const k=keyFor(el);if(k)snap(el,k)});
+ savedOneShot={full_health:$('full_health').checked,full_hunger:$('full_hunger').checked,
+  template_unlock:$('template_unlock').checked,achievements_reenable:$('achievements_reenable').checked,
+  preset_package:$('preset_package').value,inventory_preset:$('inventory_preset').value,
+  armor_material:$('armor_material').value,ps_effect:$('ps_effect').value};
+ document.querySelectorAll('[data-enchant]').forEach(el=>{
+  savedOneShot['ench_'+el.dataset.enchant]=Number(el.value||0)});
+ queuedItems=[];pendingEnchants=[];renderQueue();$('enchantList').textContent=''}
+function goStep(name,opts){
+ opts=opts||{};
+ if(!STEPS.includes(name)||name===currentStep)return true;
+ if(currentStep==='edit'&&hasUnsavedEdits()&&!opts.force){
+  if(!window.confirm('You have edits you have not previewed yet. They are not saved to the world until you Preview edits. Leave this page anyway? (Coming back keeps what you typed.)'))return false}
+ currentStep=name;setStep(name);showStepCards(name);
+ // Persist the tab server-side so a reload resumes here; a failed
+ // persist never blocks the move.
+ fetch('/api/navigate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:name})}).catch(()=>{});
+ if(name==='send')$('sendCard').scrollIntoView({behavior:'smooth'});
+ return true}
+document.querySelectorAll('.step').forEach(b=>b.onclick=()=>goStep(b.dataset.step));
 
 // Item thumbnail cards (Inventory kits / Mob presets): click sets the select.
 function syncCards(selId,attr){const v=$(selId).value;document.querySelectorAll('['+attr+']').forEach(c=>c.setAttribute('aria-pressed',String(c.getAttribute(attr)===v)))}

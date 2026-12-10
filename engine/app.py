@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.12'
+VERSION = '1.0.13'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -38,6 +38,30 @@ LOCK = threading.Lock()
 STATE = {'stage': 'connect', 'identity': None, 'games': [], 'worlds': [], 'selected': None,
          'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt',
          'pendingSend': None}
+
+# Top tabs (1.0.13): free navigation -- the user can go back and forth
+# through Connect / Sign in / Download / Operations / Edit / Send back
+# at any time. Navigating never clears server state (identity, games,
+# worlds, selected world, pending send); it only records where the user
+# is, so a reload resumes on the same tab.
+STEPS = ('connect', 'signin', 'download', 'operations', 'edit', 'send')
+
+def ui_step(stage):
+    """The top tab for a server stage. 'choose-game' is the Sign in
+    tab (game list lives there); 'done' is the Send back tab."""
+    if stage == 'choose-game':
+        return 'signin'
+    if stage == 'done':
+        return 'send'
+    return stage if stage in STEPS else 'connect'
+
+def navigate(step):
+    """Record a free-navigation move. Nothing else changes: no
+    sign-in, world, edit or pending send is touched."""
+    if step not in STEPS:
+        raise ToolError('Unknown step: %s' % step)
+    STATE['stage'] = step
+    return {}
 SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'etag': None, 'container': None, 'level_atom': None, 'edited': None,
            'previews': {}}
@@ -1001,7 +1025,8 @@ def set_backup_schedule(minutes, _seconds=None):
                     'they snapshot the downloaded world.'}
 
 def public_state():
-    return {**STATE, 'version': VERSION, 'update': UPDATER.public()}
+    return {**STATE, 'step': ui_step(STATE.get('stage')),
+            'version': VERSION, 'update': UPDATER.public()}
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1101,6 +1126,7 @@ class Handler(BaseHTTPRequestHandler):
                     if os.name != 'nt': raise ValueError('The Xbox app opens on Windows. Sign in there, then check the account here.')
                     os.startfile(r'shell:AppsFolder\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App')
                     result = {'ok': True}
+                elif path == '/api/navigate': result = navigate(body.get('step', ''))
                 elif path == '/api/sign-in': result = {'games': sign_in()}
                 elif path == '/api/choose-game': result = {'worlds': choose_game(body.get('index'))}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}

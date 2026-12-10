@@ -2999,6 +2999,27 @@ details.sr h4 { margin: var(--sg-space-5) 0 var(--sg-space-2); font-size: calc(v
 .toast.ok .icon { color: var(--sg-cash); }
 .toast.error .icon { color: var(--sg-sign-red); }
 
+/* ================================================================ 1.0.14: loading feedback -- the global busy bar (fixed to the
+   bottom of the window: blue spinner + status text + progress bar) and
+   the per-button spinner. Pitch black, blue accent (#0a6cff, the icon
+   blue); no green anywhere. The bar is hidden until an action starts. */
+#busyBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: none; align-items: center; gap: .7rem; background: #000; border-top: 1px solid #0a6cff; padding: .6rem 1rem; color: #fff; font-weight: 600; }
+#busyBar.on { display: flex; }
+#busyText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#busyBar .bar { flex: 1; height: .45rem; min-width: 4rem; background: #161616; border-radius: 999px; overflow: hidden; }
+#busyBar .bar i { display: block; height: 100%; width: 0; background: #0a6cff; transition: width .25s ease; }
+#busyBar .bar.indet i { width: 40%; animation: wc-indet 1.2s ease-in-out infinite; }
+@keyframes wc-indet { 0% { margin-left: 0; } 50% { margin-left: 60%; } 100% { margin-left: 0; } }
+#busyPct { font-variant-numeric: tabular-nums; color: #8fd8ff; min-width: 2.5rem; text-align: right; }
+.spin { width: 1rem; height: 1rem; flex: none; border: 2px solid rgb(10 108 255 / .25); border-top-color: #0a6cff; border-radius: 50%; animation: wc-spin .7s linear infinite; }
+@keyframes wc-spin { to { transform: rotate(360deg); } }
+.btn .spin { width: .9rem; height: .9rem; vertical-align: -.15rem; margin-right: .4rem; }
+.btn.busy { opacity: .8; }
+/* 1.0.14: general toast (error / ok). Error is red, ok is the blue accent. */
+#wcToast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 70; max-width: min(34rem, calc(100vw - 2rem)); background: #000; color: #fff; border: 1px solid #0a6cff; border-radius: 12px; padding: .7rem 1.1rem; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .6); }
+#wcToast.error { border-color: #e30613; }
+#wcToast.ok { border-color: #0a6cff; }
+
 
 /* ================================================================ footer */
 .foot { width: min(100% - 2 * var(--sg-gutter), var(--sg-page-max)); margin: 0 auto; padding: var(--sg-space-5) 0 var(--sg-space-6); border-top: 1px solid var(--sg-line-1);
@@ -5821,7 +5842,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.13. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.13</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.14. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.14</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6062,18 +6083,70 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.13</span></span>
+      <span class="foot-actions"><span id="version">v1.0.14</span></span>
     </div>
   </footer>
+  <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
+  <div id="busyBar" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="busyText"></span><span class="bar indet" id="busyBarTrack"><i id="busyBarFill"></i></span><span id="busyPct"></span></div>
+  <div id="wcToast" role="status" hidden></div>
 <script>
 const $=id=>document.getElementById(id);
 const UPLOAD_WARNING='Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.';
 const CONFIRM_EXTRA='This is experimental. It replaces your Minecraft cloud world; Wockcraft backs it up first, and Restore backup puts it back.';
+/* ================================================================ 1.0.14: loading feedback -- no async action silently does
+   nothing. Every action shows the global busy bar (blue spinner +
+   status text + progress bar, polled from /api/progress), disables
+   its own button with a spinner while busy, and surfaces failures as
+   an error toast + status text -- never just a console error. */
+let busyDepth=0, busyPoll=null;
+function showToast(msg,kind,ms){let t=$('wcToast');if(!t)return;
+ t.textContent=msg;t.className=kind||'info';t.hidden=false;
+ clearTimeout(showToast._t);showToast._t=setTimeout(()=>{t.hidden=true},ms||5000)}
+function setBusy(label,pct){const bar=$('busyBar');if(!bar)return;bar.classList.add('on');
+ $('busyText').textContent=label||'Working…';
+ const track=$('busyBarTrack'),fill=$('busyBarFill');
+ if(typeof pct==='number'){track.classList.remove('indet');fill.style.width=Math.max(0,Math.min(100,pct))+'%';$('busyPct').textContent=Math.round(pct)+'%'}
+ else{track.classList.add('indet');fill.style.width='';$('busyPct').textContent=''}}
+function clearBusy(){const bar=$('busyBar');if(bar)bar.classList.remove('on')}
+function pollProgress(){fetch('/api/progress').then(r=>r.json()).then(p=>{if(busyDepth<=0)return;if(p&&p.label)setBusy(p.label,(typeof p.pct==='number')?p.pct:undefined)}).catch(()=>{})}
+function busyStart(label){setBusy(label);busyDepth++;if(!busyPoll)busyPoll=setInterval(pollProgress,500)}
+function busyEnd(){busyDepth--;if(busyDepth<=0){busyDepth=0;clearInterval(busyPoll);busyPoll=null;clearBusy()}}
+function setBtnBusy(btn,label){if(!btn)return;if(btn.dataset.wcBusy)return;
+ btn.dataset.wcBusy='1';btn.dataset.wcOld=btn.innerHTML;btn.dataset.wcWasDisabled=btn.disabled?'1':'';
+ btn.disabled=true;btn.classList.add('busy');btn.innerHTML='<span class="spin" aria-hidden="true"></span>'+esc(label)}
+function clearBtnBusy(btn){if(!btn||!btn.dataset.wcBusy)return;delete btn.dataset.wcBusy;
+ btn.disabled=btn.dataset.wcWasDisabled==='1';btn.classList.remove('busy');
+ btn.innerHTML=btn.dataset.wcOld||'';delete btn.dataset.wcOld;delete btn.dataset.wcWasDisabled}
+async function runBusy(btn,label,fn,statusEl){
+ if(btn&&btn.dataset.wcBusy)return null; /* second click while busy: ignore */
+ setBtnBusy(btn,label);busyStart(label);
+ try{return await fn()}
+ catch(e){const msg=(e&&e.message)||'Failed';
+  if(!(e&&e._surfaced))showToast(msg,'error');
+  if(statusEl)statusEl.textContent='Failed: '+msg;
+  return null}
+ finally{busyEnd();clearBtnBusy(btn)}}
+/* Background loads with no button (catalog / seeds / items): same
+   busy bar + error toast, just no button to disable. */
+async function runTask(label,fn,statusEl){busyStart(label);
+ try{return await fn()}
+ catch(e){const msg=(e&&e.message)||'Failed';
+  if(!(e&&e._surfaced))showToast(msg,'error');
+  if(statusEl)statusEl.textContent='Failed: '+msg;
+  return null}
+ finally{busyEnd()}}
 async function confirmSend(path,btn,statusEl){if(!window.confirm(UPLOAD_WARNING+'\n\n'+CONFIRM_EXTRA))return null;
- const old=btn.textContent;btn.disabled=true;btn.textContent='Sending to Xbox…';if(statusEl)statusEl.textContent='Sending to Xbox…';
- try{return await api(path,{confirmed:true})}finally{btn.disabled=false;btn.textContent=old}}
-async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
- const j=await r.json(); if(!r.ok){$('error').textContent=j.error||'Failed'; throw new Error(j.error)} $('error').textContent=''; return j}
+ return runBusy(btn,'Sending to Xbox…',()=>api(path,{confirmed:true}),statusEl)}
+async function api(path,body){let r;
+ try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+ catch(e){const msg='Could not reach Wockcraft. Is it still running?';
+  $('error').textContent=msg;showToast(msg,'error');
+  const err=new Error(msg);err._surfaced=true;throw err}
+ let j={};try{j=await r.json()}catch(e){j={}}
+ if(!r.ok){const msg=j.error||'Failed';
+  $('error').textContent=msg;showToast(msg,'error');
+  const err=new Error(msg);err._surfaced=true;throw err}
+ $('error').textContent='';return j}
 function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
  const isNew=s.update&&s.update.latest&&s.update.latest!==s.version&&s.update.latest!==s.update.skip;
  $('updateBtn').classList.toggle('is-new',!!isNew);
@@ -6112,15 +6185,15 @@ function renderWorlds(worlds){
   const name=w.levelName||w.displayName||w.container;
   return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button></div>'}).join('')
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
- document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})}
-$('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}))}
+$('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
  gamesAvailable=j.games.length>0;
  $('gamesCard').hidden=false;
  $('games').innerHTML=j.games.length?j.games.map(g=>
   '<div class="world-row game-row'+(g.minecraft?' is-minecraft':'')+'"><img class="world-thumb" loading="lazy" alt="" src="'+esc(g.icon||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(g.name)+(g.minecraft?' · Minecraft':'')+'</span>'+(g.id?'<span class="detail">Title '+esc(g.id)+'</span>':'')+'</span><button class="btn'+(g.minecraft?' primary':'')+'" data-game="'+g.index+'"'+(g.minecraft&&g.ready?'':' disabled')+'>'+(g.minecraft?'Choose Minecraft':'Not Minecraft')+'</button></div>').join('')
   :'<p class="detail">No titles found on this account. Play Minecraft on the Xbox while online, save once, then check again.</p>';
- document.querySelectorAll('[data-game]').forEach(b=>b.onclick=async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);goStep('download');renderWorlds(r.worlds)})};
-$('preview').onclick=async()=>{
+ document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>runBusy(b,'Loading worlds…',async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);goStep('download');renderWorlds(r.worlds)}))});
+$('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
  const o={experimental_ack:true,achievements_reenable:$('achievements_reenable').checked};
  const diff=(id,key)=>{if(changed($(id),id))o[key||id]=$('gamemode')&&typeof $(id).value==='string'&&isNaN(Number($(id).value))?$(id).value:Number($(id).value)};
  if(changed($('gamemode'),'gamemode'))o.gamemode=$('gamemode').value;
@@ -6157,14 +6230,14 @@ $('preview').onclick=async()=>{
  if($('ps_effect').value)ps.effects=[{name:$('ps_effect').value,amplifier:Number($('ps_effect_amp').value)||0,duration:Number($('ps_effect_dur').value)||12000}];
  if(Object.keys(ps).length)o.player_stats=ps;
  if(queuedItems.length)o.inventory_items=queuedItems.map(({label,...rest})=>rest);
- const j=await api('/api/edit',{options:o});markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');readyToSend('World edit');showState(j.state);goStep('send')};
-$('importPreview').onclick=async()=>{const f=$('importFile').files[0];if(!f)return;
+ const j=await api('/api/edit',{options:o});markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');readyToSend('World edit');showState(j.state);goStep('send')});
+$('importPreview').onclick=()=>runBusy($('importPreview'),'Checking import file…',async()=>{const f=$('importFile').files[0];if(!f){showToast('Choose a world file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
- $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below.';readyToSend('Imported world')};
+ $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below.';readyToSend('Imported world')});
 function readyToSend(label){$('sendCard').hidden=false;$('sendStatus').textContent='Preview ready: '+label+'. Press Send to Xbox here when you are ready — nothing is sent until then.'}
-$('send').onclick=async e=>{const j=await confirmSend('/api/send-pending',e.currentTarget,$('sendStatus'));if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent='Backup kept at '+j.backup;showState(j.state)};
-async function loadCatalog(){const j=await (await fetch('/api/catalog')).json();
+$('send').onclick=e=>{confirmSend('/api/send-pending',e.currentTarget,$('sendStatus')).then(j=>{if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent='Backup kept at '+j.backup;showState(j.state)})};
+async function loadCatalog(){return runTask('Loading catalog…',async()=>{const cr=await fetch('/api/catalog');if(!cr.ok)throw new Error('Could not load the world catalog.');const j=await cr.json();
  $('catalogGuidance').textContent=j.guidance;document.querySelector('[data-count="catalog"]').textContent=j.entries.length;
  const cats=[...new Set(j.entries.map(e=>e.category))];
  $('catalogCat').innerHTML='<option value="">All</option>'+cats.map(c=>'<option>'+c+'</option>').join('');
@@ -6172,46 +6245,46 @@ async function loadCatalog(){const j=await (await fetch('/api/catalog')).json();
   $('catalogList').innerHTML=j.entries.filter(e=>!cat||e.category===cat).map(e=>
    '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.creator+' · '+e.category+'<br>'+e.detail+' · '+e.terms+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Official creator page</a></span></div>').join('')};
  $('catalogCat').onchange=render;render();
- const a=await (await fetch('/api/addon-catalog')).json();
+ const ar=await fetch('/api/addon-catalog');if(!ar.ok)throw new Error('Could not load the addon catalog.');const a=await ar.json();
  $('addonGuidance').textContent=a.guidance;
  const acats=[...new Set(a.entries.map(e=>e.category))];
  $('addonCat').innerHTML='<option value="">All</option>'+acats.map(c=>'<option>'+c+'</option>').join('');
  const arender=()=>{const cat=$('addonCat').value;
   $('addonList').innerHTML=a.entries.filter(e=>!cat||e.category===cat).map(e=>
    '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.category+'<br>'+e.detail+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Download addon</a></span></div>').join('')};
- $('addonCat').onchange=arender;arender()}
+ $('addonCat').onchange=arender;arender()})}
 let catalogLoaded=false;
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);
  if(name==='catalog'&&!catalogLoaded){catalogLoaded=true;loadCatalog()}if(name==='seeds')loadSeeds();if(name==='inventory'||name==='player')loadItems()}
 document.querySelectorAll('.round[data-tab]').forEach(t=>t.onclick=()=>selectTab(t.dataset.tab));
-$('rescueReport').onclick=async()=>{const j=await api('/api/rescue',{action:'report'});
+$('rescueReport').onclick=()=>runBusy($('rescueReport'),'Running rescue checks…',async()=>{const j=await api('/api/rescue',{action:'report'});
  $('rescueOut').innerHTML=j.report.checks.map(c=>'<div class="list-row"><span class="detail">'+(c.ok?'✓':'✗')+' '+c.name+': '+c.detail+'</span></div>').join('')
  +'<p>Death location: '+(j.death.found?j.death.position.join(', '):j.death.detail)+'</p>'
  +'<p>Seed: <span id="rescueSeed">'+j.seed.seed+'</span> · <button class="btn" id="copyRescueSeed" type="button">Copy seed</button> · <a href="'+j.seed.viewer+'" target="_blank" rel="noopener">Seed map viewer (Chunkbase)</a><br>'+j.seed.guidance+'</p>'
  +'<p>Scoreboard: '+(j.scoreboard&&j.scoreboard.present?j.scoreboard.objectives.length+' objectives (read-only)':(j.scoreboard?j.scoreboard.detail:'not checked'))+'</p>';
- const cs=$('copyRescueSeed');if(cs)cs.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(String(j.seed.seed))};
-$('teleportSpawn').onclick=async()=>{const j=await api('/api/rescue',{action:'teleport_spawn'});
- $('rescueOut').textContent=j.changes.join(' ')+' Ready on the Send back page below.';readyToSend('Rescue edit');showState(j.state)};
-$('chunkPlan').onclick=async()=>{toastExperimental(); const j=await api('/api/rescue',{action:'chunk_reset_plan',experimental_ack:true,x:Number($('chunkX').value),z:Number($('chunkZ').value),radius:Number($('chunkR').value)});
- $('rescueOut').textContent=j.plan.count+' chunks planned. '+j.plan.feasibility};
-$('snapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');
- $('backupNote').textContent='Snapshot saved: '+j.backup};
-$('listBackups').onclick=async()=>{const j=await (await fetch('/api/backups')).json();
+ const cs=$('copyRescueSeed');if(cs)cs.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(String(j.seed.seed))});
+$('teleportSpawn').onclick=()=>runBusy($('teleportSpawn'),'Teleporting player to spawn…',async()=>{const j=await api('/api/rescue',{action:'teleport_spawn'});
+ $('rescueOut').textContent=j.changes.join(' ')+' Ready on the Send back page below.';readyToSend('Rescue edit');showState(j.state)});
+$('chunkPlan').onclick=()=>runBusy($('chunkPlan'),'Planning chunk reset…',async()=>{toastExperimental(); const j=await api('/api/rescue',{action:'chunk_reset_plan',experimental_ack:true,x:Number($('chunkX').value),z:Number($('chunkZ').value),radius:Number($('chunkR').value)});
+ $('rescueOut').textContent=j.plan.count+' chunks planned. '+j.plan.feasibility});
+$('snapshot').onclick=()=>runBusy($('snapshot'),'Saving backup…',async()=>{const j=await api('/api/backups/snapshot');
+ $('backupNote').textContent='Snapshot saved: '+j.backup});
+$('listBackups').onclick=()=>runBusy($('listBackups'),'Loading backups…',async()=>{const rb=await fetch('/api/backups');if(!rb.ok)throw new Error('Could not load backups.');const j=await rb.json();
  $('backupNote').textContent=j.note;$('backupList').innerHTML=j.backups.map(b=>'<div class="list-row"><span class="nm">'+b.name+'</span><span class="detail">'+(b.container||'')+'</span><span class="row"><button class="btn" data-restore="'+b.name+'">Restore preview</button></span></div>').join('');
- document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=async()=>{
+ document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=()=>runBusy(btn,'Restoring backup…',async()=>{
   const r=await api('/api/backups/restore',{name:btn.dataset.restore});
-  $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to send it back.';readyToSend('Restore backup');showState(r.state)})};
-$('openXboxApp').onclick=async()=>{await api('/api/open-xbox-app')};
-$('openXboxApp2').onclick=async()=>{await api('/api/open-xbox-app')};
+  $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to send it back.';readyToSend('Restore backup');showState(r.state)}))});
+$('openXboxApp').onclick=()=>runBusy($('openXboxApp'),'Opening Xbox app…',()=>api('/api/open-xbox-app'));
+$('openXboxApp2').onclick=()=>runBusy($('openXboxApp2'),'Opening Xbox app…',()=>api('/api/open-xbox-app'));
 $('continueBtn').onclick=()=>{goStep('signin')};
-$('opsSnapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');$('opsNote').textContent='Backup saved: '+j.backup};
+$('opsSnapshot').onclick=()=>runBusy($('opsSnapshot'),'Saving backup…',async()=>{const j=await api('/api/backups/snapshot');$('opsNote').textContent='Backup saved: '+j.backup});
 $('openEditor').onclick=()=>{if(goStep('edit')){selectTab('world');$('editorCard').scrollIntoView({behavior:'smooth'})}};
 $('editorSend').onclick=()=>{goStep('send')};
-$('updateBtn').onclick=async()=>{const d=$('updateDialog');d.hidden=!d.hidden;if(!d.hidden){const j=await api('/api/update/check');showState(j.state);d.scrollIntoView({behavior:'smooth',block:'start'})}};
+$('updateBtn').onclick=()=>{const d=$('updateDialog');d.hidden=!d.hidden;if(!d.hidden){runBusy($('updateBtn'),'Checking for updates…',async()=>{const j=await api('/api/update/check');showState(j.state);d.scrollIntoView({behavior:'smooth',block:'start'})})}};
 $('closeUpdate').onclick=()=>{$('updateDialog').hidden=true};
-$('installUpdate').onclick=()=>api('/api/update/install');
-$('rollback').onclick=()=>api('/api/update/rollback');
+$('installUpdate').onclick=()=>runBusy($('installUpdate'),'Updating…',()=>api('/api/update/install'));
+$('rollback').onclick=()=>runBusy($('rollback'),'Going back…',()=>api('/api/update/rollback'));
 
 // Wockstar single-flow stepper (layout only; endpoints unchanged)
 function setStep(name){const steps=[...document.querySelectorAll('.step')];const idx=Math.max(0,steps.findIndex(el=>el.dataset.step===name));
@@ -6317,22 +6390,22 @@ syncCards('inventory_preset','data-kit');
 document.querySelectorAll('[data-package]').forEach(b=>b.onclick=()=>{$('preset_package').value=b.dataset.package;$('preview').scrollIntoView({behavior:'smooth'})});
 $('copySeed').onclick=()=>{const t=$('seedDisplay').textContent;if(navigator.clipboard&&/^-?\d+$/.test(t))navigator.clipboard.writeText(t)};
 const escHtml=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('listPacks').onclick=async()=>{const j=await (await fetch('/api/packs')).json();
- if(j.error){$('error').textContent=j.error;return}
+$('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',async()=>{const rp=await fetch('/api/packs');const j=await rp.json();
+ if(!rp.ok||j.error){throw new Error(j.error||'Could not list attached packs.')}
  $('packList').innerHTML=(j.packs.length?j.packs.map(pk=>'<div class="list-row"><span class="nm">'+escHtml(pk.name||pk.pack_id)+'</span><span class="detail">'+escHtml(pk.kind)+' pack · '+escHtml(pk.pack_id)+(pk.version?' · v'+escHtml(pk.version.join('.')):'')+'</span><span class="row"><button class="btn" data-remove-pack="'+escHtml(pk.pack_id)+'" data-kind="'+escHtml(pk.kind)+'">Remove pack</button></span></div>').join(''):'<p class="detail">No behavior/resource packs attached to this world.</p>')
  +'<p class="callout">'+escHtml(j.warning)+'</p>';
- document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=async()=>{
-  if(!window.confirm('Remove this pack? Its blocks, items, entities or skins may go missing in this world. A backup is kept.'))return;
+ document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=()=>{if(!window.confirm('Remove this pack? Its blocks, items, entities or skins may go missing in this world. A backup is kept.'))return;
+  runBusy(btn,'Removing pack…',async()=>{
   const r=await api('/api/packs/remove',{kind:btn.dataset.kind,pack_id:btn.dataset.removePack});
-  $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})};
-$('scoreboardBtn').onclick=async()=>{const j=await api('/api/rescue',{action:'scoreboard'});const sb=j.scoreboard;
- $('scoreboardOut').innerHTML=sb.present?('<p>'+sb.objectives.length+' objectives · read-only, no writes</p>'+sb.objectives.map(o=>'<div class="list-row"><span class="detail">'+escHtml(JSON.stringify(o))+'</span></div>').join('')):'<p>'+escHtml(sb.detail)+'</p>'};
-$('structurePreview').onclick=async()=>{toastExperimental(); const f=$('structureFile').files[0];if(!f)return;
+  $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})})});
+$('scoreboardBtn').onclick=()=>runBusy($('scoreboardBtn'),'Loading scoreboard…',async()=>{const j=await api('/api/rescue',{action:'scoreboard'});const sb=j.scoreboard;
+ $('scoreboardOut').innerHTML=sb.present?('<p>'+sb.objectives.length+' objectives · read-only, no writes</p>'+sb.objectives.map(o=>'<div class="list-row"><span class="detail">'+escHtml(JSON.stringify(o))+'</span></div>').join('')):'<p>'+escHtml(sb.detail)+'</p>'});
+$('structurePreview').onclick=()=>runBusy($('structurePreview'),'Checking structure…',async()=>{toastExperimental(); const f=$('structureFile').files[0];if(!f){showToast('Choose a structure file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/structure/preview',{data:btoa(bin),filename:f.name,experimental_ack:true});
- $('structureChanges').innerHTML=j.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Structure import');showState(j.state)};
-$('backupSchedule').onchange=async()=>{const j=await api('/api/backups/schedule',{minutes:Number($('backupSchedule').value)});
- $('scheduleNote').textContent=j.note+(j.minutes?' On: every '+j.minutes+' minutes.':' Off.')};
+ $('structureChanges').innerHTML=j.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Structure import');showState(j.state)});
+$('backupSchedule').onchange=()=>runBusy($('backupSchedule'),'Saving schedule…',async()=>{const j=await api('/api/backups/schedule',{minutes:Number($('backupSchedule').value)});
+ $('scheduleNote').textContent=j.note+(j.minutes?' On: every '+j.minutes+' minutes.':' Off.')});
 
 // ---- 1.0.11: prefilled fields (no Keep), presets, item picker, seeds ----
 let INITIAL={}, prefillKey=null;
@@ -6418,7 +6491,7 @@ $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger
  $('error').textContent='MAX STATS filled in. Then Preview edits.'};
 // Item picker
 let ITEMS=[],chosenItem=null,queuedItems=[],pendingEnchants=[];
-async function loadItems(){if(ITEMS.length)return;const j=await (await fetch('/api/items')).json();ITEMS=j.items;
+async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;
  const cats=[...new Set(ITEMS.map(i=>i.category))].sort();
  $('itemCat').innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join('');
  $('itemEnchant').innerHTML='<option value="">None</option>'+j.enchants.map(e=>'<option value="'+esc(e)+'">'+esc(e.replaceAll('_',' '))+'</option>').join('');
@@ -6427,7 +6500,7 @@ async function loadItems(){if(ITEMS.length)return;const j=await (await fetch('/a
  for(let i=0;i<9;i++)opts+='<option value="'+i+'">Hotbar '+(i+1)+' (slot '+i+')</option>';
  for(let i=9;i<36;i++)opts+='<option value="'+i+'">Inventory slot '+i+'</option>';
  opts+='<option value="armor_helmet">Armor: helmet</option><option value="armor_chestplate">Armor: chestplate</option><option value="armor_leggings">Armor: leggings</option><option value="armor_boots">Armor: boots</option><option value="offhand">Offhand</option>';
- slot.innerHTML=opts;renderItems()}
+ slot.innerHTML=opts;renderItems()})}
 function renderItems(){const q=$('itemSearch').value.trim().toLowerCase(),cat=$('itemCat').value;
  const hits=ITEMS.filter(i=>(!cat||i.category===cat)&&(!q||i.name.toLowerCase().includes(q)||i.id.includes(q.replace('minecraft:',''))));
  $('itemCount').textContent=hits.length+' of '+ITEMS.length+' items'+(hits.length>240?' (showing first 240 — search to narrow)':'');
@@ -6450,13 +6523,13 @@ $('queueItem').onclick=()=>{if(!chosenItem){$('error').textContent='Tap an item 
  queuedItems.push(entry);pendingEnchants=[];$('enchantList').textContent='';renderQueue()};
 // Seeds & Maps
 let SEEDS=null;
-async function loadSeeds(){if(SEEDS)return;SEEDS=await (await fetch('/api/seeds')).json();
+async function loadSeeds(){if(SEEDS)return;return runTask('Loading seeds…',async()=>{const rs=await fetch('/api/seeds');if(!rs.ok)throw new Error('Could not load seeds.');SEEDS=await rs.json();
  document.querySelector('[data-count="seeds"]').textContent=SEEDS.entries.length;
  const cats=[...new Set(SEEDS.entries.map(e=>e.category))];
  $('seedCat').innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join('');
  $('mapsInfo').textContent='Paste a seed into a seed-map tool, set edition to Bedrock and match the version, toggle structure/biome layers, click a marker for X/Z coordinates.';
  $('mapList').innerHTML=SEEDS.maps.map(m=>'<div class="list-row"><span class="nm">'+esc(m.name)+'</span><span class="detail">'+esc(m.detail)+'</span><span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Open map tool</a></span></div>').join('');
- renderSeeds()}
+ renderSeeds()})}
 function renderSeeds(){const q=$('seedSearch').value.trim().toLowerCase(),cat=$('seedCat').value;
  const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.highlights+' '+e.category+' '+e.seed).toLowerCase().includes(q)));
  $('seedCount').textContent=hits.length+' of '+SEEDS.entries.length+' seeds';
@@ -6466,20 +6539,15 @@ function renderSeeds(){const q=$('seedSearch').value.trim().toLowerCase(),cat=$(
   $('error').textContent='Seed '+b.dataset.applySeed+' put in the World tab seed field [experimental — new chunks only]. Then Preview edits.';selectTab('world')})}
 $('seedSearch').addEventListener('input',renderSeeds);$('seedCat').addEventListener('change',renderSeeds);
 // Pack attach (Catalog tab)
-$('packPreview').onclick=async()=>{const f=$('packFile').files[0];if(!f){$('error').textContent='Choose a pack file first.';return}
+$('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/moblab/preview',{preset:$('pack_kind').value,pack_data:btoa(bin),experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
- readyToSend('Pack attach');showState(j.state)};
+ readyToSend('Pack attach');showState(j.state)});
 
 // Experimental mods: quick toast only, no ack checkbox (backup still gates send)
-let toastTimer=null;
-function toastExperimental(msg){let t=$('expToast');
- if(!t){t=document.createElement('div');t.id='expToast';t.setAttribute('role','status');
-  t.style.cssText='position:fixed;left:50%;bottom:1.25rem;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;border:1px solid var(--sg-coral,#e30613);border-radius:999px;padding:.55rem 1.1rem;font-weight:600;box-shadow:0 8px 30px rgb(0 0 0/.5)';
-  document.body.appendChild(t)}
- t.textContent=msg||'Experimental';t.hidden=false;
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2200)}
+// 1.0.14: the experimental notice is one toast kind among others now.
+function toastExperimental(msg){showToast(msg||'Experimental','info',2200)}
 let wasExp=false;
 function checkExperimentalToast(){const exp=!!(changed($('seed'),'seed')||queuedItems.length||$('achievements_reenable').checked||$('template_unlock').checked||$('ps_effect').value||$('preset_package').value==='maxed_survival'
  ||['ps_health','ps_max_health','ps_hunger','ps_saturation','ps_movement_speed','ps_attack_damage','ps_knockback_resistance','ps_luck','ps_pos_x','ps_pos_y','ps_pos_z'].some(id=>changed($(id),id))

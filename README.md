@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.13 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.14 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -199,3 +199,34 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   one confirm; previewing re-baselines the form so it no longer
   prompts. Flow buttons (Continue, Open editor, Go to Send back,
   Preview edits) all go through the same navigation.
+
+## 1.0.14 additions
+
+- Loading feedback everywhere: every async action -- Download & edit,
+  Preview (recompile), Send to Xbox, Check Xbox account, sign-in,
+  choose-game / world list load, import/pack/structure previews,
+  rescue, backups, update checks -- shows a visible blue spinner +
+  status text in a global busy bar at the bottom of the window, with
+  a progress bar (determinate where the server reports a percentage,
+  indeterminate otherwise), and disables its own button with a
+  spinner while busy, so a second click cannot queue a duplicate.
+  The server reports stages over `GET /api/progress` (e.g.
+  "Backing up world…", "Reading level.dat…", "Sending to Xbox…",
+  "Loading worlds… 3 of 7"). No action silently does nothing: every
+  failure surfaces as an error toast + inline status text, not just
+  a console error, and every failed API call is logged with its
+  traceback to `wockcraft.log` in the data folder (`GET /api/state`
+  reports its path as `logPath`).
+- Download fix (root cause, found by audit + reproduction against a
+  fake Xbox storage): downloading one world used to back up EVERY
+  world on the account first, so a single broken atom in an unrelated
+  world -- or just a big library -- made the chosen world's download
+  fail (or sit silent for minutes with no feedback), and the error
+  was written only to a hidden element on the Sign in tab while the
+  click handler threw an uncaught rejection. Download now backs up
+  only the chosen world (`backup(..., only=[container])`); other
+  worlds can neither block nor slow it. The verified backup of the
+  chosen world itself is unchanged. Bare `next()` lookups in the
+  download/send path (which surfaced as empty error strings) now
+  raise plain-words `ToolError`s, and `plain_error` never returns an
+  empty string.

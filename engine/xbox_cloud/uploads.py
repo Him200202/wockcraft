@@ -20,9 +20,14 @@ def prepare(workspace,selected,mode,directory):
           'backup_sha256':sha((workspace/'backup.json').read_bytes()),'target':b['target'],'containers':[],'createdAt':now()}
     for name in names:
         original=select_container(b,name)
-        files=next(c['files'] for c in w['containers'] if c['name']==name);changes=[]
+        files=next((c['files'] for c in w['containers'] if c['name']==name), None)
+        if files is None:
+            raise ToolError('Downloaded world is missing from the workspace; nothing was uploaded.')
+        changes=[]
         for f in files:
-            a=next(a for a in original['atoms'] if a['name']==f['name'])
+            a=next((a for a in original['atoms'] if a['name']==f['name']), None)
+            if a is None:
+                raise ToolError('World file %s is missing from the backup; nothing was uploaded.' % f['name'])
             source=a['path'] if mode=='restore' else f['path']
             raw=safe_file(workspace,source).read_bytes()
             if mode=='edited' and sha(raw)==a['sha256']:continue

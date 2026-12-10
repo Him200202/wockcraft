@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.13'
+VERSION = '1.0.14'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -87,7 +87,48 @@ except Exception:
     pass
 
 def log(msg):
-    print('[Wockcraft]', msg, flush=True)
+    # 1.0.14: every log line also goes to wockcraft.log in the data
+    # folder, so a failed download/send leaves a readable trail even
+    # when the UI was closed -- the UI shows the log path on error.
+    line = '[Wockcraft] ' + str(msg)
+    print(line, flush=True)
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        with open(DATA / 'wockcraft.log', 'a', encoding='utf-8') as f:
+            f.write(datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S ') + line + '\n')
+    except Exception:
+        pass
+
+def log_error(e):
+    """Log a failed API call with its traceback to wockcraft.log."""
+    import traceback
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        with open(DATA / 'wockcraft.log', 'a', encoding='utf-8') as f:
+            f.write(datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S ')
+                    + '[Wockcraft] ERROR: ' + plain_error(e) + '\n')
+            f.write(traceback.format_exc())
+    except Exception:
+        pass
+    try:
+        traceback.print_exc()
+    except Exception:
+        pass
+
+# 1.0.14: long operations report stages here; the UI polls
+# GET /api/progress while busy so the user always sees what is
+# happening (e.g. "Backing up world… 40%") instead of a dead button.
+PROGRESS = {'label': None, 'pct': None, 'done': True, 'error': None}
+
+def set_progress(label, pct=None):
+    PROGRESS.update(label=label, pct=pct, done=False, error=None)
+
+def finish_progress(label=None, error=None):
+    PROGRESS.update(label=label, pct=100 if error is None else PROGRESS.get('pct'),
+                    done=True, error=error)
+
+def get_progress():
+    return dict(PROGRESS)
 
 # Wockstar's Xbox error wording (ui/xbox-download.js), Minecraft wording.
 XBOX_ERRORS = {
@@ -124,7 +165,11 @@ def plain_error(e):
         code, detail = cloud_errors.classify(e)
         if code in XBOX_ERRORS:
             return XBOX_ERRORS[code] + ((' (' + detail + ')') if detail and detail != code else '')
-    return str(e)
+    # 1.0.14: never return an empty error string -- bare next() lookups
+    # used to surface StopIteration as '', and the UI then showed
+    # nothing at all. An empty message becomes the generic cloud text.
+    msg = str(e).strip()
+    return msg or XBOX_ERRORS['xbox_cloud_failed']
 
 def stamp():
     return datetime.now().astimezone().strftime('%Y-%m-%d_%H-%M-%S_%f')
@@ -426,12 +471,14 @@ def sign_in():
                    previews={}, games=[])
     broker = broker_for()
     try:
+        set_progress('Checking Xbox account…')
         found, titles_seen = discovery.discover_with_diagnostics(broker)
         identity = {'gamertag': broker.state.get('gamertag', ''),
                     'xuid': broker.state['xuid']}
         log('Title history: ' + discovery.diagnostics_detail(titles_seen, limit=30))
     finally:
         broker.close()
+    finish_progress()
     # Targets stay server-side; the page gets name/icon/flags only.
     SESSION['games'] = found
     SESSION['identity'] = identity
@@ -471,15 +518,19 @@ def choose_game(index):
                    if isinstance(c.get(k), int)), None)}
               for c in containers]
     worlds.sort(key=lambda w: w.get('cloudAt') or '', reverse=True)
-    for world in worlds:
+    total = len(worlds)
+    for i, world in enumerate(worlds):
         # Mode/name/last-played/cheats/achievements/size/thumbnail per
         # row, best-effort. No mode filter: Survival, Creative,
         # Adventure, Hardcore -- every world is selectable for editing.
+        set_progress('Loading worlds… %d of %d' % (i + 1, total),
+                     int(100 * (i + 1) / total) if total else 100)
         meta = fetch_world_meta(storage, world['container'])
         if meta.get('sizeBytes') is None:
             meta.pop('sizeBytes', None)
         world.update(meta)
         world['previewUrl'] = world_preview_url(world['container']) if world.get('preview') else None
+    finish_progress()
     STATE.update(stage='download', worlds=worlds, error=None)
     return worlds
 
@@ -502,22 +553,32 @@ def find_level_atom(manifest, raw_files=None):
                     'Nothing was uploaded.' % (', '.join(names[:12]) or 'none'))
 
 def download_world(container_name):
-    # Wockstar Controller.download: verified backup of every container
-    # (backup.backup) + editable workspace, under
+    # Wockstar Controller.download: verified backup of the CHOSEN
+    # container only (backup.backup) + editable workspace, under
     # DATA/xbox-cloud/downloads/<stamp>; the chosen world is edited from
-    # the workspace copy, the raw backup is never touched.
+    # the workspace copy, the raw backup is never touched. 1.0.14: the
+    # backup used to cover EVERY world on the account, so one broken
+    # atom in an unrelated world -- or just a big library -- made this
+    # world's download fail (or sit silent for minutes). Only the
+    # chosen world is backed up now; other worlds can neither block
+    # nor slow it.
     require_connection()
     storage = SESSION['storage']
     folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
     folder.parent.mkdir(parents=True, exist_ok=True)
-    b = cloud_backup.backup(storage, folder)
+    set_progress('Backing up world…', 10)
+    b = cloud_backup.backup(storage, folder, only=[container_name])
+    set_progress('Reading world files…', 55)
     w = workspaces.create(folder)
     record = cloud_backup.select_container(b, container_name)
     manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
-    files_entry = next(c['files'] for c in w['containers'] if c['name'] == container_name)
+    files_entry = next((c['files'] for c in w['containers'] if c['name'] == container_name), None)
+    if files_entry is None:
+        raise ToolError('Downloaded world is missing from its backup; nothing was uploaded.')
     raw_files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
     # EMBEDDED_<sha1> atoms decode to logical paths (level.dat, db/...);
     # unknown atoms stay opaque and round-trip byte-for-byte.
+    set_progress('Reading level.dat…', 80)
     files, atom_names, embedded, unknown = decode_atom_files(raw_files)
     level = find_level_atom(manifest, raw_files)
     if 'level.dat' not in files:
@@ -540,6 +601,7 @@ def download_world(container_name):
                    edited=None, level_data=level_data, sent=False)
     STATE.update(stage='edit', selected={'container': container_name, **summary},
                  backup=str(folder), changes=[], error=None)
+    finish_progress('Download complete')
     return STATE['selected']
 
 def preview_edit(options):
@@ -565,7 +627,9 @@ def _adopt_after(journal):
     w, b = workspaces.load(folder)
     record = cloud_backup.select_container(b, SESSION['container'])
     manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
-    files_entry = next(c['files'] for c in w['containers'] if c['name'] == SESSION['container'])
+    files_entry = next((c['files'] for c in w['containers'] if c['name'] == SESSION['container']), None)
+    if files_entry is None:
+        raise ToolError('Downloaded world is missing from its backup; nothing was uploaded.')
     raw_files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
     files, atom_names, embedded, unknown = decode_atom_files(raw_files)
     level = find_level_atom(manifest, raw_files)
@@ -590,21 +654,29 @@ def send_back(confirmed):
         raise ToolError('xbox_sent_already' if SESSION.get('sent') else 'xbox_no_changes')
     folder = SESSION['folder']
     w, _b = workspaces.load(folder)
-    entry = next(c for c in w['containers'] if c['name'] == SESSION['container'])
-    level_file = next(f for f in entry['files'] if f['name'] == SESSION['level_atom']['name'])
+    entry = next((c for c in w['containers'] if c['name'] == SESSION['container']), None)
+    if entry is None:
+        raise ToolError('Downloaded world is missing from its backup; nothing was uploaded.')
+    level_file = next((f for f in entry['files'] if f['name'] == SESSION['level_atom']['name']), None)
+    if level_file is None:
+        raise ToolError('level.dat is missing from the downloaded world; nothing was uploaded.')
     safe_file(folder, level_file['path']).write_bytes(SESSION['edited'])
     directory = DATA / 'xbox-cloud' / 'transfers' / uuid.uuid4().hex
     directory.parent.mkdir(parents=True, exist_ok=True)
+    set_progress('Preparing send…', 10)
     uploads.prepare(folder, [SESSION['container']], 'edited', directory)
+    set_progress('Sending to Xbox…', 40)
     journal = uploads.execute(SESSION['storage'], directory, directory / 'after-upload')
     if not journal.get('cloud_verified'):
         raise ToolError('xbox_readback_failed')
+    set_progress('Checking the cloud copy…', 80)
     try:
         _adopt_after(journal)
     except Exception as e:
         log('Send verified; download not refreshed (%s). Download again before sending more.' % e)
         SESSION['edited'] = None
     STATE.update(stage='done', error=None)
+    finish_progress('Sent and checked')
     return {'verified': True, 'backup': STATE['backup']}
 
 def export_world():
@@ -661,6 +733,7 @@ def send_import(confirmed):
     name = SESSION['container']
     locked = updated = update_attempted = False
     try:
+        set_progress('Checking cloud…', 10)
         storage.acquire_lock(); locked = True
         current, response = storage.manifest(name)
         etag = response.headers.get('etag') or SESSION['etag']
@@ -669,6 +742,7 @@ def send_import(confirmed):
         if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
         atoms = []
+        set_progress('Sending to Xbox…', 40)
         for fname in sorted(encoded):
             new_atom = str(uuid.uuid4()).upper() + ',binary'
             storage.upload_atom(new_atom.split(',')[0], encoded[fname], lambda *a, **k: None)
@@ -680,6 +754,7 @@ def send_import(confirmed):
         container = SESSION.get('container_record') or {'fileName': name, 'displayName': name.split(',')[0]}
         update_attempted = True
         storage.update(container, intended, etag); updated = True
+        set_progress('Checking the cloud copy…', 80)
         returned, _ = storage.manifest(name)
         if reference_fingerprint(returned) != reference_fingerprint(intended):
             raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
@@ -689,6 +764,7 @@ def send_import(confirmed):
                     or sha(raw) != sha(encoded[atom['name']]):
                 raise ToolError('Read-back differs from imported world; backup kept.')
         STATE.update(stage='done', error=None)
+        finish_progress('Sent and checked')
         return {'verified': True, 'imported': len(files), 'backup': STATE['backup']}
     finally:
         if locked:
@@ -1026,7 +1102,8 @@ def set_backup_schedule(minutes, _seconds=None):
 
 def public_state():
     return {**STATE, 'step': ui_step(STATE.get('stage')),
-            'version': VERSION, 'update': UPDATER.public()}
+            'version': VERSION, 'update': UPDATER.public(),
+            'logPath': str(DATA / 'wockcraft.log')}
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1112,6 +1189,9 @@ class Handler(BaseHTTPRequestHandler):
                                 'attachment; filename="wockcraft-proof.svg"')])
         if path == '/api/state':
             return self._send(200, public_state())
+        if path == '/api/progress':
+            # 1.0.14: polled by the UI while an action is busy.
+            return self._send(200, get_progress())
         return self._send(404, {'error': 'not found'})
     def do_POST(self):
         if not self._auth_ok(): return self._send(403, {'error': 'forbidden'})
@@ -1160,9 +1240,15 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self._send(404, {'error': 'not found'})
             STATE['error'] = None
+            finish_progress()
             return self._send(200, {**result, 'state': public_state()})
         except Exception as e:
+            # 1.0.14: every failed call is logged to wockcraft.log with
+            # its traceback, and the error text is never empty -- the
+            # UI shows it in a toast + status text, with the log path.
             STATE['error'] = plain_error(e)
+            finish_progress(error=STATE['error'])
+            log_error(e)
             return self._send(400, {'error': plain_error(e), 'state': public_state()})
 
 def main():

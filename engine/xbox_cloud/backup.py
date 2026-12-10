@@ -8,7 +8,12 @@ from .common import ToolError, canonical, now, read_json, safe_file, sha, write_
 from .storage import atoms_of, reference_fingerprint
 
 
-def backup(storage, out):
+def backup(storage, out, only=None):
+    """Verified backup of the account's containers. `only` (a list of
+    fileNames) backs up just those containers: downloading one world
+    must not fail -- or take minutes -- because an unrelated world on
+    the same account has a broken atom. Default (None) keeps the old
+    back-up-everything behaviour for other callers."""
     out = Path(out).resolve()
     # mkdir without exist_ok deliberately refuses any existing destination.
     out.mkdir(parents=True, exist_ok=False)
@@ -16,6 +21,13 @@ def backup(storage, out):
     target["xuid"] = storage.identity.xuid
     write_json(out / "title_metadata.json", target)
     containers, pages = storage.list_containers()
+    all_containers = containers
+    if only is not None:
+        wanted = set(only)
+        containers = [c for c in containers if c["fileName"] in wanted]
+        missing = sorted(wanted - {c["fileName"] for c in containers})
+        if missing:
+            raise ToolError("Container not found in cloud index: " + ", ".join(missing))
     write_json(out / "container-index.json", pages)
     inventory = {}
     def save(relative, data):
@@ -47,7 +59,7 @@ def backup(storage, out):
             raise ToolError("Container changed while downloading; backup incomplete, retry to a new directory")
         records.append(record)
     latest, _ = storage.list_containers()
-    if canonical(latest) != canonical(containers):
+    if canonical(latest) != canonical(all_containers):
         raise ToolError("Container index changed during backup; backup incomplete")
     for name in ("title_metadata.json", "container-index.json"):
         raw = (out / name).read_bytes()

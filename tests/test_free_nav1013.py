@@ -91,8 +91,8 @@ class UiFreeNavTests(unittest.TestCase):
         self.assertIn("savedOneShot", HTML)
 
     def test_version_1013(self):
-        self.assertEqual(app.VERSION, '1.0.13')
-        self.assertIn('v1.0.13', HTML)
+        self.assertEqual(app.VERSION, '1.0.14')
+        self.assertIn('v1.0.14', HTML)
 
 if __name__ == '__main__':
     unittest.main()

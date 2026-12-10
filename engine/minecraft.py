@@ -4,6 +4,9 @@
 Bedrock level.dat = 8-byte header (version u32 LE, payload length u32 LE)
 followed by little-endian NBT whose root is an unnamed compound.
 Fail-safe: anything unexpected raises MinecraftError and nothing is written.
+1.0.15: a declared payload length that disagrees with the bytes on disk,
+and trailing bytes after the NBT, are tolerated, not refusals -- see
+parse_level_dat_full. Trailing bytes are preserved verbatim on write.
 """
 import struct
 try:
@@ -75,23 +78,87 @@ def _read_payload(r, t):
         n = r.i32(); return [r.i64() for _ in range(n)]
     raise MinecraftError("Unknown NBT tag in level.dat")
 
-def parse_level_dat(data):
-    """Return (header_version, root_compound_dict)."""
+def _parse_nbt_exact(payload):
+    """Parse payload as one NBT root compound, consuming it exactly.
+
+    Returns the root dict, or None if it does not parse cleanly."""
+    try:
+        r = _Reader(payload)
+        if r.u8() != COMPOUND:
+            return None
+        r.string()
+        root = _read_payload(r, COMPOUND)
+    except Exception:
+        return None
+    if r.i != len(payload):
+        return None
+    return root
+
+def _parse_nbt_prefix(payload):
+    """Parse the NBT root compound at the start of payload.
+
+    Returns (root, bytes_consumed), or None if it does not parse. Anything
+    after the consumed bytes is trailing data, not part of the NBT."""
+    try:
+        r = _Reader(payload)
+        if r.u8() != COMPOUND:
+            return None
+        r.string()
+        root = _read_payload(r, COMPOUND)
+    except Exception:
+        return None
+    return root, r.i
+
+def parse_level_dat_full(data):
+    """Tolerant level.dat parse.
+
+    Returns (header_version, root_compound_dict, trailing_bytes,
+    declared_length).
+
+    Bedrock level.dat = 8-byte header (version u32 LE, payload length
+    u32 LE) + little-endian NBT root compound. Real Xbox files do not
+    always honour the declared length: the field can be short of the
+    bytes on disk, long of them, or the file can carry trailing bytes
+    after the NBT. A length mismatch alone is therefore never a refusal.
+    Candidates, in order:
+      1. the declared-length slice parses exactly -- trailing bytes are
+         whatever follows that slice;
+      2. the whole payload parses exactly -- the declared length was
+         wrong, there is no trailing data;
+      3. the NBT at the start of the payload parses and consumes a
+         prefix -- the rest is trailing data.
+    Only if no candidate parses is the file refused, and then only
+    because the NBT itself is unreadable, not because of the length.
+    The header version is preserved as-is (any u32); it is not validated
+    against a known list, so old/newer versions are not refused."""
     if len(data) < 9:
         raise MinecraftError("level.dat too small; world format not recognised, nothing was changed")
     version, length = struct.unpack("<II", data[:8])
     payload = data[8:]
-    if length != len(payload):
-        # Some writers pad; only accept exact or longer-declared mismatch as fatal.
-        raise MinecraftError("level.dat length mismatch; world format not recognised, nothing was changed")
-    r = _Reader(payload)
-    t = r.u8()
-    if t != COMPOUND:
-        raise MinecraftError("level.dat root is not a compound; nothing was changed")
-    _name = r.string()
-    root = _read_payload(r, COMPOUND)
-    if r.i != len(payload):
-        raise MinecraftError("level.dat has trailing data; nothing was changed")
+    if 0 <= length <= len(payload):
+        root = _parse_nbt_exact(payload[:length])
+        if root is not None:
+            return version, root, payload[length:], length
+    root = _parse_nbt_exact(payload)
+    if root is not None:
+        return version, root, b"", length
+    parsed = _parse_nbt_prefix(payload)
+    if parsed is not None:
+        root, consumed = parsed
+        return version, root, payload[consumed:], length
+    raise MinecraftError(
+        "level.dat could not be parsed (header version %d, declared length %d, "
+        "%d bytes after the header); world format not recognised, nothing was "
+        "changed" % (version, length, len(payload)))
+
+def parse_level_dat(data):
+    """Return (header_version, root_compound_dict).
+
+    Tolerant of a declared-length mismatch and of trailing bytes after
+    the NBT (see parse_level_dat_full); the trailing bytes are dropped
+    by this two-value form -- callers that write the file back must use
+    parse_level_dat_full + build_level_dat(..., trailing=...) instead."""
+    version, root, _trailing, _length = parse_level_dat_full(data)
     return version, root
 
 def _write_payload(out, t, v):
@@ -122,10 +189,13 @@ def _write_payload(out, t, v):
     else: raise MinecraftError("Cannot write unknown NBT tag")
     return out
 
-def build_level_dat(version, root):
+def build_level_dat(version, root, trailing=b""):
+    """Rebuild level.dat: same header version, header length set to the
+    (new) NBT payload length, and any trailing bytes from the original
+    file preserved verbatim after the NBT, untouched."""
     payload = bytearray(b"\x0a\x00\x00")
     payload = _write_payload(payload, COMPOUND, root)
-    return struct.pack("<II", version, len(payload)) + bytes(payload)
+    return struct.pack("<II", version, len(payload)) + bytes(payload) + bytes(trailing or b"")
 
 # ---- Content identification (Xbox EMBEDDED_<sha1> atoms, 1.0.12) ----
 # Real Minecraft Xbox containers name atoms EMBEDDED_<sha1(logical path)>
@@ -319,7 +389,7 @@ def apply_quick_options(data, options):
         options = merged
         package_label = "Preset package: " + pkg["label"] + \
             (" [experimental]" if pkg.get("experimental") else "")
-    version, root = parse_level_dat(data)
+    version, root, trailing, _declared = parse_level_dat_full(data)
     changes = []
     if package_label:
         changes.append(package_label)
@@ -538,10 +608,11 @@ def apply_quick_options(data, options):
     if options.get("template_unlock"):
         require_exp("World template unlock")
         changes.extend(unlock_world_template(root))
-    new = build_level_dat(version, root)
-    # Round-trip verify before anything leaves this function.
-    v2, root2 = parse_level_dat(new)
-    if build_level_dat(v2, root2) != new:
+    new = build_level_dat(version, root, trailing)
+    # Round-trip verify before anything leaves this function, including
+    # that the trailing bytes survive the repack byte-for-byte.
+    v2, root2, trailing2, _decl2 = parse_level_dat_full(new)
+    if trailing2 != trailing or build_level_dat(v2, root2, trailing2) != new:
         raise MinecraftError("level.dat repack verification failed; nothing was changed")
     return new, changes
 

@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.14 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.15 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -230,3 +230,24 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   download/send path (which surfaced as empty error strings) now
   raise plain-words `ToolError`s, and `plain_error` never returns an
   empty string.
+
+## 1.0.15 additions
+
+- level.dat length-mismatch fix (Professor's live error: "level.dat
+  length mismatch; world format not recognised, nothing was changed").
+  The parser no longer refuses a file solely because its declared
+  payload length disagrees with the bytes on disk, or because bytes
+  follow the NBT. `parse_level_dat_full` tries, in order: the
+  declared-length slice parsed exactly (anything after it is trailing
+  data), the whole payload parsed exactly (the declared length was
+  wrong), and the NBT at the start of the payload parsed as a prefix
+  (the rest is trailing data). Only genuinely unreadable NBT is still
+  refused. The header version is preserved as-is on write (any u32,
+  so old/newer versions are not refused), the rewritten header length
+  is the new NBT payload length, and trailing bytes are preserved
+  verbatim through edits (`apply_quick_options`, rescue teleport) and
+  verified by round-trip. The Xbox content scan that identifies
+  level.dat inside EMBEDDED atoms benefits from the same tolerance.
+  Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
+  too small / too large, mismatch + trailing combined, versions 3/9/10/99,
+  corrupt NBT still refused, teleport preserves trailing).

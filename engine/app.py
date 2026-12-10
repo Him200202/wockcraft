@@ -18,7 +18,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -450,7 +450,11 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         try:
             with LOCK:
-                if path == '/api/sign-in': result = {'worlds': sign_in()}
+                if path == '/api/open-xbox-app':
+                    if os.name != 'nt': raise ValueError('The Xbox app opens on Windows. Sign in there, then check the account here.')
+                    os.startfile(r'shell:AppsFolder\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App')
+                    result = {'ok': True}
+                elif path == '/api/sign-in': result = {'worlds': sign_in()}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
                 elif path == '/api/send': result = send_back(body.get('confirm', ''))

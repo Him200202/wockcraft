@@ -15,8 +15,14 @@ a{color:var(--cyan)}
 .brand-text{display:grid;gap:2px}.wordmark{font-size:30px;font-weight:900;letter-spacing:2px;line-height:1}
 .wordmark .star{color:var(--bright);text-shadow:0 0 10px rgb(10 108 255/.8)}
 .brand-sub{font-size:13px;color:var(--muted)}
-.pill{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;background:rgb(0 0 0/.72);color:var(--text);border:1px solid var(--line);border-radius:999px;cursor:pointer;font-weight:600;font-size:13px}
-.pill:hover{border-color:var(--bright);box-shadow:var(--glow)}
+.mast-pill{position:relative;display:inline-flex;align-items:center;gap:.4rem;min-height:2rem;padding-block:0;padding-inline:.65rem .85rem;border-radius:999px;background:rgb(0 0 0/.72);border:1px solid rgb(255 255 255/.22);color:var(--text);font-size:.8125rem;font-weight:600;cursor:pointer;transition:border-color .15s,background-color .15s}
+.mast-pill::after{content:"";position:absolute;inset:-6px -3px}
+.mast-pill .icon{width:1rem;height:1rem;color:var(--muted)}
+.mast-pill:hover{border-color:rgb(255 255 255/.36);background:rgb(20 20 20/.86)}
+#updateBtn .mast-pill-label{font-variant-numeric:tabular-nums}
+#updateBtn.is-new{border-color:rgb(43 140 255/.7)}#updateBtn.is-new .icon{color:var(--cyan)}
+.upd-dot{width:7px;height:7px;border-radius:50%;background:var(--bright);box-shadow:0 0 8px var(--blue);flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .route{position:relative;padding:18px 0 22px}
 .route::before,.route::after{content:"";position:absolute;left:0;right:0;bottom:10px;height:2px;border-radius:2px}
 .route::before{background:rgb(255 255 255/.14)}
@@ -30,14 +36,18 @@ main{width:min(100% - 2*clamp(16px,4vw,48px),1240px);margin:0 auto;padding:32px 
 .title-card{display:grid;gap:8px;margin-bottom:24px}.title-card h1{font-size:clamp(40px,5vw,64px);line-height:.96;margin:0;font-weight:860}
 .chip{font-size:13px;font-weight:600;color:var(--muted)}.chip b{color:var(--cyan)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
-.tab{min-height:44px;padding:0 18px;border-radius:999px;background:#000;color:var(--muted);border:1px solid var(--line);font-weight:700;cursor:pointer}
-.tab.active{color:#fff;border-color:var(--bright);box-shadow:var(--glow)}
+.tab{--_fg:var(--muted)} .tab.active{--_fg:#fff;--_bd:var(--bright);box-shadow:var(--glow)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin:16px 0;box-shadow:inset 0 1px 0 rgb(255 255 255/.05),0 8px 20px -6px rgb(0 0 0/.5)}
 .card h2{font-size:28px;margin:0 0 12px;font-weight:800}
-button.primary{background:linear-gradient(100deg,var(--blue),var(--bright) 60%,var(--cyan));color:#fff;border:0;border-radius:999px;padding:14px 24px;font-weight:800;cursor:pointer;min-height:52px}
-button.primary:hover{box-shadow:var(--glow)}
-button.ghost{background:#000;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:12px 20px;cursor:pointer;min-height:48px;font-weight:600}
-button.ghost:hover{border-color:var(--bright)}
+.btn{--_bg:transparent;--_fg:var(--text);--_bd:rgb(255 255 255/.36);position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;padding:.55rem 1.25rem;border-radius:999px;border:1px solid var(--_bd);background:var(--_bg);color:var(--_fg);font:600 1rem/1.15 "Segoe UI",system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .25s,transform .05s}
+.btn .icon{width:1.25rem;height:1.25rem}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.primary{--_fg:#fff;border-color:transparent;background:linear-gradient(100deg,var(--blue),var(--bright) 60%,var(--cyan));box-shadow:inset 0 1px 0 rgb(255 255 255/.28),0 8px 22px -10px rgb(10 108 255/.8)}
+.btn.primary:hover:not(:disabled){box-shadow:inset 0 1px 0 rgb(255 255 255/.3),0 0 18px -2px rgb(10 108 255/.75)}
+.btn.quiet{--_fg:var(--muted);--_bd:transparent;padding-inline:.9rem}
+.btn.quiet:hover:not(:disabled){--_fg:#fff;--_bg:rgb(255 255 255/.07)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.75rem 0}
 label.opt{display:flex;gap:10px;align-items:center;padding:10px 0;min-height:48px;flex-wrap:wrap}
 input[type=text],input[type=number],select{background:#000;color:#fff;border:1px solid rgb(255 255 255/.36);border-radius:12px;padding:12px}
 input:focus,select:focus{outline:2px solid var(--bright);outline-offset:2px}
@@ -48,7 +58,7 @@ footer{padding:24px clamp(16px,4vw,48px);color:var(--muted);font-size:13px;borde
 <div class="wockcraft-banner"><img class="banner" src="/art/wockcraft-banner.jpg" alt=""></div>
 <header class="mast"><div class="mast-row">
 <a class="brand" href="./"><img src="/art/icon.png" alt=""><span class="brand-text"><span class="wordmark"><span class="star">★</span> WOCKCRAFT</span><span class="brand-sub">Minecraft Xbox World Modification</span></span></a>
-<div class="mast-side"><button class="pill" id="updateBtn" type="button">Check for updates</button></div></div>
+<div class="mast-side"><button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.2. Check for updates"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="mast-pill-label">v1.0.2</span><span class="vh"> Check for updates</span></button></div></div>
 <nav class="route" id="route" style="--lit:.12" aria-label="Steps"><ol class="steps">
 <li><span class="step current" data-step="connect">Connect</span></li>
 <li><span class="step" data-step="signin">Sign in</span></li>
@@ -57,17 +67,17 @@ footer{padding:24px clamp(16px,4vw,48px);color:var(--muted);font-size:13px;borde
 <li><span class="step" data-step="send">Send back</span></li>
 </ol></nav></header>
 <main>
-<div class="title-card"><span class="chip"><b>Xbox only</b> · Minecraft Bedrock worlds</span><h1>Your world, modified.</h1>
+<div class="title-card"><h1>Your world, modified.</h1>
 <p class="muted">Download a world from Xbox cloud, edit it, send it back — backup made first, every time.</p></div>
 <nav class="tabs" aria-label="Sections">
-<button class="tab active" data-tab="worlds">Worlds</button>
-<button class="tab" data-tab="edit">Quick edits</button>
-<button class="tab" data-tab="mob">Mob Lab</button>
-<button class="tab" data-tab="catalog">Catalog</button>
-<button class="tab" data-tab="rescue">Rescue + backups</button>
+<button class="btn tab active" data-tab="worlds">Worlds</button>
+<button class="btn tab" data-tab="edit">Quick edits</button>
+<button class="btn tab" data-tab="mob">Mob Lab</button>
+<button class="btn tab" data-tab="catalog">Catalog</button>
+<button class="btn tab" data-tab="rescue">Rescue + backups</button>
 </nav>
-<div class="card" data-section="worlds"><h2>Xbox cloud worlds</h2><p class="muted" id="status">Sign in through the Xbox app on this PC. No password is asked here.</p>
-<button class="primary" id="signIn">Sign in / list worlds</button>
+<div class="card" data-section="worlds"><h2>Sign in to Xbox</h2><p class="muted" id="status">Open the Xbox app to choose or change your account, then check the account here.</p>
+<div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div>
 <div id="worlds"></div><p class="err" id="error"></p></div>
 <div class="card" id="editCard" data-section="edit" hidden><h2>Quick options</h2><div id="summary" class="muted"></div>
 <label class="opt">Gamemode <select id="gamemode"><option value="">Keep</option><option>creative</option><option>survival</option><option>adventure</option></select></label>
@@ -84,12 +94,12 @@ footer{padding:24px clamp(16px,4vw,48px);color:var(--muted);font-size:13px;borde
 <label class="opt"><input type="checkbox" id="achievements_reenable"> Re-enable achievements (UNPROVEN, live test needed)</label>
 <p class="err">Survival worlds: achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
 <label class="opt"><input type="checkbox" id="risk_ack"> I understand the achievement risk</label>
-<button class="primary" id="preview">Preview edits</button><ul id="changes"></ul>
-<p><a href="/api/export"><button class="ghost" type="button">Export world (.mcworld)</button></a></p>
+<button class="btn primary" id="preview">Preview edits</button><ul id="changes"></ul>
+<p><a href="/api/export"><button class="btn" type="button">Export world (.mcworld)</button></a></p>
 <p class="muted">Import replaces this downloaded world (backup already made). New-world creation in Xbox cloud is unproven, so import targets an existing world.</p>
-<input type="file" id="importFile" accept=".mcworld,.zip"> <button class="ghost" id="importPreview">Check import file</button>
+<input type="file" id="importFile" accept=".mcworld,.zip"> <button class="btn" id="importPreview">Check import file</button>
 <p class="muted" id="importInfo"></p>
-<input type="text" id="importConfirm" placeholder="UPLOAD"> <button class="primary" id="importSend">Import + replace world</button></div>
+<input type="text" id="importConfirm" placeholder="UPLOAD"> <button class="btn primary" id="importSend">Import + replace world</button></div>
 <div class="card" id="mobCard" data-section="mob" hidden><h2>Mob Lab</h2>
 <p class="muted">Custom mobs via behavior/resource packs, plus mob presets. Packs disable achievements. Backup is already made; sending still needs typed UPLOAD.</p>
 <label class="opt">Preset <select id="mob_preset"><option value="passive_mobs">Passive mobs (peaceful)</option><option value="no_hostile_spawns">No hostile spawns (spawning off)</option><option value="buffed_boss">Buffed boss pack [experimental]</option><option value="custom_pack">Attach addon / texture pack (.mcpack/.mcaddon)</option></select></label>
@@ -99,34 +109,34 @@ footer{padding:24px clamp(16px,4vw,48px);color:var(--muted);font-size:13px;borde
 <label class="opt"><input type="checkbox" id="experimental_ack"> I understand [experimental] features can break a world / disable achievements and I have a backup</label>
 <label class="opt">Direct mob health [experimental] <input type="number" id="entity_health" placeholder="Keep"></label>
 <label class="opt">Direct mob name [experimental] <input type="text" id="entity_name" placeholder="Keep"></label>
-<button class="ghost" id="entityPreview">Preview direct mob edit [experimental] (dry run)</button>
-<input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"> <button class="ghost" id="mobPreview">Preview Mob Lab</button>
+<button class="btn" id="entityPreview">Preview direct mob edit [experimental] (dry run)</button>
+<input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"> <button class="btn" id="mobPreview">Preview Mob Lab</button>
 <ul id="mobChanges"></ul>
-<input type="text" id="mobConfirm" placeholder="UPLOAD"> <button class="primary" id="mobSend">Send Mob Lab world</button></div>
+<input type="text" id="mobConfirm" placeholder="UPLOAD"> <button class="btn primary" id="mobSend">Send Mob Lab world</button></div>
 <div class="card" id="rescueCard" data-section="rescue" hidden><h2>World rescue + seed</h2>
-<button class="ghost" id="rescueReport">Run rescue checks</button>
-<button class="ghost" id="teleportSpawn">Teleport player to spawn</button>
+<button class="btn" id="rescueReport">Run rescue checks</button>
+<button class="btn" id="teleportSpawn">Teleport player to spawn</button>
 <div id="rescueOut" class="muted"></div>
 <p class="err">Chunk reset [experimental] is dry-run/preview only: chunk data lives in Mojang LevelDB and safe writing needs the native route, so Wockcraft will not risk corrupting a world.</p>
 <label class="opt">Chunk X <input type="number" id="chunkX" value="0"> Z <input type="number" id="chunkZ" value="0"> radius <input type="number" id="chunkR" value="0" min="0" max="16"></label>
 <label class="opt"><input type="checkbox" id="chunk_experimental_ack"> I understand chunk reset [experimental] is preview only and I have a backup</label>
-<button class="ghost" id="chunkPlan">Chunk reset plan [experimental] (dry run)</button>
-<input type="text" id="rescueConfirm" placeholder="UPLOAD"> <button class="primary" id="rescueSend">Send rescue world</button></div>
+<button class="btn" id="chunkPlan">Chunk reset plan [experimental] (dry run)</button>
+<input type="text" id="rescueConfirm" placeholder="UPLOAD"> <button class="btn primary" id="rescueSend">Send rescue world</button></div>
 <div class="card" data-section="rescue"><h2>Backups</h2><p class="muted" id="backupNote"></p>
-<button class="ghost" id="snapshot">Snapshot downloaded world</button>
-<button class="ghost" id="listBackups">List dated backups</button>
+<button class="btn" id="snapshot">Snapshot downloaded world</button>
+<button class="btn" id="listBackups">List dated backups</button>
 <div id="backupList"></div>
-<input type="text" id="restoreConfirm" placeholder="UPLOAD"> <button class="primary" id="restoreSend">Send restored world</button></div>
+<input type="text" id="restoreConfirm" placeholder="UPLOAD"> <button class="btn primary" id="restoreSend">Send restored world</button></div>
 <div class="card" data-section="catalog"><h2>World catalog</h2><p class="muted" id="catalogGuidance"></p>
 <label class="opt">Category <select id="catalogCat"><option value="">All</option></select></label>
 <div id="catalogList"></div></div>
 <div class="card" id="sendCard" data-section="edit" hidden><h2>Send back</h2>
 <p class="muted">A timestamped backup was made before editing. Type UPLOAD to send the edited world to Xbox cloud.</p>
-<input type="text" id="confirm" placeholder="UPLOAD"> <button class="primary" id="send">Send back</button>
+<input type="text" id="confirm" placeholder="UPLOAD"> <button class="btn primary" id="send">Send back</button>
 <p class="ok" id="done"></p></div>
 <div class="card" data-section="worlds"><h2>Updates</h2><p class="muted" id="updateInfo"></p>
-<button class="ghost" id="installUpdate">Update now</button>
-<button class="ghost" id="rollback">Go back to previous version</button></div>
+<button class="btn" id="installUpdate">Update now</button>
+<button class="btn" id="rollback">Go back to previous version</button></div>
 </main>
 <footer>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage), GPL-3.0.
 Wockcraft is not affiliated with Mojang or Microsoft. Not an official Minecraft product.</footer>
@@ -135,10 +145,14 @@ const $=id=>document.getElementById(id);
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
  const j=await r.json(); if(!r.ok){$('error').textContent=j.error||'Failed'; throw new Error(j.error)} $('error').textContent=''; return j}
 function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
+ const isNew=s.update&&s.update.latest&&s.update.latest!==s.version&&s.update.latest!==s.update.skip;
+ $('updateBtn').classList.toggle('is-new',!!isNew);
+ $('updateBtn').querySelector('.mast-pill-label').textContent=isNew?'Update available':'v'+s.version;
+ $('updateBtn').title=isNew?'Update available: Wockcraft '+s.update.latest:'Wockcraft '+s.version+'. Check for updates';
  if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
  if(s.selected){$('editCard').hidden=false;$('mobCard').hidden=false;$('rescueCard').hidden=false;$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup}}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
- $('worlds').innerHTML=j.worlds.map(w=>'<p><button class="ghost" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download + backup: '+w.displayName+'</button></p>').join('');
+ $('worlds').innerHTML=j.worlds.map(w=>'<p><button class="btn" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download + backup: '+w.displayName+'</button></p>').join('');
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state)})};
 $('preview').onclick=async()=>{const risky=$('enable_cheats').checked||$('gamemode').value==='creative'||$('inventory_preset').value||$('achievements_reenable').checked;
  if(risky&&!$('risk_ack').checked){$('error').textContent='Tick the achievement-risk box first.';return}
@@ -188,12 +202,13 @@ $('snapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');
  $('backupNote').textContent='Snapshot saved: '+j.backup};
 $('listBackups').onclick=async()=>{const j=await (await fetch('/api/backups')).json();
  $('backupNote').textContent=j.note;
- $('backupList').innerHTML=j.backups.map(b=>'<p>'+b.name+' · '+(b.container||'')+' <button class="ghost" data-restore="'+b.name+'">Restore preview</button></p>').join('');
+ $('backupList').innerHTML=j.backups.map(b=>'<p>'+b.name+' · '+(b.container||'')+' <button class="btn" data-restore="'+b.name+'">Restore preview</button></p>').join('');
  document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=async()=>{
   const r=await api('/api/backups/restore',{name:btn.dataset.restore});
   $('backupNote').textContent=r.changes.join(' ')+' Type UPLOAD to send.';showState(r.state)})};
 $('restoreSend').onclick=async()=>{const j=await api('/api/rescue/send',{confirm:$('restoreConfirm').value});
  $('backupNote').textContent='Restored and verified. Backup kept at '+j.backup;showState(j.state)};
+$('openXboxApp').onclick=async()=>{await api('/api/open-xbox-app')};
 $('updateBtn').onclick=async()=>{const j=await api('/api/update/check');showState(j.state)};
 $('installUpdate').onclick=()=>api('/api/update/install');
 $('rollback').onclick=()=>api('/api/update/rollback');

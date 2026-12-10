@@ -177,8 +177,32 @@ EXPERIMENTAL_FLAGS = {"immutableWorld", "educationFeaturesEnabled"}
 
 def apply_quick_options(data, options):
     """options: dict of selected quick options. Returns (new_bytes, [change labels])."""
+    options = dict(options or {})
+    package_label = None
+    if options.get("preset_package"):
+        pkg = PRESET_PACKAGES.get(options["preset_package"])
+        if pkg is None:
+            raise MinecraftError("Unknown preset package: " + str(options["preset_package"]))
+        if pkg.get("experimental") and not options.get("experimental_ack"):
+            raise MinecraftError(pkg["label"] + " is [experimental]; tick the "
+                                 "experimental acknowledgement first. Nothing was changed")
+        merged = {}
+        for k, v in pkg["options"].items():
+            merged[k] = dict(v) if isinstance(v, dict) else v
+        for k, v in options.items():
+            if k == "preset_package":
+                continue
+            if isinstance(v, dict) and isinstance(merged.get(k), dict):
+                merged[k] = {**merged[k], **v}
+            else:
+                merged[k] = v
+        options = merged
+        package_label = "Preset package: " + pkg["label"] + \
+            (" [experimental]" if pkg.get("experimental") else "")
     version, root = parse_level_dat(data)
     changes = []
+    if package_label:
+        changes.append(package_label)
     if options.get("gamemode") in ("creative", "survival", "adventure"):
         mode = {"survival": 0, "creative": 1, "adventure": 2}[options["gamemode"]]
         _set(root, "GameType", INT, mode, changes, "Gamemode: " + options["gamemode"])
@@ -340,6 +364,13 @@ def apply_quick_options(data, options):
                 _set(root, name, BYTE, 0, changes, "Achievement flag cleared: " + name)
         changes.append("WARNING: achievements re-enable is UNPROVEN until live-tested; "
                        "cheats/creative/inventory edits are an achievement grey area")
+    if options.get("armor_material") or options.get("gear_enchants"):
+        changes.extend(apply_gear(root, options.get("armor_material") or "diamond",
+                                  options.get("gear_enchants") or {},
+                                  experimental_ack=exp_ack))
+    if options.get("template_unlock"):
+        require_exp("World template unlock")
+        changes.extend(unlock_world_template(root))
     new = build_level_dat(version, root)
     # Round-trip verify before anything leaves this function.
     v2, root2 = parse_level_dat(new)
@@ -485,3 +516,196 @@ def apply_inventory_preset(root, preset):
         items.append(_item(name, count, slot, ench))
     return ["Inventory preset added: %s (%d items). WARNING: inventory edits are "
             "an achievement grey area" % (preset, len(wanted))]
+
+
+# ---- 1.0.7: preset packages, enchant/armor gear, scoreboard, template ----
+PRESET_PACKAGES = {
+    "survival_starter": {"label": "Survival Starter", "options": {
+        "gamemode": "survival", "difficulty": "normal",
+        "inventory_preset": "starter_kit", "time_preset": "day",
+        "weather": "clear",
+        "gamerules": {"keepinventory": True, "showcoordinates": True}}},
+    "maxed_survival": {"label": "Maxed Survival", "experimental": True, "options": {
+        "gamemode": "survival", "difficulty": "hard",
+        "inventory_preset": "enchanted_gear", "xp_level": 100,
+        "full_health": True, "full_hunger": True, "time_preset": "day",
+        "weather": "clear",
+        "gamerules": {"keepinventory": True, "showcoordinates": True,
+                      "naturalregeneration": True},
+        "abilities": {"mayfly": True, "invulnerable": True}}},
+    "creative_builder": {"label": "Creative Builder", "options": {
+        "gamemode": "creative", "enable_cheats": True,
+        "inventory_preset": "builder_blocks", "time_preset": "day",
+        "time_lock": True, "weather": "clear", "weather_lock": True,
+        "gamerules": {"showcoordinates": True, "mobgriefing": False}}},
+    "horror_night": {"label": "Horror Night", "options": {
+        "gamemode": "survival", "difficulty": "hard",
+        "time_preset": "night", "time_lock": True, "weather": "thunder",
+        "gamerules": {"mobgriefing": True, "naturalregeneration": False,
+                      "doinsomnia": True, "showcoordinates": False,
+                      "keepinventory": False}}},
+    "peaceful_farm": {"label": "Peaceful Farm", "options": {
+        "gamemode": "survival", "difficulty": "peaceful",
+        "time_preset": "day", "weather": "clear",
+        "gamerules": {"keepinventory": True, "mobgriefing": False,
+                      "naturalregeneration": True, "falldamage": False,
+                      "showcoordinates": True}}},
+}
+
+ENCHANT_CAPS = {"protection": 4, "fire_protection": 4, "feather_falling": 4,
+                "blast_protection": 4, "projectile_protection": 4, "thorns": 3,
+                "respiration": 3, "depth_strider": 3, "aqua_affinity": 1,
+                "sharpness": 5, "smite": 5, "bane_of_arthropods": 5,
+                "knockback": 2, "fire_aspect": 2, "looting": 3,
+                "efficiency": 5, "silk_touch": 1, "unbreaking": 3,
+                "fortune": 3, "power": 5, "punch": 2, "flame": 1,
+                "infinity": 1, "mending": 1}
+ARMOR_MATERIALS = ("leather", "chainmail", "iron", "golden", "diamond", "netherite")
+_ARMOR_ENCH = ("protection", "fire_protection", "blast_protection",
+               "projectile_protection", "thorns", "unbreaking", "mending")
+def apply_gear(root, material, enchants, experimental_ack=False):
+    """Armor set (material) + sword + pickaxe with chosen enchant levels.
+    Vanilla caps enforced; over-cap is [experimental] + ack, hard cap 10.
+    Skips plainly when player data is not in level.dat."""
+    if material not in ARMOR_MATERIALS:
+        raise MinecraftError("Unknown armor material: " + str(material))
+    clean = {}
+    for name, lvl in (enchants or {}).items():
+        if name not in ENCHANT_CAPS:
+            raise MinecraftError("Unknown enchantment: " + str(name))
+        lvl = int(lvl)
+        if lvl <= 0:
+            continue
+        if lvl > ENCHANT_CAPS[name]:
+            if not experimental_ack:
+                raise MinecraftError("%s %d is over the vanilla cap %d "
+                    "[experimental]; tick the experimental acknowledgement "
+                    "first. Nothing was changed" % (name, lvl, ENCHANT_CAPS[name]))
+            if lvl > 10:
+                raise MinecraftError("%s level %d is over the hard cap 10" % (name, lvl))
+        clean[name] = lvl
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Enchant/armor gear skipped: player data is not in level.dat "
+                "on this world (it lives in LevelDB)"]
+    p = player.value
+    inv = p.get("Inventory")
+    if inv is None:
+        inv = Tag(LIST, (COMPOUND, [])); p["Inventory"] = inv
+    if inv.type != LIST:
+        raise MinecraftError("Player Inventory has an unexpected type; nothing was changed")
+    def pick(names):
+        return [(n, clean[n]) for n in names if n in clean]
+    gear = [("minecraft:%s_%s" % (material, piece),
+             pick(_ARMOR_ENCH + (("feather_falling", "depth_strider") if piece == "boots" else ())
+                  + (("respiration", "aqua_affinity") if piece == "helmet" else ())))
+            for piece in ("helmet", "chestplate", "leggings", "boots")]
+    tool_mat = "golden" if material == "golden" else \
+        ("iron" if material in ("leather", "chainmail") else material)
+    gear.append(("minecraft:%s_sword" % tool_mat,
+                 pick(("sharpness", "smite", "bane_of_arthropods", "knockback",
+                       "fire_aspect", "looting", "unbreaking", "mending"))))
+    gear.append(("minecraft:%s_pickaxe" % tool_mat,
+                 pick(("efficiency", "silk_touch", "fortune", "unbreaking", "mending"))))
+    items = inv.value[1]
+    used = {it.value["Slot"].value for it in items
+            if it.type == COMPOUND and "Slot" in it.value}
+    free = [s for s in range(36) if s not in used]
+    if len(free) < len(gear):
+        raise MinecraftError("Not enough free inventory slots (%d free, %d needed); "
+                             "nothing was changed" % (len(free), len(gear)))
+    for slot, (name, ench) in zip(free, gear):
+        items.append(_item(name, 1, slot, ench or None))
+    over = [n for n, l in clean.items() if l > ENCHANT_CAPS[n]]
+    label = "Gear added: %s armor set + %s sword/pickaxe" % (material, tool_mat)
+    if clean:
+        label += " (" + ", ".join("%s %d" % kv for kv in sorted(clean.items())) + ")"
+    if over:
+        label += " [experimental over-cap: %s; game may clamp]" % ", ".join(sorted(over))
+    return [label + ". WARNING: inventory edits are an achievement grey area"]
+
+TEMPLATE_FLAGS = ("isWorldTemplate", "IsWorldTemplate", "isTemplate",
+                  "lockedTemplate", "isLockedTemplate", "worldTemplateLocked",
+                  "templateLocked", "lockedWorldTemplate",
+                  "isWorldTemplateOptionLocked", "worldTemplateOptionLocked")
+def unlock_world_template(root):
+    """[experimental] Clear template/locked flags present in level.dat."""
+    cleared = []
+    for name in TEMPLATE_FLAGS:
+        t = root.get(name)
+        if t is not None and t.type in (BYTE, INT) and t.value:
+            root[name] = Tag(t.type, 0)
+            cleared.append(name)
+    if not cleared:
+        return ["World template unlock [experimental] skipped: no template/"
+                "locked flag present in level.dat"]
+    return ["World template unlock [experimental]: cleared " + ", ".join(cleared) +
+            ". WARNING: template worlds may re-lock or lose marketplace "
+            "content; backup + Send to Xbox confirmation still gate the send"]
+
+def _nbt_plain(tag, depth=0):
+    if depth > 6:
+        return "..."
+    if tag.type == COMPOUND:
+        return {k: _nbt_plain(v, depth + 1) for k, v in list(tag.value.items())[:50]}
+    if tag.type == LIST:
+        return [_nbt_plain(i, depth + 1) for i in tag.value[1][:50]]
+    if tag.type == BYTE_ARRAY:
+        return "<%d bytes>" % len(tag.value)
+    return tag.value
+
+def scoreboard_summary(files):
+    """Read-only: objectives/scores from level.dat if present, else the
+    world's scoreboard.dat. Never writes. Direct scoreboard writes stay
+    blocked (LevelDB/native route)."""
+    found = []
+    if "level.dat" in files:
+        _v, root = parse_level_dat(files["level.dat"])
+        for name, tag in root.items():
+            low = name.lower()
+            if "score" in low or "objective" in low:
+                found.append((name, tag))
+    if not found and "scoreboard.dat" in files:
+        raw = files["scoreboard.dat"]
+        root = None
+        for candidate in (raw, None):
+            try:
+                if candidate is None:
+                    _v, root = parse_level_dat(raw)
+                else:
+                    r = _Reader(candidate)
+                    if r.u8() != COMPOUND:
+                        raise MinecraftError("not a compound")
+                    r.string(); root = _read_payload(r, COMPOUND)
+                break
+            except Exception:
+                root = None
+        if root is not None:
+            found = list(root.items())
+    if not found:
+        return {"present": False, "objectives": [],
+                "detail": "No scoreboard/objectives found in level.dat or "
+                          "scoreboard.dat (they may live in LevelDB). "
+                          "Read-only viewer; no writes."}
+    objectives, scores = [], 0
+    for name, tag in found:
+        plain = _nbt_plain(tag)
+        def walk(x):
+            nonlocal scores
+            if isinstance(x, dict):
+                if "Name" in x or "name" in x:
+                    objectives.append({k: x[k] for k in
+                        ("Name", "name", "Criteria", "criteria", "DisplayName",
+                         "displayName", "Score", "score") if k in x})
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v)
+        walk(plain)
+        if "score" in name.lower() and isinstance(plain, list):
+            scores = len(plain)
+    return {"present": True, "objectives": objectives[:100], "scores": scores,
+            "fields": [n for n, _t in found],
+            "detail": "Read-only viewer; direct scoreboard writes are blocked "
+                      "(LevelDB/native route)."}

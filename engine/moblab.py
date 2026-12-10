@@ -76,14 +76,18 @@ def read_pack(data):
         types = {m.get('type') for m in modules if isinstance(m, dict)}
         if types & {'data', 'script'}:
             kind = 'behavior'
+        elif 'skin_pack' in types:
+            kind = 'skin'
         elif 'resources' in types:
             kind = 'resource'
         else:
-            raise MinecraftError('Pack manifest module type is not data/script/resources. Nothing was uploaded.')
+            raise MinecraftError('Pack manifest module type is not data/script/resources/skin_pack. Nothing was uploaded.')
         files = {n[len(prefix):]: v for n, v in raw.items()
                  if n.startswith(prefix) and n != prefix}
         if 'manifest.json' not in files:
             raise MinecraftError('Pack layout not recognised. Nothing was uploaded.')
+        if kind == 'skin' and 'skins.json' not in files:
+            raise MinecraftError('Skin pack has no skins.json. Nothing was uploaded.')
         packs.append({'kind': kind, 'name': str(header.get('name') or 'Pack'),
                       'uuid': str(puuid), 'version': version, 'files': files,
                       '_prefix': prefix})
@@ -99,6 +103,7 @@ def attach_packs(world_files, packs):
     changes = []
     for pack in packs:
         folder = ('behavior_packs/' if pack['kind'] == 'behavior' else 'resource_packs/')
+        # skin packs attach like resource packs (world_resource_packs.json)
         dest = folder + _safe_name(pack['name']) + '/'
         for path, data in pack['files'].items():
             files[dest + path] = data
@@ -152,7 +157,7 @@ def buffed_boss_pack(health=1000, damage=25):
     return {'kind': 'behavior', 'name': 'Wockcraft Buffed Bosses',
             'uuid': BOSS_BP_UUID, 'version': [1, 0, 0], 'files': files}
 
-MOB_PRESETS = ('buffed_boss', 'passive_mobs', 'no_hostile_spawns', 'custom_pack')
+MOB_PRESETS = ('buffed_boss', 'passive_mobs', 'no_hostile_spawns', 'custom_pack', 'skin_pack')
 
 def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss_damage=25):
     """Returns (new_files, changes). Level.dat edits + optional pack attach.
@@ -178,6 +183,16 @@ def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss
             raise MinecraftError('Choose a .mcpack/.mcaddon file first. Nothing was uploaded.')
         files, c = attach_packs(files, read_pack(pack_data))
         changes += c + ['Mob Lab: custom pack attached (packs disable achievements)']
+    elif preset == 'skin_pack':
+        if not pack_data:
+            raise MinecraftError('Choose a skin pack .mcpack file first. Nothing was uploaded.')
+        packs = read_pack(pack_data)
+        if not any(pk['kind'] == 'skin' for pk in packs):
+            raise MinecraftError('That pack is not a skin pack (manifest module '
+                                 'type skin_pack). Nothing was uploaded.')
+        files, c = attach_packs(files, packs)
+        changes += c + ['Mob Lab: skin pack attached like a resource pack '
+                        '(packs disable achievements)']
     minecraft.validate_world_files(files)
     return files, changes
 
@@ -286,3 +301,78 @@ def parse_catalog(text):
                             'detail': m.group(3), 'url': m.group(4),
                             'terms': m.group(5), 'category': category})
     return entries
+
+
+# ------------------------------------------------- attached pack removal
+_PACK_BINDINGS = (('behavior', 'world_behavior_packs.json', 'behavior_packs/'),
+                  ('resource', 'world_resource_packs.json', 'resource_packs/'))
+def _pack_folder_names(files):
+    """uuid -> (folder prefix, display name) from in-world pack manifests."""
+    out = {}
+    for name, data in files.items():
+        parts = name.split('/')
+        if len(parts) == 3 and parts[0] in ('behavior_packs', 'resource_packs') \
+                and parts[2] == 'manifest.json':
+            try:
+                header = (json.loads(data.decode('utf-8-sig')).get('header') or {})
+                out[str(header.get('uuid'))] = ('/'.join(parts[:2]) + '/',
+                                                str(header.get('name') or parts[1]))
+            except Exception:
+                continue
+    return out
+
+def list_attached_packs(files):
+    """[{kind, pack_id, version, name}] from world_*_packs.json."""
+    folders = _pack_folder_names(files)
+    out = []
+    for kind, bind, _folder in _PACK_BINDINGS:
+        if bind not in files:
+            continue
+        try:
+            entries = json.loads(files[bind].decode('utf-8-sig'))
+            if not isinstance(entries, list):
+                raise ValueError
+        except Exception:
+            raise MinecraftError(bind + ' in this world is not valid JSON; nothing was changed')
+        for e in entries:
+            if isinstance(e, dict) and e.get('pack_id'):
+                out.append({'kind': kind, 'pack_id': str(e['pack_id']),
+                            'version': e.get('version'),
+                            'name': folders.get(str(e['pack_id']), (None, None))[1]})
+    return out
+
+def remove_pack(files, kind, pack_id):
+    """Remove one attached pack entry (+ its in-world folder when the
+    manifest uuid matches). Returns (new_files, changes) with a
+    missing-content warning. Backup + preview + send flow gate it."""
+    minecraft.validate_world_files(files)
+    bind = next((b for k, b, _f in _PACK_BINDINGS if k == kind), None)
+    if bind is None:
+        raise MinecraftError('Pack kind must be behavior or resource. Nothing was changed.')
+    if bind not in files:
+        raise MinecraftError('No %s packs are attached to this world. Nothing was changed.' % kind)
+    try:
+        entries = json.loads(files[bind].decode('utf-8-sig'))
+        if not isinstance(entries, list):
+            raise ValueError
+    except Exception:
+        raise MinecraftError(bind + ' in this world is not valid JSON; nothing was changed')
+    kept = [e for e in entries
+            if not (isinstance(e, dict) and str(e.get('pack_id')) == str(pack_id))]
+    if len(kept) == len(entries):
+        raise MinecraftError('That pack is not attached to this world. Nothing was changed.')
+    new = dict(files)
+    new[bind] = json.dumps(kept, indent=2).encode()
+    folder, name = _pack_folder_names(files).get(str(pack_id), (None, None))
+    removed_files = 0
+    if folder:
+        for fname in [n for n in new if n.startswith(folder)]:
+            del new[fname]; removed_files += 1
+    minecraft.validate_world_files(new)
+    label = 'Removed %s pack: %s (%s)' % (kind, name or pack_id, pack_id)
+    if removed_files:
+        label += ', %d pack files removed' % removed_files
+    return new, [label,
+                 'WARNING: content from the removed pack (blocks, items, '
+                 'entities, skins) may go missing or show as unknown in '
+                 'this world. Backup is kept; Restore puts it back.']

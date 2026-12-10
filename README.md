@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.6 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.7 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -69,3 +69,28 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   scheduled backups cannot run while the app is closed.
 - Not built by design: customer portal, cross-platform export
   (existing .mcworld export stays as-is).
+
+## 1.0.7 additions
+- Skin pack attach (.mcpack, manifest module type `skin_pack` + skins.json
+  validated, attaches like a resource pack) in the Mobs tab.
+- Attached-pack list + removal (world_behavior_packs.json /
+  world_resource_packs.json entry + in-world folder), missing-content
+  warning, backup + preview + Send to Xbox flow.
+- Preset packages in the World tab: Survival Starter, Maxed Survival
+  [experimental], Creative Builder, Horror Night, Peaceful Farm —
+  combos of existing options, previewed before send.
+- Proof card: downloadable SVG from Send back (world name, cached
+  thumbnail, changes, date, blue-on-black branding; stdlib only, no PIL).
+- Seed shown with Copy seed + Chunkbase seed-map viewer link.
+- Enchant + armor editor (armor material, enchant levels capped at
+  vanilla; over-cap [experimental] + acknowledgement) when player data
+  is in level.dat; skipped plainly otherwise.
+- Scoreboard/objectives read-only viewer (level.dat / scoreboard.dat).
+- World template unlock [experimental]: clears isWorldTemplate /
+  locked-template flags if present, acknowledgement-gated.
+- Structure import [experimental]: validated .mcstructure stored into
+  structures/; place in-game with a structure block.
+- Scheduled backup timer (off/15/30/60 min) while the app is open.
+- Still blocked, not faked: direct LevelDB entity/chunk/scoreboard
+  writes, chunk reset write, item-by-item inventory editor beyond
+  presets, generator/biome change.

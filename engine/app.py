@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.6'
+VERSION = '1.0.7'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -40,14 +40,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import minecraft, moblab, updater, worldtools
+    from . import minecraft, moblab, proof, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import minecraft, moblab, updater, worldtools
+    from engine import minecraft, moblab, proof, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -450,7 +450,10 @@ def rescue(body):
         if action == 'report':
             return {'report': worldtools.rescue_report(files),
                     'death': worldtools.death_location(files),
-                    'seed': worldtools.seed_info(files)}
+                    'seed': worldtools.seed_info(files),
+                    'scoreboard': minecraft.scoreboard_summary(files)}
+        if action == 'scoreboard':
+            return {'scoreboard': minecraft.scoreboard_summary(files)}
         if action == 'teleport_spawn':
             if not STATE.get('backup'):
                 raise ToolError('No backup exists; rescue refused.')
@@ -499,7 +502,7 @@ def snapshot_backup():
     files = SESSION.get('files')
     if not files or not SESSION.get('container'):
         raise ToolError('Download a world first.')
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     backup = DATA / 'backups' / (stamp + '-snapshot-' +
              SESSION['container'].replace(',', '_').replace('/', '_'))
     backup.mkdir(parents=True, exist_ok=False)
@@ -546,6 +549,100 @@ def restore_preview(name):
     SESSION['pending_files'] = files
     STATE.update(stage='send', changes=['Restore backup ' + safe])
     return {'changes': STATE['changes'], 'files': len(files)}
+
+def list_packs():
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    try:
+        return {'packs': moblab.list_attached_packs(files),
+                'warning': 'Removing a pack can make its blocks, items, '
+                           'entities or skins go missing in this world.'}
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+
+def remove_pack_preview(body):
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; pack removal refused.')
+    try:
+        new_files, changes = moblab.remove_pack(
+            files, body.get('kind', ''), body.get('pack_id', ''))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    SESSION['pending_files'] = new_files
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'packs': moblab.list_attached_packs(new_files)}
+
+def preview_structure(body):
+    if not body.get('experimental_ack'):
+        raise ToolError('Structure import is [experimental]; tick the '
+                        'experimental acknowledgement first. Nothing was uploaded.')
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; structure import refused.')
+    try:
+        raw = base64.b64decode(body.get('data', ''), validate=True)
+    except Exception:
+        raise ToolError('Structure file could not be read. Nothing was uploaded.')
+    try:
+        new_files, changes = worldtools.import_structure(
+            files, raw, body.get('filename', 'structure.mcstructure'))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    SESSION['pending_files'] = new_files
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes}
+
+def proof_card():
+    selected = STATE.get('selected') or {}
+    cached = (SESSION.get('previews') or {}).get(SESSION.get('container'))
+    thumb, ctype = cached if cached else (None, None)
+    return proof.proof_card_svg(
+        selected.get('levelName') or selected.get('container') or 'Minecraft world',
+        STATE.get('changes') or [], thumbnail=thumb, thumbnail_type=ctype,
+        version=VERSION).encode()
+
+# Scheduled backup: in-app timer only, while Wockcraft is running.
+SCHEDULE = {'minutes': 0, 'timer': None, 'gen': 0, 'last': None, 'error': None}
+def _schedule_tick(gen, minutes, seconds):
+    with LOCK:
+        if gen != SCHEDULE['gen']:
+            return
+        try:
+            if SESSION.get('files') and SESSION.get('container'):
+                SCHEDULE['last'] = snapshot_backup()['backup']
+                SCHEDULE['error'] = None
+        except Exception as e:
+            SCHEDULE['error'] = plain_error(e)
+        if gen == SCHEDULE['gen'] and SCHEDULE['minutes']:
+            timer = threading.Timer(seconds, _schedule_tick, args=(gen, minutes, seconds))
+            timer.daemon = True
+            SCHEDULE['timer'] = timer
+            timer.start()
+
+def set_backup_schedule(minutes, _seconds=None):
+    minutes = int(minutes or 0)
+    if minutes not in (0, 15, 30, 60):
+        raise ToolError('Scheduled backup must be off, 15, 30 or 60 minutes.')
+    SCHEDULE['gen'] += 1
+    if SCHEDULE['timer']:
+        SCHEDULE['timer'].cancel()
+    SCHEDULE.update(minutes=minutes, timer=None)
+    if minutes:
+        seconds = _seconds if _seconds is not None else minutes * 60
+        timer = threading.Timer(seconds, _schedule_tick,
+                                args=(SCHEDULE['gen'], minutes, seconds))
+        timer.daemon = True
+        SCHEDULE['timer'] = timer
+        timer.start()
+    return {'minutes': minutes, 'last': SCHEDULE['last'],
+            'note': 'Scheduled backups run only while Wockcraft is open; '
+                    'they snapshot the downloaded world.'}
 
 def public_state():
     return {**STATE, 'version': VERSION, 'update': UPDATER.public()}
@@ -619,6 +716,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, addon_catalog())
         if path == '/api/backups':
             return self._send(200, list_backups())
+        if path == '/api/packs':
+            try:
+                return self._send(200, list_packs())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
+        if path == '/api/proof-card.svg':
+            return self._send(200, proof_card(), 'image/svg+xml',
+                              [('Content-Disposition',
+                                'attachment; filename="wockcraft-proof.svg"')])
         if path == '/api/state':
             return self._send(200, public_state())
         return self._send(404, {'error': 'not found'})
@@ -646,6 +752,11 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)
                 elif path == '/api/rescue': result = rescue(body)
                 elif path == '/api/rescue/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/packs/remove': result = remove_pack_preview(body)
+                elif path == '/api/packs/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/structure/preview': result = preview_structure(body)
+                elif path == '/api/structure/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/backups/schedule': result = set_backup_schedule(body.get('minutes', 0))
                 elif path == '/api/backups/snapshot': result = snapshot_backup()
                 elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''))
                 elif path == '/api/update/check':

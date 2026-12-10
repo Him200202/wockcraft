@@ -8,6 +8,8 @@ is feasible, a safe pure-Python writer is not shippable unproven against
 customer worlds. Native route: bundle Mojang leveldb-mcpe / Amulet bindings.
 Until then chunk reset is a validated dry-run plan only — it never writes.
 """
+import re
+
 from . import minecraft
 from .minecraft import MinecraftError, Tag, COMPOUND, LIST, DOUBLE, INT
 
@@ -124,3 +126,41 @@ def chunk_reset_plan(x, z, dimension=0, radius=0):
                            'pure-Python writing risks corrupting the world. '
                            'Backup + Send to Xbox confirmation will gate any future '
                            'experimental write once the native route is verified.'}
+
+
+def import_structure(files, data, filename='structure.mcstructure'):
+    """[experimental] Validate a .mcstructure (little-endian NBT root
+    compound: format_version / size / structure) and store it under
+    structures/ in the world. Placement is in-game via a structure block
+    (Load, name = file name without extension). Returns (new, changes)."""
+    minecraft.validate_world_files(files)
+    if not data or len(data) > 200 * 1024 * 1024:
+        raise MinecraftError('Structure file is empty or over 200 MB. Nothing was uploaded.')
+    try:
+        r = minecraft._Reader(data)
+        if r.u8() != minecraft.COMPOUND:
+            raise MinecraftError('root is not a compound')
+        r.string()
+        root = minecraft._read_payload(r, minecraft.COMPOUND)
+        if r.i != len(data):
+            raise MinecraftError('trailing bytes')
+    except MinecraftError as e:
+        raise MinecraftError('That file is not a valid .mcstructure NBT (%s). '
+                             'Nothing was uploaded.' % e)
+    if not ({'format_version', 'size', 'structure'} & set(root)):
+        raise MinecraftError('That NBT has no format_version/size/structure, so '
+                             'it is not a .mcstructure. Nothing was uploaded.')
+    stem = re.sub(r'[^A-Za-z0-9._-]+', '_',
+                  str(filename or 'structure').replace('\\', '/').rsplit('/', 1)[-1])
+    stem = stem[:-len('.mcstructure')] if stem.lower().endswith('.mcstructure') else stem
+    stem = stem.strip('._')[:64] or 'structure'
+    dest = 'structures/' + stem + '.mcstructure'
+    new = dict(files)
+    replaced = dest in new
+    new[dest] = bytes(data)
+    minecraft.validate_world_files(new)
+    return new, ['Structure imported [experimental]: %s%s (%d bytes). Place it '
+                 'in-game with a structure block: Load, structure name "%s". '
+                 'Wockcraft does not place blocks directly (chunk writes are '
+                 'blocked).' % (dest, ' (replaced existing)' if replaced else '',
+                                len(data), stem)]

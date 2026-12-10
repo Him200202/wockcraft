@@ -13,6 +13,9 @@ Mojang or Microsoft. Not an official Minecraft product.
   world's `world_icon.jpeg` thumbnail when the cloud container carries
   one (best-effort: no icon atom, no thumbnail, sign-in still works).
 - Download a world with a timestamped backup before any edit.
+- Item/mob thumbnails in the editor (inventory kits, mob presets,
+  world/player fields) from minecraft.wiki inventory icons and mob
+  renders, bundled in ui/art/items/ (Minecraft artwork (c) Mojang).
 - Quick options on level.dat: gamemode, cheats/commands, keep
   inventory and other gamerules, time of day, clear weather, XP level
   and health when player data is in level.dat.
@@ -29,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.4 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.5 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 

@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.4'
+VERSION = '1.0.5'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -579,6 +579,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (ROOT / 'ui' / 'art' / 'wockcraft-banner.jpg').read_bytes(), 'image/jpeg')
         if path == '/art/icon.png':
             return self._send(200, (ROOT / 'ui' / 'art' / 'icon.png').read_bytes(), 'image/png')
+        if path.startswith('/art/items/') and path.endswith('.png'):
+            name = path[len('/art/items/'):-4]
+            if name and all(c.islower() or c.isdigit() or c == '_' for c in name):
+                f = ROOT / 'ui' / 'art' / 'items' / (name + '.png')
+                if f.is_file():
+                    return self._send(200, f.read_bytes(), 'image/png',
+                                      [('Cache-Control', 'private, max-age=86400')])
+            return self._send(404, {'error': 'not found'})
         if path == '/api/export':
             try:
                 data = export_world()

@@ -48,7 +48,7 @@ class ArtServingTests(unittest.TestCase):
         for src in srcs:
             status, _, body = self.get(src, {'Cookie': cookie.split(';')[0]})
             self.assertEqual(status, 200, src)
-            self.assertGreater(len(body), 1000, src)
+            self.assertGreater(len(body), 100, src)
         status, _, _ = self.get('/api/state', {'Cookie': cookie.split(';')[0]})
         self.assertEqual(status, 200)
 
@@ -71,6 +71,26 @@ class ArtServingTests(unittest.TestCase):
             self.assertEqual(status, 404)
         finally:
             app.SESSION['previews'] = old or {}
+
+    def test_item_thumbnails_serve_and_traversal_refused(self):
+        html = (ROOT / 'ui' / 'index.html').read_text()
+        srcs = sorted(set(re.findall(r'src="(/art/items/[a-z0-9_]+\.png)"', html)))
+        self.assertGreater(len(srcs), 40)
+        for src in srcs:
+            self.assertTrue((ROOT / 'ui' / src.lstrip('/')).is_file(), src)
+        status, _, _ = self.get(srcs[0])
+        self.assertEqual(status, 403)
+        status, headers, _ = self.get('/?sg_token=test-token-123')
+        cookie = headers.get('Set-Cookie', '').split(';')[0]
+        for src in srcs[:5]:
+            status, headers, body = self.get(src, {'Cookie': cookie})
+            self.assertEqual(status, 200, src)
+            self.assertEqual(headers.get('Content-Type'), 'image/png')
+            self.assertTrue(body.startswith(b'\x89PNG'), src)
+        for bad in ('/art/items/../icon.png', '/art/items/nope.png',
+                    '/art/items/Diamond_Sword.png'):
+            status, _, _ = self.get(bad, {'Cookie': cookie})
+            self.assertEqual(status, 404, bad)
 
 if __name__ == '__main__':
     unittest.main()

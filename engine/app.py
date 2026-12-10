@@ -18,7 +18,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -389,20 +389,37 @@ def public_state():
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def _send(self, code, body, ctype='application/json'):
+    def _send(self, code, body, ctype='application/json', extra_headers=None):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(raw)))
+        for name, value in (extra_headers or []):
+            self.send_header(name, value)
         self.end_headers(); self.wfile.write(raw)
     def _auth_ok(self):
-        return not TOKEN or self.headers.get('X-Wockcraft-Token') == TOKEN or \
-            ('sg_token=' + TOKEN) in self.path
+        # The shell loads /?sg_token=... once; subresources (banner/icon
+        # <img>) and fetch() calls carry no token, so the index response
+        # sets a session cookie that authenticates them (see do_GET).
+        if not TOKEN:
+            return True
+        if self.headers.get('X-Wockcraft-Token') == TOKEN:
+            return True
+        if ('sg_token=' + TOKEN) in self.path:
+            return True
+        cookies = self.headers.get('Cookie', '')
+        return any(part.strip() == 'wockcraft_token=' + TOKEN
+                   for part in cookies.split(';'))
     def do_GET(self):
         if not self._auth_ok(): return self._send(403, {'error': 'forbidden'})
         path = self.path.split('?')[0]
         if path in ('/', '/index.html'):
-            return self._send(200, (ROOT / 'ui' / 'index.html').read_bytes(), 'text/html; charset=utf-8')
+            headers = []
+            if TOKEN:
+                headers.append(('Set-Cookie',
+                                'wockcraft_token=%s; Path=/; HttpOnly; SameSite=Strict' % TOKEN))
+            return self._send(200, (ROOT / 'ui' / 'index.html').read_bytes(),
+                              'text/html; charset=utf-8', headers)
         if path == '/art/wockcraft-banner.jpg':
             return self._send(200, (ROOT / 'ui' / 'art' / 'wockcraft-banner.jpg').read_bytes(), 'image/jpeg')
         if path == '/art/icon.png':

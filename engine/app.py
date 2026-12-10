@@ -4,7 +4,7 @@
 
 Flow: Connect -> Sign in (Windows Xbox app broker) -> Download world
 (timestamped backup first) -> Edit level.dat quick options -> Send back
-(typed UPLOAD confirmation, lock, upload, commit, index update,
+(Send to Xbox confirmation, lock, upload, commit, index update,
 read-back verify, release lock). Any unexpected world/container layout
 stops plain-words with nothing uploaded.
 """
@@ -39,15 +39,15 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
 
 try:
     from . import minecraft, moblab, updater, worldtools
-    from .xbox_cloud import discovery, native_bridge
-    from .xbox_cloud.common import ToolError, canonical, require_minecraft, sha
+    from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
+    from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from engine import minecraft, moblab, updater, worldtools
-    from engine.xbox_cloud import discovery, native_bridge
-    from engine.xbox_cloud.common import ToolError, canonical, require_minecraft, sha
+    from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
+    from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from engine.xbox_cloud.transport import Transport
 
@@ -60,18 +60,81 @@ except Exception:
 def log(msg):
     print('[Wockcraft]', msg, flush=True)
 
+# Wockstar's Xbox error wording (ui/xbox-download.js), Minecraft wording.
+XBOX_ERRORS = {
+ 'xbox_windows_required':'Xbox cloud worlds need Windows and the Xbox app.',
+ 'xbox_game_missing':'No Minecraft cloud storage metadata was found for this account.',
+ 'xbox_not_connected':'Confirm your Xbox account first.',
+ 'xbox_no_download':'Download a world first.',
+ 'xbox_no_restore':'There is no verified pre-upload backup to restore.',
+ 'xbox_readback_failed':'Cloud readback verification failed.',
+ 'xbox_no_changes':'Nothing to send yet: you have not changed anything in this download.',
+ 'xbox_sent_already':'Nothing new to send: your Xbox has these edits already. Start Minecraft on the Xbox to load them.',
+ 'xbox_confirm_needed':'Confirm the send first.',
+ 'xbox_cloud_failed':'The Xbox cloud step failed. Check that the Xbox app is signed in, close and reopen Wockcraft, then try again.',
+ 'xbox_app_missing':'Wockcraft could not start inside the Xbox app. Install or update the Xbox app from the Microsoft Store, open it once, then try again.',
+ 'xbox_gaming_services':'The Xbox app sign-in parts are missing or out of date. Update the Xbox app and Gaming Services in the Microsoft Store, restart the PC, then try again.',
+ 'xbox_signed_out':'No account is signed in to the Xbox app. Open the Xbox app, sign in with the account that plays Minecraft, then try again.',
+ 'xbox_account_changed':'The Xbox app is now signed in to a different account. Go back to Sign in and start again.',
+ 'xbox_broker_timeout':'The Xbox app did not answer in time. Open the Xbox app, check that you are signed in, then try again.',
+ 'xbox_broker_failed':'The Xbox app could not sign you in for Wockcraft. Open the Xbox app, sign out and back in, then try again.',
+ 'xbox_profile_check_failed':'The Xbox app is signed in, but Xbox Live did not accept its sign-in for Wockcraft. Sign out and back in in the Xbox app, check Windows sets the time automatically, restart the PC, then try again.',
+ 'xbox_broker_closed':'The connection to the Xbox app closed. Go back to Sign in, then try again.',
+ 'xbox_signin_expired':'The Xbox app could not sign the request. Open the Xbox app, sign out and back in, then try again.',
+ 'xbox_cloud_denied':'Xbox cloud storage refused this account. Check that it is the account that owns and plays Minecraft, then sign in again.',
+ 'xbox_cloud_not_found':'Xbox cloud storage has no Minecraft worlds for this account. Play Minecraft on the Xbox while online, save once, wait a minute for it to sync, then try again.',
+ 'xbox_cloud_changed':'The cloud world changed after you downloaded it. Download it again, redo your edits, then send.',
+ 'xbox_service_busy':'Xbox cloud storage is busy or down right now. Wait a few minutes, then try again.',
+ 'xbox_network':'Wockcraft could not reach Xbox cloud storage. Check your internet connection, VPN or firewall, then try again.',
+ 'xbox_cloud_locked':'Another device is using this world right now. Close Minecraft on your Xbox (and any PC running it), wait a minute, then send again.',
+ 'xbox_cloud_timeout':'Xbox cloud storage did not answer in time. Wait a minute, then try again.',
+ 'xbox_windows_arm':'The Xbox app sign-in did not start for Wockcraft on this Windows on ARM PC. Install the latest Windows updates, update the Xbox app and Gaming Services, restart, then try again.',
+}
+def plain_error(e):
+    if isinstance(e, ToolError):
+        code, detail = cloud_errors.classify(e)
+        if code in XBOX_ERRORS:
+            return XBOX_ERRORS[code] + ((' (' + detail + ')') if detail and detail != code else '')
+    return str(e)
+
+def stamp():
+    return datetime.now().astimezone().strftime('%Y-%m-%d_%H-%M-%S_%f')
+
+def close_session():
+    # Wockstar Controller.close(): storage transport owns the broker pipe.
+    try:
+        if SESSION.get('storage'): SESSION['storage'].http.close()
+        elif SESSION.get('broker'): SESSION['broker'].close()
+    except Exception: pass
+    SESSION.update(broker=None, storage=None, target=None)
+
+def require_connection():
+    if not SESSION.get('storage'):
+        raise ToolError('xbox_not_connected')
+    SESSION['storage'].identity.validate()
+
 def broker_for(target=None):
     return native_bridge.start(target, data_dir=DATA / 'xbox-cloud',
                                scripts_dir=Path(__file__).parent / 'xbox_cloud' / 'windows', log=log)
 
 def sign_in():
+    # Wockstar Controller.sign_in + confirm, in one page step: sign-in
+    # broker finds Minecraft in title history and closes; a second,
+    # target-bound broker must actually list containers before the
+    # account counts as connected. Never silently keep a stale session.
     if os.name != 'nt':
-        raise ToolError('Xbox cloud worlds need Windows with the Xbox app signed in.')
+        raise ToolError('xbox_windows_required')
+    close_session()
+    STATE.update(stage='signin', identity=None, worlds=[], selected=None,
+                 backup=None, changes=[], error=None)
+    SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
+                   edited=None, files=None, folder=None, sent=False)
     broker = broker_for()
     try:
-        games = [g for g in discovery.discover(broker) if g['ready']]
+        games = [g for g in discovery.discover(broker)
+                 if g['ready'] and g['id'] == MINECRAFT_TITLE_ID]
         if not games:
-            raise ToolError('Minecraft was not found in this Xbox account history.')
+            raise ToolError('xbox_game_missing')
         target = require_minecraft(games[0]['target'])
         identity = {'gamertag': broker.state.get('gamertag', ''), 'xuid': broker.state['xuid']}
     finally:
@@ -83,9 +146,10 @@ def sign_in():
     except Exception:
         broker.close(); raise
     SESSION.update(broker=broker, storage=storage, target=target)
-    worlds = []
-    for c in containers:
-        worlds.append({'container': c.get('fileName'), 'displayName': c.get('displayName') or c.get('fileName')})
+    worlds = [{'container': c.get('fileName'),
+               'displayName': c.get('displayName') or c.get('fileName'),
+               'cloudAt': c.get('clientFileTime')} for c in containers]
+    worlds.sort(key=lambda w: w.get('cloudAt') or '', reverse=True)
     STATE.update(stage='download', identity=identity, worlds=worlds, error=None)
     return worlds
 
@@ -99,34 +163,29 @@ def find_level_atom(manifest):
     return next(a for a in atoms_of(manifest) if a['name'] == exact[0])
 
 def download_world(container_name):
+    # Wockstar Controller.download: verified backup of every container
+    # (backup.backup) + editable workspace, under
+    # DATA/xbox-cloud/downloads/<stamp>; the chosen world is edited from
+    # the workspace copy, the raw backup is never touched.
+    require_connection()
     storage = SESSION['storage']
-    if not storage:
-        raise ToolError('Sign in first.')
-    manifest, response = storage.manifest(container_name)
+    folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    b = cloud_backup.backup(storage, folder)
+    w = workspaces.create(folder)
+    record = cloud_backup.select_container(b, container_name)
+    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
     level = find_level_atom(manifest)
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-    backup = DATA / 'backups' / (stamp + '-' + container_name.replace(',', '_').replace('/', '_'))
-    backup.mkdir(parents=True, exist_ok=False)
-    inventory = {}
-    for atom in atoms_of(manifest):
-        data = storage.download(atom['atom'])
-        if 'size' in atom and atom['size'] != len(data):
-            raise ToolError('Download size mismatch; backup incomplete, nothing was changed.')
-        safe = atom['name'].replace('/', '__').replace('\\', '__')
-        (backup / safe).write_bytes(data)
-        inventory[atom['name']] = {'size': len(data), 'sha256': sha(data)}
-    (backup / 'manifest.json').write_text(json.dumps(manifest, indent=2))
-    (backup / 'backup.json').write_text(json.dumps(
-        {'container': container_name, 'etag': response.headers.get('etag'),
-         'atoms': inventory, 'created': stamp}, indent=2))
-    level_data = (backup / level['name'].replace('/', '__')).read_bytes()
+    files_entry = next(c['files'] for c in w['containers'] if c['name'] == container_name)
+    files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
+    level_data = files[level['name']]
     summary = minecraft.world_summary(level_data)
-    SESSION['files'] = {a['name']: (backup / a['name'].replace('/', '__')).read_bytes() for a in atoms_of(manifest)}
-    SESSION.update(manifest=manifest, etag=response.headers.get('etag'),
-                   container=container_name, level_atom=level, edited=None,
-                   level_data=level_data)
+    SESSION.update(files=files, folder=folder, manifest=manifest,
+                   etag=record.get('etag'), container=container_name,
+                   container_record=record['container'], level_atom=level,
+                   edited=None, level_data=level_data, sent=False)
     STATE.update(stage='edit', selected={'container': container_name, **summary},
-                 backup=str(backup), changes=[], error=None)
+                 backup=str(folder), changes=[], error=None)
     return STATE['selected']
 
 def preview_edit(options):
@@ -137,44 +196,58 @@ def preview_edit(options):
     STATE.update(stage='send', changes=changes)
     return changes
 
-def send_back(confirm):
-    if confirm != 'UPLOAD':
-        raise ToolError('Type UPLOAD to send the edited world back. Nothing was uploaded.')
-    storage, manifest = SESSION['storage'], SESSION['manifest']
-    if not storage or not SESSION.get('edited'):
-        raise ToolError('Nothing edited to send. Nothing was uploaded.')
-    name, level = SESSION['container'], SESSION['level_atom']
-    edited = SESSION['edited']
-    locked = updated = False
-    try:
-        storage.acquire_lock(); locked = True
-        current, response = storage.manifest(name)
-        etag = response.headers.get('etag') or SESSION['etag']
-        if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
-            raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
-        new_atom = str(uuid.uuid4()).upper() + ',binary'
-        storage.upload_atom(new_atom.split(',')[0], edited, lambda *a, **k: None)
-        intended = rebuild_manifest(current, {level['name']: {'atom': new_atom, 'size': len(edited)}})
-        again, rr = storage.manifest(name)
-        if canonical(again) != canonical(current):
-            raise ToolError('Cloud changed while preparing; no index update performed.')
-        container = {'fileName': name, 'displayName': name.split(',')[0]}
-        updated = True
-        storage.update(container, intended, etag)
-        returned, _ = storage.manifest(name)
-        if reference_fingerprint(returned) != reference_fingerprint(intended):
-            raise ToolError('Cloud verification failed after update; backup kept at ' + str(STATE['backup']))
-        for atom in atoms_of(returned):
-            raw = storage.download(atom['atom'])
-            if atom['name'] == level['name'] and sha(raw) != sha(edited):
-                raise ToolError('Read-back differs from edited world; backup kept.')
-        STATE.update(stage='done', error=None)
-        return {'verified': True, 'backup': STATE['backup']}
-    finally:
-        if locked:
-            try: storage.release_lock(uploaded=updated)
-            except Exception: pass
+def _adopt_after(journal):
+    # Wockstar Controller.adopt: the verified read-back backup becomes
+    # the download (downloads/<stamp> + sent.json), so the next send is
+    # not refused as cloud-changed by our own send.
+    after = journal.get('after')
+    if not after or not SESSION.get('folder'):
+        return False
+    folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
+    workspaces.copy_workspace(Path(after), folder)
+    (folder / 'sent.json').write_text(json.dumps(
+        {'restore': False, 'from': SESSION['folder'].name}), 'utf-8')
+    w, b = workspaces.load(folder)
+    record = cloud_backup.select_container(b, SESSION['container'])
+    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
+    level = find_level_atom(manifest)
+    files_entry = next(c['files'] for c in w['containers'] if c['name'] == SESSION['container'])
+    files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
+    SESSION.update(folder=folder, files=files, manifest=manifest,
+                   etag=record.get('etag'), container_record=record['container'],
+                   level_atom=level, level_data=files[level['name']],
+                   edited=None, sent=True)
+    STATE.update(backup=str(folder))
+    return True
 
+def send_back(confirmed):
+    # Wockstar Controller.upload: write edits into the workspace, then
+    # uploads.prepare/execute (journal, fresh before-backup under lock,
+    # cloud-unchanged + etag checks, atom upload/commit, index update,
+    # read-back of every atom, after-backup, lock release).
+    if confirmed is not True:
+        raise ToolError('xbox_confirm_needed')
+    require_connection()
+    if not SESSION.get('edited') or not SESSION.get('folder'):
+        raise ToolError('xbox_sent_already' if SESSION.get('sent') else 'xbox_no_changes')
+    folder = SESSION['folder']
+    w, _b = workspaces.load(folder)
+    entry = next(c for c in w['containers'] if c['name'] == SESSION['container'])
+    level_file = next(f for f in entry['files'] if f['name'] == SESSION['level_atom']['name'])
+    safe_file(folder, level_file['path']).write_bytes(SESSION['edited'])
+    directory = DATA / 'xbox-cloud' / 'transfers' / uuid.uuid4().hex
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    uploads.prepare(folder, [SESSION['container']], 'edited', directory)
+    journal = uploads.execute(SESSION['storage'], directory, directory / 'after-upload')
+    if not journal.get('cloud_verified'):
+        raise ToolError('xbox_readback_failed')
+    try:
+        _adopt_after(journal)
+    except Exception as e:
+        log('Send verified; download not refreshed (%s). Download again before sending more.' % e)
+        SESSION['edited'] = None
+    STATE.update(stage='done', error=None)
+    return {'verified': True, 'backup': STATE['backup']}
 
 def export_world():
     files = SESSION.get('files')
@@ -195,12 +268,13 @@ def preview_import(data_b64):
     summary = minecraft.world_summary(files['level.dat'])
     return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
 
-def send_import(confirm):
+def send_import(confirmed):
     """Replace the downloaded world's atoms with the imported world.
     New-container creation in Connected Storage is unproven, so import
     targets an existing world container, with its backup already made."""
-    if confirm != 'UPLOAD':
-        raise ToolError('Type UPLOAD to replace this world with the imported one. Nothing was uploaded.')
+    if confirmed is not True:
+        raise ToolError('xbox_confirm_needed')
+    require_connection()
     storage, manifest, files = SESSION['storage'], SESSION['manifest'], SESSION.get('pending_files') or SESSION.get('import_files')
     if not storage or not files or not SESSION.get('container'):
         raise ToolError('Download a world and choose an import file first. Nothing was uploaded.')
@@ -208,12 +282,14 @@ def send_import(confirm):
         raise ToolError('No backup exists for this world; import refused.')
     minecraft.validate_world_files(files)
     name = SESSION['container']
-    locked = updated = False
+    locked = updated = update_attempted = False
     try:
         storage.acquire_lock(); locked = True
         current, response = storage.manifest(name)
         etag = response.headers.get('etag') or SESSION['etag']
-        if canonical(current) != canonical(manifest):
+        if not etag:
+            raise ToolError('The server returned no version; upload refused. Nothing was uploaded.')
+        if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
         atoms = []
         for fname in sorted(files):
@@ -221,24 +297,24 @@ def send_import(confirm):
             storage.upload_atom(new_atom.split(',')[0], files[fname], lambda *a, **k: None)
             atoms.append({'name': fname, 'atom': new_atom, 'size': len(files[fname])})
         intended = {'atoms': atoms}
-        again, _rr = storage.manifest(name)
-        if canonical(again) != canonical(current):
+        again, rr = storage.manifest(name)
+        if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
             raise ToolError('Cloud changed while preparing; no index update performed.')
-        container = {'fileName': name, 'displayName': name.split(',')[0]}
-        updated = True
-        storage.update(container, intended, etag)
+        container = SESSION.get('container_record') or {'fileName': name, 'displayName': name.split(',')[0]}
+        update_attempted = True
+        storage.update(container, intended, etag); updated = True
         returned, _ = storage.manifest(name)
         if reference_fingerprint(returned) != reference_fingerprint(intended):
             raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
         for atom in atoms_of(returned):
             raw = storage.download(atom['atom'])
-            if sha(raw) != sha(files[atom['name']]):
+            if len(raw) != len(files[atom['name']]) or sha(raw) != sha(files[atom['name']]):
                 raise ToolError('Read-back differs from imported world; backup kept.')
         STATE.update(stage='done', error=None)
         return {'verified': True, 'imported': len(files), 'backup': STATE['backup']}
     finally:
         if locked:
-            try: storage.release_lock(uploaded=updated)
+            try: storage.release_lock(uploaded=updated or update_attempted)
             except Exception: pass
 
 def preview_moblab(body):
@@ -324,19 +400,24 @@ def rescue(body):
     raise ToolError('Unknown rescue action.')
 
 def list_backups():
-    base = DATA / 'backups'
+    # Wockstar downloads (xbox-cloud/downloads/<stamp>, verified backup +
+    # workspace) plus Wockcraft snapshots (backups/<stamp>-snapshot-...).
     out = []
-    if base.exists():
+    for base in (DATA / 'xbox-cloud' / 'downloads', DATA / 'backups'):
+        if not base.exists(): continue
         for d in sorted(base.iterdir(), reverse=True):
-            if d.is_dir():
-                meta = {}
-                try:
-                    meta = json.loads((d / 'backup.json').read_text())
-                except Exception:
-                    pass
-                out.append({'name': d.name, 'container': meta.get('container'),
-                            'created': meta.get('created'),
-                            'atoms': len(meta.get('atoms') or {})})
+            if not d.is_dir(): continue
+            try: meta = json.loads((d / 'backup.json').read_text())
+            except Exception: continue
+            if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
+                out.append({'name': d.name, 'path': str(d),
+                            'container': ', '.join(c['container']['fileName'] for c in meta['containers']),
+                            'created': meta.get('created_utc'),
+                            'atoms': sum(len(c.get('atoms') or []) for c in meta['containers'])})
+            else:
+                out.append({'name': d.name, 'path': str(d), 'container': meta.get('container'),
+                            'created': meta.get('created'), 'atoms': len(meta.get('atoms') or {})})
+    out.sort(key=lambda b: b.get('created') or b['name'], reverse=True)
     return {'backups': out,
             'note': 'Backups are dated and made automatically on every '
                     'download; snapshot makes another dated copy. Wockcraft '
@@ -360,20 +441,30 @@ def snapshot_backup():
     return {'backup': str(backup)}
 
 def restore_preview(name):
-    """Load a dated backup as pending files; send still needs typed UPLOAD
-    and replaces the currently downloaded world container."""
+    """Load a dated backup as pending files; Send to Xbox confirmation
+    still gates the send, which replaces the currently downloaded world container."""
     if not SESSION.get('container') or not SESSION.get('storage'):
-        raise ToolError('Sign in and download the target world first.')
+        raise ToolError('xbox_not_connected')
     if not STATE.get('backup'):
         raise ToolError('No fresh backup of the target world; restore refused.')
     safe = Path(str(name)).name
-    folder = DATA / 'backups' / safe
-    if not folder.is_dir():
+    folder = next((b / safe for b in (DATA / 'xbox-cloud' / 'downloads', DATA / 'backups')
+                   if (b / safe).is_dir()), None)
+    if folder is None:
         raise ToolError('Backup not found.')
     try:
         meta = json.loads((folder / 'backup.json').read_text())
-        files = {atom: (folder / atom.replace('/', '__')).read_bytes()
-                 for atom in (meta.get('atoms') or {})}
+        if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
+            cloud_backup.verify(folder)
+            record = next((c for c in meta['containers']
+                           if c['container']['fileName'] == SESSION['container']),
+                          meta['containers'][0])
+            files = {a['name']: safe_file(folder, a['path']).read_bytes() for a in record['atoms']}
+        else:
+            files = {atom: (folder / atom.replace('/', '__')).read_bytes()
+                     for atom in (meta.get('atoms') or {})}
+    except ToolError:
+        raise
     except Exception:
         raise ToolError('Backup is incomplete; restore refused.')
     try:
@@ -428,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data = export_world()
             except Exception as e:
-                return self._send(400, {'error': str(e)})
+                return self._send(400, {'error': plain_error(e)})
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="wockcraft-world.mcworld"')
@@ -457,14 +548,14 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/sign-in': result = {'worlds': sign_in()}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
-                elif path == '/api/send': result = send_back(body.get('confirm', ''))
+                elif path == '/api/send': result = send_back(body.get('confirmed') is True)
                 elif path == '/api/import/preview': result = preview_import(body.get('data', ''))
-                elif path == '/api/import/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/import/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/moblab/preview': result = preview_moblab(body)
-                elif path == '/api/moblab/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/moblab/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)
                 elif path == '/api/rescue': result = rescue(body)
-                elif path == '/api/rescue/send': result = send_import(body.get('confirm', ''))
+                elif path == '/api/rescue/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/backups/snapshot': result = snapshot_backup()
                 elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''))
                 elif path == '/api/update/check':
@@ -482,8 +573,8 @@ class Handler(BaseHTTPRequestHandler):
             STATE['error'] = None
             return self._send(200, {**result, 'state': public_state()})
         except Exception as e:
-            STATE['error'] = str(e)
-            return self._send(400, {'error': str(e), 'state': public_state()})
+            STATE['error'] = plain_error(e)
+            return self._send(400, {'error': plain_error(e), 'state': public_state()})
 
 def main():
     DATA.mkdir(parents=True, exist_ok=True)

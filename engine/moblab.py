@@ -128,7 +128,7 @@ BOSS_BP_MODULE_UUID = '7c0ffee0-0000-4000-8000-000000000002'
 def buffed_boss_pack(health=1000, damage=25):
     """Generated behavior pack overriding wither + ender dragon stats.
     Experimental: vanilla entity override; achievements will be off with
-    packs attached. Backup + typed UPLOAD still gate the send."""
+    packs attached. Backup + Send to Xbox confirmation still gate the send."""
     health = max(1, min(int(health), 100000))
     damage = max(0, min(int(damage), 10000))
     manifest = {'format_version': 2,
@@ -156,7 +156,7 @@ MOB_PRESETS = ('buffed_boss', 'passive_mobs', 'no_hostile_spawns', 'custom_pack'
 
 def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss_damage=25):
     """Returns (new_files, changes). Level.dat edits + optional pack attach.
-    Caller must have a backup; send still requires typed UPLOAD."""
+    Caller must have a backup; send still requires Send to Xbox confirmation."""
     if preset not in MOB_PRESETS:
         raise MinecraftError('Unknown Mob Lab preset: ' + str(preset))
     files = dict(world_files)
@@ -187,7 +187,7 @@ def experimental_entity_preview(health=None, custom_name=None):
     """[experimental] Direct mob/entity editing preview. Dry-run only:
     entity payloads live in Mojang LevelDB and safe writing needs the
     verified native leveldb-mcpe route, so this never writes or uploads.
-    Backup + typed UPLOAD gates will apply when that route is verified."""
+    Backup + Send to Xbox confirmation gates will apply when that route is verified."""
     changes = []
     if custom_name:
         changes.append('Direct mob rename to %s %s' % (str(custom_name)[:64], EXPERIMENTAL_TAG))
@@ -201,8 +201,8 @@ def experimental_entity_preview(health=None, custom_name=None):
     return {'experimental': True, 'dryRun': True, 'changes': changes,
             'warning': '[experimental] Direct mob/entity editing is preview '
                        'only until the native LevelDB route is verified. '
-                       'Nothing was written or uploaded; backup + typed '
-                       'UPLOAD will gate any future experimental write.'}
+                       'Nothing was written or uploaded; backup + Send to Xbox '
+                       'confirmation will gate any future experimental write.'}
 
 # ------------------------------------------------- entity NBT (native route)
 def parse_actor(data):

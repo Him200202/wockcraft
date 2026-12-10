@@ -29,7 +29,7 @@ class NbtTests(unittest.TestCase):
         _v, root = minecraft.parse_level_dat(new)
         self.assertEqual(root['GameType'].value, 1)
         self.assertEqual(root['commandsEnabled'].value, 1)
-        self.assertEqual(root['keepInventory'].value, 1)
+        self.assertEqual(root['keepinventory'].value, 1)
         self.assertEqual(root['Time'].value, 49000)
         self.assertEqual(root['rainLevel'].value, 0.0)
         self.assertEqual(root['Player'].value['PlayerLevel'].value, 30)
@@ -58,31 +58,75 @@ class ThemeTests(unittest.TestCase):
 
 class MockUploadTests(unittest.TestCase):
     def test_send_back_protocol(self):
+        # Wockstar flow: verified backup+workspace download, journaled
+        # uploads.prepare/execute send (lock, before-backup, commit,
+        # index update, read-back, after-backup/adopt, release).
+        import json, tempfile
         from engine import app
         calls = []
-        manifest = {'atoms': [{'name': 'level.dat', 'atom': '11111111-1111-1111-1111-111111111111,binary', 'size': 10}]}
+        original = synthetic()
+        edited, _ = minecraft.apply_quick_options(original, {'gamemode': 'creative'})
+        atom_id = '11111111-1111-1111-1111-111111111111'
+        state = {'manifest': {'atoms': [{'name': 'level.dat', 'atom': atom_id + ',binary', 'size': len(original)}]},
+                 'data': {atom_id: original}, 'etag': 'e1'}
         class Resp:
-            headers = {'etag': 'e1'}
+            def __init__(self, manifest, etag):
+                self.headers = {'etag': etag}
+                self.content = json.dumps(manifest).encode()
+        class Identity:
+            xuid = '123'
+            def validate(self): pass
+        class Audit: environment = 'microsoft-live'
+        class Http:
+            audit = Audit(); mock = False
+            def close(self): pass
         class FakeStorage:
-            target = {}
-            def acquire_lock(self): calls.append('lock')
+            target = {'xuid': '123', 'title_id': '1828326430',
+                      'scid': '00000000-0000-0000-0000-00006cfa0c1e',
+                      'pfn': 'Microsoft.MinecraftUWPConsole_8wekyb3d8bbwe'}
+            identity = Identity(); http = Http()
+            def list_containers(self):
+                calls.append('list')
+                return [{'fileName': 'world1,savedgame', 'displayName': 'World 1'}], []
             def manifest(self, name):
-                calls.append('manifest'); return getattr(self,'intended',manifest), Resp()
-            def upload_atom(self, atom, data, progress): calls.append('upload')
-            def update(self, container, intended, etag): calls.append('update'); self.intended=intended
-            def download(self, atom): calls.append('download'); return app.SESSION['edited']
+                calls.append('manifest')
+                return json.loads(json.dumps(state['manifest'])), Resp(state['manifest'], state['etag'])
+            def download(self, atom):
+                calls.append('download'); return state['data'][atom.split(',')[0]]
+            def acquire_lock(self): calls.append('lock')
+            def upload_atom(self, atom, data, progress):
+                calls.append('upload'); state['data'][atom] = data
+            def update(self, container, intended, etag):
+                calls.append('update')
+                assert etag == state['etag']
+                state['manifest'] = {'atoms': [{'name': a['name'],
+                    'atom': a['atom'].split(',')[0] + ',binary',
+                    'size': len(state['data'][a['atom'].split(',')[0]])} for a in intended['atoms']]}
+                state['etag'] = 'e2'
             def release_lock(self, uploaded=False): calls.append('release')
-        edited, _ = minecraft.apply_quick_options(synthetic(), {'gamemode': 'creative'})
-        app.SESSION.update(storage=FakeStorage(), manifest=manifest, etag='e1',
-                           container='world1,savedgame',
-                           level_atom={'name': 'level.dat'}, edited=edited)
-        with self.assertRaises(Exception):
-            app.send_back('nope')
-        self.assertEqual(calls, [])
-        result = app.send_back('UPLOAD')
-        self.assertTrue(result['verified'])
-        self.assertEqual(calls[0], 'lock'); self.assertEqual(calls[-1], 'release')
-        self.assertIn('upload', calls); self.assertIn('update', calls)
+        old_data = app.DATA
+        with tempfile.TemporaryDirectory() as td:
+            app.DATA = Path(td)
+            try:
+                app.SESSION.update(storage=FakeStorage(), sent=False)
+                world = app.download_world('world1,savedgame')
+                self.assertEqual(world['container'], 'world1,savedgame')
+                self.assertTrue((Path(app.STATE['backup']) / 'workspace.json').is_file())
+                app.preview_edit({'gamemode': 'creative'})
+                before = list(calls)
+                with self.assertRaises(Exception):
+                    app.send_back('nope')
+                self.assertEqual(calls, before)
+                result = app.send_back(True)
+                self.assertTrue(result['verified'])
+                self.assertIn('lock', calls); self.assertIn('upload', calls)
+                self.assertIn('update', calls); self.assertEqual(calls[-1], 'release')
+                self.assertEqual(app.SESSION['level_data'], edited)
+                self.assertTrue(app.SESSION['sent'])
+                backups = app.list_backups()['backups']
+                self.assertTrue(backups)
+            finally:
+                app.DATA = old_data
 
 if __name__ == '__main__':
     unittest.main()
@@ -103,3 +147,39 @@ class McWorldTests(unittest.TestCase):
             minecraft.read_mcworld(buf.getvalue())
         with self.assertRaises(minecraft.MinecraftError):
             minecraft.build_mcworld({'level.dat': synthetic()})  # no db/
+
+class ExpandedEditorTests(unittest.TestCase):
+    def test_gamerules_world_player(self):
+        new, changes = minecraft.apply_quick_options(synthetic(), {
+            'difficulty': 'hard', 'world_name': 'Renamed', 'spawn_x': 10,
+            'spawn_y': 70, 'spawn_z': -5, 'time_preset': 'night',
+            'weather': 'thunder', 'weather_lock': True,
+            'gamerules': {'keepinventory': True, 'mobgriefing': False,
+                          'randomtickspeed': 10, 'spawnradius': 4,
+                          'maxcommandchainlength': 1000},
+            'world_flags': {'ForceGameType': True},
+            'abilities': {'build': True, 'flySpeed': 0.1},
+            'inventory_preset': 'redstone_kit'})
+        _v, root = minecraft.parse_level_dat(new)
+        self.assertEqual(root['Difficulty'].value, 3)
+        self.assertEqual(root['LevelName'].value, 'Renamed')
+        self.assertEqual(root['SpawnY'].value, 70)
+        self.assertEqual(root['keepinventory'].value, 1)
+        self.assertEqual(root['mobgriefing'].value, 0)
+        self.assertEqual(root['randomtickspeed'].value, 10)
+        self.assertEqual(root['doweathercycle'].value, 0)
+        self.assertEqual(root['abilities'].value['build'].value, 1)
+        self.assertTrue(any('Inventory preset added' in c for c in changes))
+    def test_experimental_gate_and_unknown(self):
+        with self.assertRaises(minecraft.MinecraftError):
+            minecraft.apply_quick_options(synthetic(), {'seed': '123'})
+        new, _ = minecraft.apply_quick_options(synthetic(),
+            {'seed': '123', 'experimental_ack': True})
+        _v, root = minecraft.parse_level_dat(new)
+        self.assertEqual(root['RandomSeed'].value, 123)
+        with self.assertRaises(minecraft.MinecraftError):
+            minecraft.apply_quick_options(synthetic(),
+                {'gamerules': {'not_a_rule': True}})
+        with self.assertRaises(minecraft.MinecraftError):
+            minecraft.apply_quick_options(synthetic(),
+                {'abilities': {'op': True}})

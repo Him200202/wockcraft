@@ -16,10 +16,10 @@ Mojang or Microsoft. Not an official Minecraft product.
   and health when player data is in level.dat.
 - Export the downloaded world as a .mcworld file.
 - Import a .mcworld (validated: level.dat + db/ LevelDB) replacing an
-  existing world, backup + typed UPLOAD confirmation. Creating a brand
+  existing world, backup + Send to Xbox confirmation confirmation. Creating a brand
   new cloud container is unproven in Connected Storage, so import
   targets an existing world.
-- Send back: typed UPLOAD, lock, upload, commit, index update,
+- Send back: Send to Xbox confirmation, lock, upload, commit, index update,
   read-back verify, release lock. Unexpected layouts stop plain-words
   with nothing uploaded.
 - Self-update from Him200202/wockcraft releases only, signed with
@@ -35,7 +35,7 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Mob Lab: attach behavior/resource packs (.mcpack/.mcaddon, manifest
   uuid/version validated, world_*_packs.json updated), presets passive
   mobs / no hostile spawns / buffed boss pack [experimental]. Packs
-  disable achievements. Backup + typed UPLOAD unchanged; [experimental]
+  disable achievements. Backup + Send to Xbox confirmation unchanged; [experimental]
   options need the experimental acknowledgement checkbox first.
 - Direct mob/entity editing [experimental]: actors live in Mojang
   LevelDB (`actorprefix`/`digp` keys, NBT values). Entity NBT helpers
@@ -43,7 +43,7 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   native leveldb-mcpe route — pure-Python writing is not shipped
   (corruption risk), so this is experimental dry-run/preview only with
   a clear warning. Same for chunk reset [experimental]: dry-run plan
-  only until the native route is verified. Backup + typed UPLOAD will
+  only until the native route is verified. Backup + Send to Xbox confirmation will
   gate any future experimental write; nothing experimental writes
   silently.
 - World catalog in-app from WORLD-CATALOG.md: categories, creator
@@ -58,7 +58,7 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   death-location read where recorded, seed info + external seed-map
   viewer guidance (no fake biome rendering).
 - Backups manager: dated backups list, snapshot, restore preview
-  (typed UPLOAD to send). Automatic backup on every download;
+  (Send to Xbox confirmation to send). Automatic backup on every download;
   scheduled backups cannot run while the app is closed.
 - Not built by design: customer portal, cross-platform export
   (existing .mcworld export stays as-is).

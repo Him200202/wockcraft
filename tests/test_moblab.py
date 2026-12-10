@@ -131,7 +131,7 @@ class RescueTests(unittest.TestCase):
         plan = worldtools.chunk_reset_plan(0, 0, radius=0)
         self.assertTrue(plan['experimental'])
         self.assertIn('[experimental]', plan['feasibility'])
-        self.assertIn('typed UPLOAD', plan['feasibility'])
+        self.assertIn('Send to Xbox confirmation', plan['feasibility'])
     def test_entity_preview_experimental_dry_run(self):
         prev = moblab.experimental_entity_preview(health=500, custom_name='Boss')
         self.assertTrue(prev['experimental'])

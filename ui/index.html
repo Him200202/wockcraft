@@ -5792,19 +5792,32 @@ body{background:#000}
         <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.3. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.3</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
-    <nav class="route is-ready" id="route" style="--count:5;--lit:.1" aria-label="Steps"><ol class="steps">
+    <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
       <li><button class="step current" type="button" data-step="connect">Connect</button></li>
       <li><button class="step" type="button" data-step="signin">Sign in</button></li>
       <li><button class="step" type="button" data-step="download">Download</button></li>
+      <li><button class="step" type="button" data-step="operations">Operations</button></li>
       <li><button class="step" type="button" data-step="edit">Edit</button></li>
       <li><button class="step" type="button" data-step="send">Send back</button></li>
     </ol><span class="sun" aria-hidden="true"></span></nav>
   </header>
   <main id="main" tabindex="-1">
-<section class="title-card st3-head"><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error"></p></section>
+<div id="connectCard"><section class="title-card st3-head"><h1>Xbox cloud worlds</h1>
+<p><span class="risk caution">Experimental, Windows only</span></p>
+<p>Sign in to the Xbox app on this Windows PC. Your console does not need to be connected to this computer.</p>
+<p>Close Minecraft on Xbox and wait for cloud synchronisation before downloading or sending worlds.</p></section>
+<div class="panel"><h2>Before you start</h2><ul>
+<li>Wockcraft uses the Xbox app’s own sign-in on this PC to read and replace Minecraft’s cloud worlds. Microsoft doesn’t offer this to other apps, so it may stop working at any time.</li>
+<li>Sending replaces your Minecraft cloud world. Wockcraft backs it up first, and Restore backup puts it back.</li></ul>
+<label class="check"><input type="checkbox" id="understood"><span>I understand this is experimental, and I have a copy of my world</span></label>
+<div class="row"><button class="btn" id="openXboxApp2" type="button">Open Xbox app</button><button class="btn primary" id="continueBtn" type="button" disabled>Continue</button></div></div></div>
+<section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
+<div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
+<div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
+<p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">9</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">2</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">1</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-mobs" aria-selected="false" aria-controls="panel-mobs" tabindex="-1" data-tab="mobs"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="mobs">6</span></span><span class="lbl">Mobs</span></button><button class="round" role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" tabindex="-1" data-tab="catalog"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="tag" data-count="catalog"></span></span><span class="lbl">Catalog</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">20</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">8</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-mobs" aria-selected="false" aria-controls="panel-mobs" tabindex="-1" data-tab="mobs"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="mobs">6</span></span><span class="lbl">Mobs</span></button><button class="round" role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" tabindex="-1" data-tab="catalog"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="tag" data-count="catalog"></span></span><span class="lbl">Catalog</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
 
 <section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
 <div class="section-head"><h2>Worlds</h2><p>Download a world from Xbox cloud — a timestamped backup is made first, every time.</p></div>
@@ -5815,42 +5828,107 @@ body{background:#000}
 <div class="fields">
 <div class="field"><span class="name">World file</span><div class="inputs"><input type="file" id="importFile" accept=".mcworld,.zip"><button class="btn" id="importPreview">Check import file</button></div></div>
 </div><p class="detail" id="importInfo"></p>
-<div class="row"><input type="text" id="importConfirm" placeholder="UPLOAD"><button class="btn primary" id="importSend">Import + replace world</button></div></div>
+<div class="row"><button class="btn primary" id="importSend">Send to Xbox</button></div></div>
 </section>
 
 <section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world" hidden>
-<div class="section-head"><h2>World</h2></div><div class="fields">
-<div class="field"><span class="name">Gamemode</span><div class="inputs"><select id="gamemode"><option value="">Keep</option><option>creative</option><option>survival</option><option>adventure</option></select></div></div>
+<div class="section-head"><h2>World</h2><p>Gamerules are Keep / On / Off — only changed rules are written.</p></div><div class="fields">
+<div class="field"><span class="name">Gamemode</span><div class="inputs"><select id="gamemode"><option value="">Keep</option><option value="creative">creative</option><option value="survival">survival</option><option value="adventure">adventure</option></select></div></div>
+<div class="field"><span class="name">Difficulty</span><div class="inputs"><select id="difficulty"><option value="">Keep</option><option value="peaceful">peaceful</option><option value="easy">easy</option><option value="normal">normal</option><option value="hard">hard</option></select></div></div>
 <div class="field"><span class="name">Enable cheats / commands</span><div class="inputs"><label class="toggle"><input type="checkbox" id="enable_cheats"><span class="track"></span><span class="vh">Enable cheats / commands</span></label></div></div>
-<div class="field"><span class="name">Keep inventory</span><div class="inputs"><label class="toggle"><input type="checkbox" id="keep_inventory"><span class="track"></span><span class="vh">Keep inventory</span></label></div></div>
-<div class="field"><span class="name">Set time to day</span><div class="inputs"><label class="toggle"><input type="checkbox" id="set_time_day"><span class="track"></span><span class="vh">Set time to day</span></label></div></div>
-<div class="field"><span class="name">Clear weather</span><div class="inputs"><label class="toggle"><input type="checkbox" id="clear_weather"><span class="track"></span><span class="vh">Clear weather</span></label></div></div>
-<div class="field"><span class="name">Show coordinates</span><div class="inputs"><label class="toggle"><input type="checkbox" id="show_coordinates"><span class="track"></span><span class="vh">Show coordinates</span></label></div></div>
-<div class="field"><span class="name">Mob griefing off</span><div class="inputs"><label class="toggle"><input type="checkbox" id="mob_griefing_off"><span class="track"></span><span class="vh">Mob griefing off</span></label></div></div>
-<div class="field"><span class="name">Fall damage off</span><div class="inputs"><label class="toggle"><input type="checkbox" id="fall_damage_off"><span class="track"></span><span class="vh">Fall damage off</span></label></div></div>
+<div class="field"><span class="name">World name</span><div class="inputs"><input type="text" id="world_name" placeholder="Keep" maxlength="64"></div></div>
+<div class="field"><span class="name">World spawn</span><div class="inputs"><span class="lbl">X</span><input type="number" id="spawn_x" placeholder="Keep"><span class="lbl">Y</span><input type="number" id="spawn_y" placeholder="Keep"><span class="lbl">Z</span><input type="number" id="spawn_z" placeholder="Keep"></div></div>
+<div class="field"><span class="name">Set time</span><div class="inputs"><select id="time_preset"><option value="">Keep</option><option value="sunrise">sunrise</option><option value="day">day</option><option value="noon">noon</option><option value="sunset">sunset</option><option value="night">night</option><option value="midnight">midnight</option></select></div></div>
+<div class="field"><span class="name">Lock time</span><div class="inputs"><label class="toggle"><input type="checkbox" id="time_lock"><span class="track"></span><span class="vh">Lock time</span></label></div></div>
+<div class="field"><span class="name">Weather</span><div class="inputs"><select id="weather"><option value="">Keep</option><option value="clear">clear</option><option value="rain">rain</option><option value="thunder">thunder</option></select></div></div>
+<div class="field"><span class="name">Lock weather</span><div class="inputs"><label class="toggle"><input type="checkbox" id="weather_lock"><span class="track"></span><span class="vh">Lock weather</span></label></div></div>
+<div class="field"><span class="name">Seed [experimental]</span><div class="inputs"><input type="number" id="seed" placeholder="Keep — new chunks only"></div></div>
+<div class="field"><span class="name">Keep inventory</span><div class="inputs"><select id="gr_keepinventory" data-gr="keepinventory"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Mob griefing</span><div class="inputs"><select id="gr_mobgriefing" data-gr="mobgriefing"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Daylight cycle</span><div class="inputs"><select id="gr_dodaylightcycle" data-gr="dodaylightcycle"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Weather cycle</span><div class="inputs"><select id="gr_doweathercycle" data-gr="doweathercycle"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Mob spawning</span><div class="inputs"><select id="gr_domobspawning" data-gr="domobspawning"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Mob loot</span><div class="inputs"><select id="gr_domobloot" data-gr="domobloot"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Entity drops</span><div class="inputs"><select id="gr_doentitydrops" data-gr="doentitydrops"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Tile drops</span><div class="inputs"><select id="gr_dotiledrops" data-gr="dotiledrops"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Fire tick</span><div class="inputs"><select id="gr_dofiretick" data-gr="dofiretick"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">TNT explodes</span><div class="inputs"><select id="gr_tntexplodes" data-gr="tntexplodes"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Fall damage</span><div class="inputs"><select id="gr_falldamage" data-gr="falldamage"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Fire damage</span><div class="inputs"><select id="gr_firedamage" data-gr="firedamage"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Drowning damage</span><div class="inputs"><select id="gr_drowningdamage" data-gr="drowningdamage"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Freeze damage [experimental]</span><div class="inputs"><select id="gr_freezedamage" data-gr="freezedamage"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Natural regeneration</span><div class="inputs"><select id="gr_naturalregeneration" data-gr="naturalregeneration"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Show coordinates</span><div class="inputs"><select id="gr_showcoordinates" data-gr="showcoordinates"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Command blocks</span><div class="inputs"><select id="gr_commandblocksenabled" data-gr="commandblocksenabled"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Command block output</span><div class="inputs"><select id="gr_commandblockoutput" data-gr="commandblockoutput"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Command feedback</span><div class="inputs"><select id="gr_sendcommandfeedback" data-gr="sendcommandfeedback"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Immediate respawn</span><div class="inputs"><select id="gr_doimmediaterespawn" data-gr="doimmediaterespawn"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Insomnia (phantoms)</span><div class="inputs"><select id="gr_doinsomnia" data-gr="doinsomnia"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">PvP</span><div class="inputs"><select id="gr_pvp" data-gr="pvp"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Death messages</span><div class="inputs"><select id="gr_showdeathmessages" data-gr="showdeathmessages"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Show tags</span><div class="inputs"><select id="gr_showtags" data-gr="showtags"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Limited crafting</span><div class="inputs"><select id="gr_dolimitedcrafting" data-gr="dolimitedcrafting"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Projectiles break blocks</span><div class="inputs"><select id="gr_projectilescanbreakblocks" data-gr="projectilescanbreakblocks"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Respawn blocks explode</span><div class="inputs"><select id="gr_respawnblocksexplode" data-gr="respawnblocksexplode"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Spawn radius</span><div class="inputs"><input type="number" id="gr_spawnradius" data-grint="spawnradius" placeholder="Keep" min="0"></div></div>
+<div class="field"><span class="name">Random tick speed</span><div class="inputs"><input type="number" id="gr_randomtickspeed" data-grint="randomtickspeed" placeholder="Keep" min="0"></div></div>
+<div class="field"><span class="name">Max command chain length</span><div class="inputs"><input type="number" id="gr_maxcommandchainlength" data-grint="maxcommandchainlength" placeholder="Keep" min="0"></div></div>
+<div class="field"><span class="name">Function command limit</span><div class="inputs"><input type="number" id="gr_functioncommandlimit" data-grint="functioncommandlimit" placeholder="Keep" min="0"></div></div>
+<div class="field"><span class="name">Force gamemode</span><div class="inputs"><select id="flag_ForceGameType" data-flag="ForceGameType"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">LAN broadcast</span><div class="inputs"><select id="flag_LANBroadcast" data-flag="LANBroadcast"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Multiplayer game</span><div class="inputs"><select id="flag_MultiplayerGame" data-flag="MultiplayerGame"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Xbox Live broadcast</span><div class="inputs"><select id="flag_XBLBroadcast" data-flag="XBLBroadcast"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Texture packs required</span><div class="inputs"><select id="flag_texturePacksRequired" data-flag="texturePacksRequired"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Bonus chest</span><div class="inputs"><select id="flag_bonusChestEnabled" data-flag="bonusChestEnabled"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Start with map</span><div class="inputs"><select id="flag_startWithMapEnabled" data-flag="startWithMapEnabled"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Spawn mobs (world)</span><div class="inputs"><select id="flag_spawnMobs" data-flag="spawnMobs"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Center maps to origin</span><div class="inputs"><select id="flag_CenterMapsToOrigin" data-flag="CenterMapsToOrigin"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">MSA gamertags only</span><div class="inputs"><select id="flag_useMsaGamertagsOnly" data-flag="useMsaGamertagsOnly"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Immutable world [experimental]</span><div class="inputs"><select id="flag_immutableWorld" data-flag="immutableWorld"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Education features [experimental]</span><div class="inputs"><select id="flag_educationFeaturesEnabled" data-flag="educationFeaturesEnabled"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Nether scale</span><div class="inputs"><input type="number" id="nether_scale" placeholder="Keep" ></div></div>
+<div class="field"><span class="name">Chunk tick range</span><div class="inputs"><input type="number" id="server_chunk_tick_range" placeholder="Keep" ></div></div>
 <div class="field"><span class="name">Re-enable achievements (UNPROVEN, live test needed)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="achievements_reenable"><span class="track"></span><span class="vh">Re-enable achievements (UNPROVEN, live test needed)</span></label></div></div>
 </div></section>
 
 <section class="tab-panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
-<div class="section-head"><h2>Player</h2></div><div class="fields">
+<div class="section-head"><h2>Player</h2><p>Abilities write to level.dat; Xbox player data in LevelDB may override them.</p></div><div class="fields">
 <div class="field"><span class="name">Full health (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health (if player data is in level.dat)</span></label></div></div>
-<div class="field"><span class="name">XP level</span><div class="inputs"><input type="number" id="xp_level" min="0" max="10000" placeholder="Keep"></div></div>
+<div class="field"><span class="name">Full hunger (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger (if player data is in level.dat)</span></label></div></div>
+<div class="field"><span class="name">XP level</span><div class="inputs"><input type="number" id="xp_level" placeholder="Keep" min="0" max="10000"></div></div>
+<div class="field"><span class="name">May fly [experimental]</span><div class="inputs"><select id="ab_mayfly" data-ability="mayfly"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Flying</span><div class="inputs"><select id="ab_flying" data-ability="flying"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Invulnerable [experimental]</span><div class="inputs"><select id="ab_invulnerable" data-ability="invulnerable"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Instant build [experimental]</span><div class="inputs"><select id="ab_instabuild" data-ability="instabuild"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Build</span><div class="inputs"><select id="ab_build" data-ability="build"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Mine</span><div class="inputs"><select id="ab_mine" data-ability="mine"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Doors + switches</span><div class="inputs"><select id="ab_doorsandswitches" data-ability="doorsandswitches"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Open containers</span><div class="inputs"><select id="ab_opencontainers" data-ability="opencontainers"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Attack mobs</span><div class="inputs"><select id="ab_attackmobs" data-ability="attackmobs"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Attack players</span><div class="inputs"><select id="ab_attackplayers" data-ability="attackplayers"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Teleport</span><div class="inputs"><select id="ab_teleport" data-ability="teleport"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Operator [experimental]</span><div class="inputs"><select id="ab_op" data-ability="op"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Lightning</span><div class="inputs"><select id="ab_lightning" data-ability="lightning"><option value="">Keep</option><option value="1">On</option><option value="0">Off</option></select></div></div>
+<div class="field"><span class="name">Fly speed</span><div class="inputs"><input type="number" id="ab_flySpeed" data-ability-num="flySpeed" placeholder="Keep" step="0.01" min="0" max="10"></div></div>
+<div class="field"><span class="name">Walk speed</span><div class="inputs"><input type="number" id="ab_walkSpeed" data-ability-num="walkSpeed" placeholder="Keep" step="0.01" min="0" max="10"></div></div>
+<div class="field"><span class="name">Permissions level</span><div class="inputs"><input type="number" id="ab_permissionsLevel" data-ability-num="permissionsLevel" placeholder="Keep" min="0" max="4"></div></div>
+<div class="field"><span class="name">Player permissions level</span><div class="inputs"><input type="number" id="ab_playerPermissionsLevel" data-ability-num="playerPermissionsLevel" placeholder="Keep" min="0" max="4"></div></div>
 </div></section>
 
 <section class="tab-panel" id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
 <div class="section-head"><h2>Inventory</h2></div><div class="fields">
-<div class="field"><span class="name">Inventory preset</span><div class="inputs"><select id="inventory_preset"><option value="">None</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option></select></div></div>
+<div class="field"><span class="name">Inventory preset</span><div class="inputs"><select id="inventory_preset"><option value="">None</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="max_tools">Max tools</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option><option value="redstone_kit">Redstone kit</option><option value="nether_kit">Nether kit</option><option value="ocean_kit">Ocean kit</option></select></div></div>
 </div></section>
 
 <section class="tab-panel" id="panel-mobs" role="tabpanel" aria-labelledby="tab-mobs" hidden>
-<div class="section-head"><h2>Mobs</h2><p>Custom mobs via behavior/resource packs, plus mob presets. Packs disable achievements. Backup is already made; sending still needs typed UPLOAD.</p></div>
+<div class="section-head"><h2>Mobs</h2><p>Custom mobs via behavior/resource packs, plus mob presets. Packs disable achievements. Backup is already made; edits stay on this computer until you choose Send to Xbox.</p></div>
 <div class="fields">
 <div class="field"><span class="name">Preset</span><div class="inputs"><select id="mob_preset"><option value="passive_mobs">Passive mobs (peaceful)</option><option value="no_hostile_spawns">No hostile spawns (spawning off)</option><option value="buffed_boss">Buffed boss pack [experimental]</option><option value="custom_pack">Attach addon / texture pack (.mcpack/.mcaddon)</option></select></div></div>
 <div class="field"><span class="name">Boss health</span><div class="inputs"><input type="number" id="boss_health" value="1000"></div></div>
 <div class="field"><span class="name">Boss damage</span><div class="inputs"><input type="number" id="boss_damage" value="25"></div></div>
 <div class="field"><span class="name">Pack file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
 </div>
-<p class="callout"><b>Direct mob/entity editing [experimental]:</b> preview only until the native LevelDB route is verified — Wockcraft will not risk corrupting a world with pure-Python LevelDB writes. Backup is already made; any future experimental write will still need typed UPLOAD.</p>
+<p class="callout"><b>Direct mob/entity editing [experimental]:</b> preview only until the native LevelDB route is verified — Wockcraft will not risk corrupting a world with pure-Python LevelDB writes. Backup is already made; any future experimental write will still need Send to Xbox confirmation.</p>
 <label class="check"><input type="checkbox" id="experimental_ack"><span>I understand [experimental] features can break a world / disable achievements and I have a backup</span></label>
 <div class="fields">
 <div class="field"><span class="name">Direct mob health [experimental]</span><div class="inputs"><input type="number" id="entity_health" placeholder="Keep"></div></div>
@@ -5858,7 +5936,7 @@ body{background:#000}
 </div>
 <div class="row"><button class="btn" id="entityPreview">Preview direct mob edit [experimental] (dry run)</button><button class="btn" id="mobPreview">Preview Mob Lab</button></div>
 <ul class="changes" id="mobChanges"></ul>
-<div class="row"><input type="text" id="mobConfirm" placeholder="UPLOAD"><button class="btn primary" id="mobSend">Send Mob Lab world</button></div>
+<div class="row"><button class="btn primary" id="mobSend">Send to Xbox</button></div>
 </section>
 
 <section class="tab-panel" id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
@@ -5875,28 +5953,34 @@ body{background:#000}
 <div class="fields"><div class="field"><span class="name">Chunk reset area</span><div class="inputs"><span class="lbl">X</span><input type="number" id="chunkX" value="0"><span class="lbl">Z</span><input type="number" id="chunkZ" value="0"><span class="lbl">radius</span><input type="number" id="chunkR" value="0" min="0" max="16"></div></div></div>
 <label class="check"><input type="checkbox" id="chunk_experimental_ack"><span>I understand chunk reset [experimental] is preview only and I have a backup</span></label>
 <div class="row"><button class="btn" id="chunkPlan">Chunk reset plan [experimental] (dry run)</button></div>
-<div class="row"><input type="text" id="rescueConfirm" placeholder="UPLOAD"><button class="btn primary" id="rescueSend">Send rescue world</button></div>
+<div class="row"><button class="btn primary" id="rescueSend">Send to Xbox</button></div>
 </section>
 
 
 
 <div class="editor-foot">
 <p class="callout"><b>Survival worlds:</b> achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
+<label class="check"><input type="checkbox" id="edit_experimental_ack"><span>I understand [experimental] edits (seed, operator/fly/invulnerable, immutable/education) and I have a backup</span></label>
 <label class="check"><input type="checkbox" id="risk_ack"><span>I understand the achievement risk</span></label>
 <div class="row"><button class="btn primary" id="preview">Preview edits</button></div>
-<ul class="changes" id="changes"></ul></div>
+<ul class="changes" id="changes"></ul>
+<div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
+<div class="row"><button class="btn primary" id="editorSend" type="button">Send to Xbox</button></div></div>
 </div>
 <div class="panel" id="updateDialog" role="dialog" aria-label="Updates" hidden><div class="section-head"><h2>Updates</h2><p id="updateInfo"></p></div>
 <div class="row"><button class="btn primary" id="installUpdate">Update now</button><button class="btn" id="rollback">Go back to previous version</button><button class="btn quiet" id="closeUpdate" type="button">Close</button></div></div>
-<div class="panel" id="sendCard" hidden><div class="section-head"><h2>Send back</h2><p>A timestamped backup was made before editing. Type UPLOAD to send the edited world to Xbox cloud.</p></div>
-<div class="row"><input type="text" id="confirm" placeholder="UPLOAD"><button class="btn primary" id="send">Send back</button></div>
+<div id="sendCard" hidden><section class="title-card st3-head"><h1>Send back to Xbox</h1>
+<p>Wockcraft checks that the cloud world hasn’t changed since your download, keeps a backup, replaces only the world you edited, then reads it back to check it.</p></section>
+<div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
+<div class="panel"><p class="sgxb-status" id="sendStatus" role="status">Nothing sent yet.</p>
+<div class="row"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
 <p class="ok" id="done"></p>
 <div class="group" id="backupsGroup">
 <div class="section-head"><h2>Backups</h2><p>Need to go back after uploading? Restore a dated backup from here.</p><p id="backupNote"></p></div>
 <div class="row"><button class="btn" id="snapshot">Snapshot downloaded world</button><button class="btn" id="listBackups">List dated backups</button></div>
 <div id="backupList"></div>
-<div class="row"><input type="text" id="restoreConfirm" placeholder="UPLOAD"><button class="btn primary" id="restoreSend">Send restored world</button></div>
-</div></div>
+<div class="row"><button class="btn" id="restoreSend">Restore backup</button></div>
+</div></div></div>
 
   </main>
   <footer class="foot">
@@ -5908,6 +5992,11 @@ body{background:#000}
   </footer>
 <script>
 const $=id=>document.getElementById(id);
+const UPLOAD_WARNING='Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.';
+const CONFIRM_EXTRA='This is experimental. It replaces your Minecraft cloud world; Wockcraft backs it up first, and Restore backup puts it back.';
+async function confirmSend(path,btn,statusEl){if(!window.confirm(UPLOAD_WARNING+'\n\n'+CONFIRM_EXTRA))return null;
+ const old=btn.textContent;btn.disabled=true;btn.textContent='Sending to Xbox…';if(statusEl)statusEl.textContent='Sending to Xbox…';
+ try{return await api(path,{confirmed:true})}finally{btn.disabled=false;btn.textContent=old}}
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
  const j=await r.json(); if(!r.ok){$('error').textContent=j.error||'Failed'; throw new Error(j.error)} $('error').textContent=''; return j}
 function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
@@ -5916,31 +6005,37 @@ function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.vers
  $('updateBtn').querySelector('.mast-pill-label').textContent=isNew?'Update available':'v'+s.version;
  $('updateBtn').title=isNew?'Update available: Wockcraft '+s.update.latest:'Wockcraft '+s.version+'. Check for updates';
  if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
- if(s.identity||s.selected)$('editorCard').hidden=false;
+ if(s.identity||s.selected)$('editorCard').hidden=false;if(s.selected)$('opsCard').hidden=false;
  if(s.selected){$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup;$('editorTitle').textContent=s.selected.levelName||s.selected.container}}
 $('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
- document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;$('worlds').innerHTML=j.worlds.map(w=>'<div class="row" style="margin-top:16px"><button class="btn" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download + backup: '+w.displayName+'</button></div>').join('');
+ document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;$('worlds').innerHTML=j.worlds.map(w=>'<div class="row" style="margin-top:16px"><button class="btn" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download world: '+w.displayName+'</button></div>').join('');
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})};
 $('preview').onclick=async()=>{const risky=$('enable_cheats').checked||$('gamemode').value==='creative'||$('inventory_preset').value||$('achievements_reenable').checked;
  if(risky&&!$('risk_ack').checked){$('error').textContent='Tick the achievement-risk box first.';return}
- const o={gamemode:$('gamemode').value||undefined,inventory_preset:$('inventory_preset').value||undefined,achievements_reenable:$('achievements_reenable').checked};
- ['enable_cheats','keep_inventory','set_time_day','clear_weather','show_coordinates','mob_griefing_off','fall_damage_off','full_health'].forEach(k=>o[k]=$(k).checked);
- if($('xp_level').value!=='')o.xp_level=Number($('xp_level').value);
+ const o={gamemode:$('gamemode').value||undefined,difficulty:$('difficulty').value||undefined,inventory_preset:$('inventory_preset').value||undefined,achievements_reenable:$('achievements_reenable').checked,experimental_ack:$('edit_experimental_ack').checked,enable_cheats:$('enable_cheats').checked,full_health:$('full_health').checked,full_hunger:$('full_hunger').checked,time_lock:$('time_lock').checked,weather_lock:$('weather_lock').checked,time_preset:$('time_preset').value||undefined,weather:$('weather').value||undefined};
+ if($('world_name').value.trim())o.world_name=$('world_name').value.trim();
+ ['spawn_x','spawn_y','spawn_z','xp_level','nether_scale','server_chunk_tick_range'].forEach(k=>{if($(k).value!=='')o[k]=Number($(k).value)});
+ if($('seed').value!=='')o.seed=$('seed').value;
+ o.gamerules={};document.querySelectorAll('[data-gr]').forEach(el=>{if(el.value!=='')o.gamerules[el.dataset.gr]=el.value==='1'});
+ document.querySelectorAll('[data-grint]').forEach(el=>{if(el.value!=='')o.gamerules[el.dataset.grint]=Number(el.value)});
+ o.world_flags={};document.querySelectorAll('[data-flag]').forEach(el=>{if(el.value!=='')o.world_flags[el.dataset.flag]=el.value==='1'});
+ o.abilities={};document.querySelectorAll('[data-ability]').forEach(el=>{if(el.value!=='')o.abilities[el.dataset.ability]=el.value==='1'});
+ document.querySelectorAll('[data-ability-num]').forEach(el=>{if(el.value!=='')o.abilities[el.dataset.abilityNum]=Number(el.value)});
  const j=await api('/api/edit',{options:o});$('changes').innerHTML=j.changes.map(c=>'<li>'+c+'</li>').join('');$('sendCard').hidden=false;showState(j.state);setStep('send')};
 $('importPreview').onclick=async()=>{const f=$('importFile').files[0];if(!f)return;
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
- $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Type UPLOAD to replace.'};
-$('importSend').onclick=async()=>{const j=await api('/api/import/send',{confirm:$('importConfirm').value});
+ $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Choose Send to Xbox to replace this world.'};
+$('importSend').onclick=async e=>{const j=await confirmSend('/api/import/send',e.currentTarget);if(!j)return;
  $('importInfo').textContent='Imported and verified. Backup kept at '+j.backup;showState(j.state)};
-$('send').onclick=async()=>{const j=await api('/api/send',{confirm:$('confirm').value});$('done').textContent='Sent and verified. Backup kept at '+j.backup;showState(j.state)};
+$('send').onclick=async e=>{const j=await confirmSend('/api/send',e.currentTarget,$('sendStatus'));if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent='Backup kept at '+j.backup;showState(j.state)};
 $('mobPreview').onclick=async()=>{let pack_data;
  if($('mob_preset').value==='custom_pack'){const f=$('packFile').files[0];if(!f)return;
   const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));pack_data=btoa(bin)}
  if($('mob_preset').value==='buffed_boss'&&!$('experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
  const j=await api('/api/moblab/preview',{preset:$('mob_preset').value,pack_data,experimental_ack:$('experimental_ack').checked,boss_health:Number($('boss_health').value),boss_damage:Number($('boss_damage').value)});
  $('mobChanges').innerHTML=j.changes.map(c=>'<li>'+c+'</li>').join('');showState(j.state)};
-$('mobSend').onclick=async()=>{const j=await api('/api/moblab/send',{confirm:$('mobConfirm').value});
+$('mobSend').onclick=async e=>{const j=await confirmSend('/api/moblab/send',e.currentTarget);if(!j)return;
  $('mobChanges').innerHTML='<li>Sent and verified. Backup kept at '+j.backup+'</li>';showState(j.state)};
 async function loadCatalog(){const j=await (await fetch('/api/catalog')).json();
  $('catalogGuidance').textContent=j.guidance;document.querySelector('[data-count="catalog"]').textContent=j.entries.length;
@@ -5960,14 +6055,14 @@ $('rescueReport').onclick=async()=>{const j=await api('/api/rescue',{action:'rep
  +'<p>Death location: '+(j.death.found?j.death.position.join(', '):j.death.detail)+'</p>'
  +'<p>Seed: '+j.seed.seed+' · <a href="'+j.seed.viewer+'" target="_blank" rel="noopener">Seed map viewer</a><br>'+j.seed.guidance+'</p>'};
 $('teleportSpawn').onclick=async()=>{const j=await api('/api/rescue',{action:'teleport_spawn'});
- $('rescueOut').textContent=j.changes.join(' ')+' Type UPLOAD to send.';showState(j.state)};
+ $('rescueOut').textContent=j.changes.join(' ')+' Choose Send to Xbox to send.';showState(j.state)};
 $('entityPreview').onclick=async()=>{if(!$('experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
  const j=await api('/api/moblab/entity-preview',{experimental_ack:true,health:$('entity_health').value===''?undefined:Number($('entity_health').value),custom_name:$('entity_name').value||undefined});
  $('mobChanges').innerHTML=j.preview.changes.map(c=>'<li>'+c+'</li>').join('')+'<li>'+j.preview.warning+'</li>'};
 $('chunkPlan').onclick=async()=>{if(!$('chunk_experimental_ack').checked){$('error').textContent='Tick the [experimental] acknowledgement first.';return}
  const j=await api('/api/rescue',{action:'chunk_reset_plan',experimental_ack:true,x:Number($('chunkX').value),z:Number($('chunkZ').value),radius:Number($('chunkR').value)});
  $('rescueOut').textContent=j.plan.count+' chunks planned. '+j.plan.feasibility};
-$('rescueSend').onclick=async()=>{const j=await api('/api/rescue/send',{confirm:$('rescueConfirm').value});
+$('rescueSend').onclick=async e=>{const j=await confirmSend('/api/rescue/send',e.currentTarget);if(!j)return;
  $('rescueOut').textContent='Sent and verified. Backup kept at '+j.backup;showState(j.state)};
 $('snapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');
  $('backupNote').textContent='Snapshot saved: '+j.backup};
@@ -5975,10 +6070,16 @@ $('listBackups').onclick=async()=>{const j=await (await fetch('/api/backups')).j
  $('backupNote').textContent=j.note;$('backupList').innerHTML=j.backups.map(b=>'<div class="list-row"><span class="nm">'+b.name+'</span><span class="detail">'+(b.container||'')+'</span><span class="row"><button class="btn" data-restore="'+b.name+'">Restore preview</button></span></div>').join('');
  document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=async()=>{
   const r=await api('/api/backups/restore',{name:btn.dataset.restore});
-  $('backupNote').textContent=r.changes.join(' ')+' Type UPLOAD to send.';showState(r.state)})};
-$('restoreSend').onclick=async()=>{const j=await api('/api/rescue/send',{confirm:$('restoreConfirm').value});
+  $('backupNote').textContent=r.changes.join(' ')+' Choose Restore backup to send it back.';showState(r.state)})};
+$('restoreSend').onclick=async e=>{const j=await confirmSend('/api/rescue/send',e.currentTarget,$('sendStatus'));if(!j)return;$('sendStatus').textContent='Restored and checked: the cloud has your world from before the send.';
  $('backupNote').textContent='Restored and verified. Backup kept at '+j.backup;showState(j.state)};
 $('openXboxApp').onclick=async()=>{await api('/api/open-xbox-app')};
+$('openXboxApp2').onclick=async()=>{await api('/api/open-xbox-app')};
+$('understood').onchange=e=>{$('continueBtn').disabled=!e.target.checked};
+$('continueBtn').onclick=()=>{$('connectCard').hidden=true;$('signinCard').hidden=false;setStep('signin')};
+$('opsSnapshot').onclick=async()=>{const j=await api('/api/backups/snapshot');$('opsNote').textContent='Backup saved: '+j.backup};
+$('openEditor').onclick=()=>{setStep('edit');selectTab('world');$('editorCard').scrollIntoView({behavior:'smooth'})};
+$('editorSend').onclick=()=>{$('sendCard').hidden=false;setStep('send');$('sendCard').scrollIntoView({behavior:'smooth'})};
 $('updateBtn').onclick=async()=>{const d=$('updateDialog');d.hidden=!d.hidden;if(!d.hidden){const j=await api('/api/update/check');showState(j.state);d.scrollIntoView({behavior:'smooth',block:'start'})}};
 $('closeUpdate').onclick=()=>{$('updateDialog').hidden=true};
 $('installUpdate').onclick=()=>api('/api/update/install');

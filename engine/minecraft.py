@@ -128,21 +128,52 @@ def _set(root, name, type_, value, changes, label):
         changes.append(label)
     root[name] = Tag(type_, value)
 
-GAMERULES = {  # option key -> (level.dat tag, value when enabled)
-    "keep_inventory": ("keepInventory", 1),
-    "mob_griefing_off": ("mobGriefing", 0),
-    "daylight_cycle_off": ("doDaylightCycle", 0),
-    "weather_cycle_off": ("doWeatherCycle", 0),
-    "fall_damage_off": ("fallDamage", 0),
-    "fire_tick_off": ("doFireTick", 0),
-    "tnt_explodes_off": ("tntExplodes", 0),
-    "show_coordinates": ("showCoordinates", 1),
-    "natural_regeneration": ("naturalRegeneration", 1),
-    "mob_spawning_off": ("doMobSpawning", 0),
-    "mob_loot_off": ("doMobLoot", 0),
-    "entity_drops_off": ("doEntityDrops", 0),
-    "tile_drops_off": ("doTileDrops", 0),
+# Bedrock level.dat gamerule tags are LOWERCASE root Byte/Int tags
+# (verified against public Bedrock level-format docs / leveldat schemas).
+# Earlier camelCase writes would be ignored by the game; fixed here.
+BOOL_GAMERULES = {
+    "keepinventory", "mobgriefing", "dodaylightcycle", "doweathercycle",
+    "falldamage", "dofiretick", "tntexplodes", "showcoordinates",
+    "naturalregeneration", "domobspawning", "domobloot", "doentitydrops",
+    "dotiledrops", "firedamage", "drowningdamage", "freezedamage",
+    "commandblocksenabled", "commandblockoutput", "sendcommandfeedback",
+    "doimmediaterespawn", "doinsomnia", "pvp", "showdeathmessages",
+    "showtags", "dolimitedcrafting", "projectilescanbreakblocks",
+    "respawnblocksexplode",
 }
+INT_GAMERULES = {  # tag -> (min, max)
+    "spawnradius": (0, 128), "randomtickspeed": (0, 4096),
+    "maxcommandchainlength": (0, 10000000),
+    "functioncommandlimit": (0, 10000000),
+}
+GAMERULES = {  # legacy option key -> (level.dat tag, value when enabled)
+    "keep_inventory": ("keepinventory", 1),
+    "mob_griefing_off": ("mobgriefing", 0),
+    "daylight_cycle_off": ("dodaylightcycle", 0),
+    "weather_cycle_off": ("doweathercycle", 0),
+    "fall_damage_off": ("falldamage", 0),
+    "fire_tick_off": ("dofiretick", 0),
+    "tnt_explodes_off": ("tntexplodes", 0),
+    "show_coordinates": ("showcoordinates", 1),
+    "natural_regeneration": ("naturalregeneration", 1),
+    "mob_spawning_off": ("domobspawning", 0),
+    "mob_loot_off": ("domobloot", 0),
+    "entity_drops_off": ("doentitydrops", 0),
+    "tile_drops_off": ("dotiledrops", 0),
+}
+ABILITIES = {  # root "abilities" compound Byte fields
+    "mayfly", "flying", "invulnerable", "build", "mine",
+    "doorsandswitches", "opencontainers", "attackmobs", "attackplayers",
+    "teleport", "op", "instabuild", "lightning",
+}
+# Root Byte world flags safely writable in level.dat.
+WORLD_FLAGS = {
+    "ForceGameType", "LANBroadcast", "MultiplayerGame", "XBLBroadcast",
+    "texturePacksRequired", "bonusChestEnabled", "startWithMapEnabled",
+    "spawnMobs", "immutableWorld", "educationFeaturesEnabled",
+    "CenterMapsToOrigin", "useMsaGamertagsOnly",
+}
+EXPERIMENTAL_FLAGS = {"immutableWorld", "educationFeaturesEnabled"}
 
 def apply_quick_options(data, options):
     """options: dict of selected quick options. Returns (new_bytes, [change labels])."""
@@ -192,6 +223,115 @@ def apply_quick_options(data, options):
         _set(root, "Difficulty", INT, d, changes, "Difficulty: " + options["difficulty"])
     if options.get("inventory_preset"):
         changes.extend(apply_inventory_preset(root, options["inventory_preset"]))
+    # ---- Expanded editor (1.0.3): full gamerules, world, player ----
+    exp_ack = bool(options.get("experimental_ack"))
+    def require_exp(what):
+        if not exp_ack:
+            raise MinecraftError(what + " is [experimental]; tick the "
+                                 "experimental acknowledgement first. Nothing was changed")
+    for tag, val in (options.get("gamerules") or {}).items():
+        tag = str(tag).lower()
+        if tag in BOOL_GAMERULES:
+            _set(root, tag, BYTE, 1 if val else 0, changes,
+                 "Gamerule %s=%s" % (tag, "true" if val else "false"))
+        elif tag in INT_GAMERULES:
+            lo, hi = INT_GAMERULES[tag]; v = int(val)
+            if not lo <= v <= hi:
+                raise MinecraftError("Gamerule %s out of range %d-%d" % (tag, lo, hi))
+            _set(root, tag, INT, v, changes, "Gamerule %s=%d" % (tag, v))
+        else:
+            raise MinecraftError("Unknown gamerule: " + tag)
+    if options.get("world_name"):
+        name = str(options["world_name"]).strip()[:64]
+        if name:
+            _set(root, "LevelName", STRING, name, changes, "World name: " + name)
+    for key, tag in (("spawn_x", "SpawnX"), ("spawn_y", "SpawnY"), ("spawn_z", "SpawnZ")):
+        if options.get(key) is not None:
+            v = int(options[key])
+            if not -30000000 <= v <= 30000000:
+                raise MinecraftError("Spawn coordinate out of range")
+            _set(root, tag, INT, v, changes, "%s=%d" % (tag, v))
+    if options.get("time_preset") in ("sunrise", "day", "noon", "sunset", "night", "midnight"):
+        tick = {"sunrise": 0, "day": 1000, "noon": 6000, "sunset": 12000,
+                "night": 13000, "midnight": 18000}[options["time_preset"]]
+        t = root.get("Time")
+        base = (t.value // 24000) * 24000 if t is not None and t.type == LONG else 0
+        _set(root, "Time", LONG, base + tick, changes,
+             "Time set to " + options["time_preset"])
+    if options.get("time_lock"):
+        _set(root, "dodaylightcycle", BYTE, 0, changes, "Time locked (daylight cycle off)")
+    if options.get("weather") in ("clear", "rain", "thunder"):
+        w = options["weather"]
+        vals = {"clear": (0, 0, 0.0, 0.0), "rain": (12000, 0, 1.0, 0.0),
+                "thunder": (12000, 12000, 1.0, 1.0)}[w]
+        for nm, tp, v in zip(("rainTime", "lightningTime", "rainLevel", "lightningLevel"),
+                             (INT, INT, FLOAT, FLOAT), vals):
+            _set(root, nm, tp, v, changes, "Weather: " + w)
+    if options.get("weather_lock"):
+        _set(root, "doweathercycle", BYTE, 0, changes, "Weather locked (weather cycle off)")
+    if options.get("seed") is not None and str(options["seed"]).strip() != "":
+        require_exp("Seed change")
+        _set(root, "RandomSeed", LONG, int(options["seed"]), changes,
+             "Seed changed [experimental]: only affects newly generated chunks; "
+             "existing terrain does not change")
+    for tag, val in (options.get("world_flags") or {}).items():
+        if tag not in WORLD_FLAGS:
+            raise MinecraftError("Unknown world flag: " + str(tag))
+        if tag in EXPERIMENTAL_FLAGS and val:
+            require_exp(tag)
+        _set(root, tag, BYTE, 1 if val else 0, changes,
+             "World flag %s=%s" % (tag, "on" if val else "off"))
+    if options.get("nether_scale") is not None:
+        v = int(options["nether_scale"])
+        if not 1 <= v <= 64: raise MinecraftError("Nether scale out of range")
+        _set(root, "NetherScale", INT, v, changes, "NetherScale=%d" % v)
+    if options.get("server_chunk_tick_range") is not None:
+        v = int(options["server_chunk_tick_range"])
+        if not 0 <= v <= 64: raise MinecraftError("Chunk tick range out of range")
+        _set(root, "serverChunkTickRange", INT, v, changes,
+             "serverChunkTickRange=%d" % v)
+    # Player abilities: root "abilities" compound (default-player template;
+    # on Xbox ~local_player in LevelDB may override, hence the warning).
+    abilities = options.get("abilities") or {}
+    if abilities:
+        if any(abilities.get(k) for k in ("op", "invulnerable", "mayfly", "instabuild")):
+            require_exp("Operator/invulnerable/fly abilities")
+        ab = root.get("abilities")
+        if ab is None:
+            ab = Tag(COMPOUND, {}); root["abilities"] = ab
+        if ab.type != COMPOUND:
+            raise MinecraftError("abilities has an unexpected type; nothing was changed")
+        for tag, val in abilities.items():
+            if tag in ABILITIES:
+                _set(ab.value, tag, BYTE, 1 if val else 0, changes,
+                     "Ability %s=%s" % (tag, "on" if val else "off"))
+            elif tag in ("flySpeed", "walkSpeed"):
+                v = float(val)
+                if not 0 <= v <= 10: raise MinecraftError(tag + " out of range")
+                _set(ab.value, tag, FLOAT, v, changes, "%s=%s" % (tag, v))
+            elif tag in ("permissionsLevel", "playerPermissionsLevel"):
+                v = int(val)
+                if not 0 <= v <= 4: raise MinecraftError(tag + " out of range")
+                _set(ab.value, tag, INT, v, changes, "%s=%d" % (tag, v))
+            else:
+                raise MinecraftError("Unknown ability: " + str(tag))
+        changes.append("Abilities written to level.dat; if Xbox player data "
+                       "lives in LevelDB (~local_player) they may be overridden")
+    # Hunger/saturation via Attributes when player data is present.
+    if options.get("full_hunger"):
+        player = root.get("Player")
+        done = False
+        if player is not None and player.type == COMPOUND:
+            attrs = player.value.get("Attributes")
+            if attrs is not None and attrs.type == LIST:
+                for item in attrs.value[1]:
+                    if item.type == COMPOUND and item.value.get("Name") and \
+                       item.value["Name"].value in ("minecraft:player.hunger",
+                                                    "minecraft:player.saturation"):
+                        _set(item.value, "Current", FLOAT, 20.0, changes, "Hunger full")
+                        done = True
+        if not done:
+            changes.append("Hunger skipped: player data is not in level.dat on this world")
     if options.get("achievements_reenable"):
         # UNPROVEN until live test: clearing creative/cheat flags may or may
         # not restore achievements; Xbox may track it server-side.
@@ -300,6 +440,21 @@ INVENTORY_PRESETS = {
                    ("minecraft:creeper_spawn_egg", 16, None), ("minecraft:villager_spawn_egg", 16, None),
                    ("minecraft:cow_spawn_egg", 16, None), ("minecraft:pig_spawn_egg", 16, None),
                    ("minecraft:warden_spawn_egg", 4, None), ("minecraft:ender_dragon_spawn_egg", 1, None)],
+    "redstone_kit": [("minecraft:redstone", 64, None), ("minecraft:repeater", 16, None),
+                     ("minecraft:comparator", 16, None), ("minecraft:piston", 16, None),
+                     ("minecraft:sticky_piston", 16, None), ("minecraft:observer", 16, None),
+                     ("minecraft:hopper", 16, None), ("minecraft:tnt", 16, None)],
+    "nether_kit": [("minecraft:obsidian", 64, None), ("minecraft:flint_and_steel", 1, None),
+                   ("minecraft:golden_apple", 8, None), ("minecraft:fire_resistance_potion", 3, None),
+                   ("minecraft:ender_pearl", 16, None), ("minecraft:blaze_rod", 16, None)],
+    "ocean_kit": [("minecraft:conduit", 1, None), ("minecraft:heart_of_the_sea", 1, None),
+                  ("minecraft:nautilus_shell", 8, None), ("minecraft:trident", 1, None),
+                  ("minecraft:turtle_helmet", 1, None), ("minecraft:sponge", 16, None)],
+    "max_tools": [("minecraft:netherite_axe", 1, [("efficiency", 5), ("unbreaking", 3), ("mending", 1)]),
+                  ("minecraft:netherite_shovel", 1, [("efficiency", 5), ("unbreaking", 3), ("mending", 1)]),
+                  ("minecraft:netherite_hoe", 1, [("efficiency", 5), ("unbreaking", 3), ("mending", 1)]),
+                  ("minecraft:bow", 1, [("power", 5), ("infinity", 1), ("unbreaking", 3)]),
+                  ("minecraft:arrow", 64, None), ("minecraft:crossbow", 1, [("unbreaking", 3), ("mending", 1)])],
     "builder_blocks": [("minecraft:diamond_block", 64, None), ("minecraft:netherite_block", 16, None),
                        ("minecraft:beacon", 4, None), ("minecraft:enchanting_table", 1, None),
                        ("minecraft:anvil", 4, None), ("minecraft:ender_chest", 4, None)],

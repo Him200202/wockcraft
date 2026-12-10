@@ -122,5 +122,5 @@ def chunk_reset_plan(x, z, dimension=0, radius=0):
                            'Mojang LevelDB (subchunk/digp/actorprefix records). '
                            'Safe reset needs the native leveldb-mcpe route; '
                            'pure-Python writing risks corrupting the world. '
-                           'Backup + typed UPLOAD will gate any future '
+                           'Backup + Send to Xbox confirmation will gate any future '
                            'experimental write once the native route is verified.'}

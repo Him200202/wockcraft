@@ -100,5 +100,5 @@ re-upload/resell; verify page before a paid job. Sizes where listing showed them
 1. Open official page, confirm Bedrock .mcworld + version compatibility.
 2. Check creator terms; if non-commercial, permission or skip for paid work.
 3. Download fresh, validate structure in Wockcraft, backup customer world first.
-4. Import over throwaway/existing slot, typed confirmation, read-back verify.
+4. Import over throwaway/existing slot, Send to Xbox confirmation, read-back verify.
 5. Credit creator + official link in delivery message/post.

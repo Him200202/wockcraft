@@ -5674,6 +5674,7 @@ main>*{margin-block:0;min-width:0}
 .list-row{display:grid;gap:.1rem;padding:var(--sg-space-4) 0;border-bottom:1px solid var(--sg-line-1)}
 .list-row:first-child{border-top:1px solid var(--sg-line-1)}
 .list-row .nm{font-weight:600;overflow-wrap:anywhere}
+.game-row.is-minecraft{outline:2px solid var(--sg-accent,#2b8cff);outline-offset:-2px;border-radius:var(--sg-radius-sm);padding-left:var(--sg-space-3);padding-right:var(--sg-space-3)}
 .world-row{display:grid;grid-template-columns:10rem minmax(0,1fr) auto;gap:var(--sg-space-4);align-items:center;padding:var(--sg-space-4) 0;border-bottom:1px solid var(--sg-line-1)}
 .world-row:first-child{border-top:1px solid var(--sg-line-1)}
 .world-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:var(--sg-surface-3)}
@@ -5810,7 +5811,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.8. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.8</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.9. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.9</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5833,6 +5834,7 @@ body{background:#000}
 <label class="check"><input type="checkbox" id="understood"><span>I understand this is experimental, and I have a copy of my world</span></label>
 <div class="row"><button class="btn" id="openXboxApp2" type="button">Open Xbox app</button><button class="btn primary" id="continueBtn" type="button" disabled>Continue</button></div></div></div>
 <section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
+<div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p>All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
 <div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
@@ -6032,7 +6034,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.8</span></span>
+      <span class="foot-actions"><span id="version">v1.0.9</span></span>
     </div>
   </footer>
 <script>
@@ -6053,12 +6055,18 @@ function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.vers
  if(s.identity||s.selected)$('editorCard').hidden=false;if(s.selected)$('opsCard').hidden=false;
  if(s.selected){$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup;if(s.selected.achievements)$('achievementStatus').textContent=(s.selected.achievements.eligibleLikely?'Achievements: no blockers in level.dat (packs/profile can still block). ':'Achievements blocked by: '+s.selected.achievements.blockers.join(', ')+'. ')+$('achievementStatus').textContent;$('editorTitle').textContent=s.selected.levelName||s.selected.container;
   if(s.selected.seed!==undefined&&s.selected.seed!==null)$('seedDisplay').textContent=String(s.selected.seed)}}
-$('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
- document.querySelector('[data-count="worlds"]').textContent=j.worlds.length;
- const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- $('worlds').innerHTML=j.worlds.map(w=>{const when=w.cloudAt?new Date(w.cloudAt):null;const detail=when&&!isNaN(when)?when.toLocaleString():(w.cloudAt||'');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderWorlds(worlds){
+ document.querySelector('[data-count="worlds"]').textContent=worlds.length;
+ $('worlds').innerHTML=worlds.map(w=>{const when=w.cloudAt?new Date(w.cloudAt):null;const detail=when&&!isNaN(when)?when.toLocaleString():(w.cloudAt||'');
   return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(w.displayName)+'</span>'+(detail?'<span class="detail">'+esc(detail)+'</span>':'')+'</span><button class="btn" data-c="'+esc(w.container)+'">Download world</button></div>'}).join('');
- document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})};
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world')})}
+$('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
+ $('gamesCard').hidden=false;
+ $('games').innerHTML=j.games.length?j.games.map(g=>
+  '<div class="world-row game-row'+(g.minecraft?' is-minecraft':'')+'"><img class="world-thumb" loading="lazy" alt="" src="'+esc(g.icon||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(g.name)+(g.minecraft?' · Minecraft':'')+'</span>'+(g.id?'<span class="detail">Title '+esc(g.id)+'</span>':'')+'</span><button class="btn'+(g.minecraft?' primary':'')+'" data-game="'+g.index+'"'+(g.minecraft&&g.ready?'':' disabled')+'>'+(g.minecraft?'Choose Minecraft':'Not Minecraft')+'</button></div>').join('')
+  :'<p class="detail">No titles found on this account. Play Minecraft on the Xbox while online, save once, then check again.</p>';
+ document.querySelectorAll('[data-game]').forEach(b=>b.onclick=async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);$('gamesCard').hidden=true;$('editorCard').hidden=false;renderWorlds(r.worlds)})};
 $('preview').onclick=async()=>{const risky=$('enable_cheats').checked||$('gamemode').value==='creative'||$('inventory_preset').value||$('achievements_reenable').checked||$('preset_package').value||$('armor_material').value;
  if(risky&&!$('risk_ack').checked){$('error').textContent='Tick the achievement-risk box first.';return}
  const o={gamemode:$('gamemode').value||undefined,difficulty:$('difficulty').value||undefined,inventory_preset:$('inventory_preset').value||undefined,achievements_reenable:$('achievements_reenable').checked,experimental_ack:$('edit_experimental_ack').checked,enable_cheats:$('enable_cheats').checked,full_health:$('full_health').checked,full_hunger:$('full_hunger').checked,time_lock:$('time_lock').checked,weather_lock:$('weather_lock').checked,time_preset:$('time_preset').value||undefined,weather:$('weather').value||undefined};

@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.8'
+VERSION = '1.0.9'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -33,7 +33,7 @@ def data_dir():
 
 DATA = data_dir()
 LOCK = threading.Lock()
-STATE = {'stage': 'connect', 'identity': None, 'worlds': [], 'selected': None,
+STATE = {'stage': 'connect', 'identity': None, 'games': [], 'worlds': [], 'selected': None,
          'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt'}
 SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'etag': None, 'container': None, 'level_atom': None, 'edited': None,
@@ -173,27 +173,48 @@ def world_preview_url(container):
 
 
 def sign_in():
-    # Wockstar Controller.sign_in + confirm, in one page step: sign-in
-    # broker finds Minecraft in title history and closes; a second,
-    # target-bound broker must actually list containers before the
-    # account counts as connected. Never silently keep a stale session.
+    # Wockstar flow: account check loads ALL title metadata, then the
+    # user chooses the game. No auto-filtering: every title found is
+    # listed, Minecraft highlighted; the guard runs on the chosen entry
+    # in choose_game() before any storage access.
     if os.name != 'nt':
         raise ToolError('xbox_windows_required')
     close_session()
-    STATE.update(stage='signin', identity=None, worlds=[], selected=None,
-                 backup=None, changes=[], error=None)
+    STATE.update(stage='signin', identity=None, games=[], worlds=[],
+                 selected=None, backup=None, changes=[], error=None)
     SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
-                   edited=None, files=None, folder=None, sent=False, previews={})
+                   edited=None, files=None, folder=None, sent=False,
+                   previews={}, games=[])
     broker = broker_for()
     try:
-        games = [g for g in discovery.discover(broker)
-                 if g['ready'] and g['id'] == MINECRAFT_TITLE_ID]
-        if not games:
-            raise ToolError('xbox_game_missing')
-        target = require_minecraft(games[0]['target'])
-        identity = {'gamertag': broker.state.get('gamertag', ''), 'xuid': broker.state['xuid']}
+        found, titles_seen = discovery.discover_with_diagnostics(broker)
+        identity = {'gamertag': broker.state.get('gamertag', ''),
+                    'xuid': broker.state['xuid']}
+        log('Title history: ' + discovery.diagnostics_detail(titles_seen, limit=30))
     finally:
         broker.close()
+    # Targets stay server-side; the page gets name/icon/flags only.
+    SESSION['games'] = found
+    SESSION['identity'] = identity
+    games = [{'index': i, 'id': g['id'], 'name': g['name'],
+              'icon': g.get('icon'), 'minecraft': bool(g.get('minecraft')),
+              'ready': bool(g.get('ready'))} for i, g in enumerate(found)]
+    STATE.update(stage='choose-game', identity=identity, games=games,
+                 error=None)
+    return games
+
+def choose_game(index):
+    """Guard the chosen entry, then list its cloud worlds."""
+    games = SESSION.get('games') or []
+    try:
+        game = games[int(index)]
+    except (TypeError, ValueError, IndexError):
+        raise ToolError('Choose a game from the list first.')
+    if not game.get('minecraft') or not game.get('ready'):
+        raise cloud_errors.CodedError(
+            'xbox_game_missing',
+            '%s is not Minecraft. Choose the Minecraft entry.' % game.get('name', 'That title'))
+    target = require_minecraft(game['target'])
     broker = broker_for(target)
     try:
         storage = Storage(Transport(broker), native_bridge.NativeIdentity(broker), target)
@@ -208,7 +229,7 @@ def sign_in():
     for world in worlds:
         world['preview'] = fetch_world_preview(storage, world['container'])
         world['previewUrl'] = world_preview_url(world['container']) if world['preview'] else None
-    STATE.update(stage='download', identity=identity, worlds=worlds, error=None)
+    STATE.update(stage='download', worlds=worlds, error=None)
     return worlds
 
 def find_level_atom(manifest):
@@ -741,7 +762,8 @@ class Handler(BaseHTTPRequestHandler):
                     if os.name != 'nt': raise ValueError('The Xbox app opens on Windows. Sign in there, then check the account here.')
                     os.startfile(r'shell:AppsFolder\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App')
                     result = {'ok': True}
-                elif path == '/api/sign-in': result = {'worlds': sign_in()}
+                elif path == '/api/sign-in': result = {'games': sign_in()}
+                elif path == '/api/choose-game': result = {'worlds': choose_game(body.get('index'))}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
                 elif path == '/api/send': result = send_back(body.get('confirmed') is True)

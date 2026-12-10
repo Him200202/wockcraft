@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.8 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.9 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -103,3 +103,15 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Achievement status in world summary (level.dat blockers listed) and
   expanded re-enable [experimental] above. No unlock-all: earned
   achievements live on the Xbox profile, not in the world.
+
+## 1.0.9 additions
+
+- Fix "No Minecraft cloud storage metadata was found for this account":
+  discovery now accepts Minecraft when any strong identifier matches
+  (title ID, SCID suffix, or Microsoft.Minecraft PFN) instead of
+  requiring all three, fills known defaults for decorations TitleHub
+  omits, searches nested TitleHub fields, and lists the titles found
+  (names/IDs only) in the error when nothing matches.
+- Wockstar-style game picker: account check lists all cloud-storage
+  titles found (icon/name), Minecraft highlighted; choosing it runs
+  the Minecraft guard before any world download/send.

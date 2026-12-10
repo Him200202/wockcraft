@@ -1,0 +1,4 @@
+*.key
+__pycache__/
+build_out/
+.venv/

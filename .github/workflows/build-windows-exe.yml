@@ -1,0 +1,169 @@
+# Builds the Wockcraft Windows .exe on a GitHub-hosted Windows runner.
+#
+# Why this exists: PyInstaller builds for the machine it runs on, so a real
+# Wockcraft.exe can only be produced on Windows. This VM is Linux (it can build
+# the Linux tarball and the Windows *portable zip* via scripts/package_release.sh,
+# but not the .exe). This workflow runs scripts/build_windows.bat on
+# windows-latest and uploads the built folder as an artifact.
+#
+# How Professor gets the .exe:
+#   1. Fork https://github.com/NotHGM/save-garage to his own GitHub account
+#      (or push this reskinned source to a new repo there).
+#   2. Push this file with the repo (it lives at .github/workflows/).
+#   3. GitHub web: Actions -> "Build Wockcraft.exe (Windows)" -> Run workflow.
+#   4. When it finishes, download the "Wockcraft-windows-x64-app" artifact,
+#      unzip it, run Wockcraft.exe. That is the REAL desktop app: a native
+#      window (C# WebView2 shell in desktop/WockcraftShell) — no browser, no
+#      localhost address on screen. The engine still runs locally in the
+#      background (random port + one-time token, 127.0.0.1 only); see
+#      desktop/WockcraftShell/README.md. The older engine-only folder is
+#      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
+#   5. Release: tag v1.0.0 (matching engine/app.py VERSION). The workflow
+#      also makes build_out/release/Wockcraft-1.0.0-windows-x64-app.zip
+#      (top folder Wockcraft/: shell + engine + _internal + build.json with
+#      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub
+#      Release. Installed Wockcraft builds self-update from THIS fork's
+#      releases only (Him200202/wockcraft), never upstream.
+#
+# Signing: SHA256SUMS.txt must carry SHA256SUMS.txt.sig, an Ed25519
+# signature by Wockcraft's own release key (public half pinned in
+# engine/updater.py). The private key is NOT in this repo. Either sign
+# locally after downloading the release artifact:
+#   python3 scripts/sign_release.py sign <release folder> --key ~/workspace/wockcraft-app/wockcraft-update-private.key
+# and upload SHA256SUMS.txt.sig to the release, or set the repo secret
+# WOCKCRAFT_UPDATE_PRIVATE_KEY (the PEM contents) and this workflow signs
+# in-runner and attaches the .sig too. Without the .sig, installed builds
+# refuse the update (unsigned) — by design.
+name: Build Wockcraft.exe (Windows)
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Check out Wockcraft source
+        uses: actions/checkout@v4
+
+      # The GitHub MCP push route can only carry UTF-8 text, so the 12 binary
+      # assets (icons, banner) travel as *.b64 text files. Restore them here,
+      # before the build. No-op when no *.b64 files are present.
+      - name: Restore binary assets from *.b64 carriers
+        shell: pwsh
+        run: |
+          $carriers = Get-ChildItem -Recurse -Filter *.b64
+          foreach ($c in $carriers) {
+            $target = $c.FullName.Substring(0, $c.FullName.Length - 4)
+            [System.IO.File]::WriteAllBytes($target, [System.Convert]::FromBase64String((Get-Content -Raw $c.FullName)))
+            Write-Host "restored $target"
+          }
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies + PyInstaller
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build Wockcraft.exe (PyInstaller, onedir)
+        run: scripts\build_windows.bat
+
+      # Keep the engine-only folder aside first: package_windows_app.bat
+      # renames the engine exe inside build_out\dist\Wockcraft, so copy it
+      # now or the old artifact would become the app folder.
+      - name: Keep the engine-only folder
+        run: Copy-Item build_out\dist\Wockcraft build_out\dist\Wockcraft-engine -Recurse
+
+      - name: Set up .NET 8 SDK (desktop app shell)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Publishes desktop/WockcraftShell as Wockcraft.exe into the same folder
+      # and renames the engine to WockcraftEngine.exe. Fails the run if the
+      # shell does not build — no half-packaged artifact is uploaded.
+      - name: Package the desktop app shell
+        run: scripts\package_windows_app.bat
+
+      - name: Show what was built
+        run: Get-ChildItem -Recurse build_out\dist\Wockcraft, build_out\dist\Wockcraft-engine | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: Upload Wockcraft.exe folder (engine only, opens in a browser)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wockcraft-windows-x64
+          path: build_out/dist/Wockcraft-engine
+          if-no-files-found: error
+
+      - name: Upload desktop app folder (real app window, no browser)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wockcraft-windows-x64-app
+          path: build_out/dist/Wockcraft
+          if-no-files-found: error
+
+      - name: Make the release zip + SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path engine/app.py -Pattern "^VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Write-Host "version $version"
+          $stage = "build_out/release-stage"
+          New-Item -ItemType Directory -Force "$stage", "build_out/release" | Out-Null
+          Copy-Item build_out/dist/Wockcraft "$stage/Wockcraft" -Recurse
+          $zip = "Wockcraft-$version-windows-x64-app.zip"
+          Compress-Archive -Path "$stage/Wockcraft" -DestinationPath "build_out/release/$zip" -Force
+          $hash = (Get-FileHash "build_out/release/$zip" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Path build_out/release/SHA256SUMS.txt -Value "$hash  $zip`n"
+          Get-ChildItem build_out/release
+          "WOCKCRAFT_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      # Optional in-runner signing. The private key comes only from the
+      # WOCKCRAFT_UPDATE_PRIVATE_KEY secret, is written outside the repo,
+      # used once, and deleted. No secret = no .sig; sign locally instead
+      # (see the header of this file). Never commit the key.
+      - name: Sign SHA256SUMS.txt (only if the secret is set)
+        shell: pwsh
+        env:
+          WOCKCRAFT_UPDATE_PRIVATE_KEY: ${{ secrets.WOCKCRAFT_UPDATE_PRIVATE_KEY }}
+        run: |
+          if (-not $env:WOCKCRAFT_UPDATE_PRIVATE_KEY) {
+            Write-Host "WOCKCRAFT_UPDATE_PRIVATE_KEY secret not set: release will be unsigned until signed locally."
+            exit 0
+          }
+          $key = Join-Path $env:RUNNER_TEMP "wockcraft-update-private.key"
+          Set-Content -NoNewline -Path $key -Value $env:WOCKCRAFT_UPDATE_PRIVATE_KEY
+          try {
+            python scripts/sign_release.py sign build_out/release --key $key
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item $key -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload release files (zip + SHA256SUMS.txt + .sig if signed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wockcraft-release
+          path: build_out/release
+          if-no-files-found: error
+
+      - name: Attach to the GitHub Release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $assets = Get-ChildItem build_out/release | ForEach-Object { $_.FullName }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Wockcraft $env:WOCKCRAFT_VERSION" --notes "Wockcraft $env:WOCKCRAFT_VERSION (based on Save Garage $env:WOCKCRAFT_VERSION by NotHGM). Download Wockcraft-$env:WOCKCRAFT_VERSION-windows-x64-app.zip, unzip, run Wockcraft.exe. Installed builds update from here automatically once SHA256SUMS.txt.sig is attached."
+          }
+          gh release upload $tag $assets --clobber

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wockcraft</title><link rel="icon" href="/art/icon.png">
+<style>
+:root{--bg:#000;--panel:#0b0f0a;--line:#22301f;--text:#fff;--muted:#a7b8a2;--grass:#5fbf3f;--dirt:#8a5a33;--diamond:#4fe3d0}
+*{box-sizing:border-box}body{margin:0;background:#000;color:var(--text);font-family:system-ui,sans-serif}
+.banner{display:block;width:100%;height:320px;object-fit:cover;object-position:center 42%;animation:none!important;transition:none!important}
+@media(max-width:640px){.banner{height:200px}}
+header{display:flex;align-items:center;gap:14px;padding:16px 20px;background:#000}
+header img{width:44px;height:44px}.brand{font-size:30px;font-weight:900;letter-spacing:2px}
+.brand .star{color:var(--grass)}.sub{color:var(--grass);font-weight:700}
+.spacer{flex:1}.pill{background:#000;color:var(--diamond);border:1px solid var(--diamond);border-radius:999px;padding:10px 16px;cursor:pointer;font-weight:700}
+.steps{display:flex;gap:18px;padding:0 20px 14px;color:var(--muted);flex-wrap:wrap}.steps b{color:var(--grass)}
+main{max-width:880px;margin:0 auto;padding:8px 20px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+button.primary{background:var(--grass);color:#04150a;border:0;border-radius:10px;padding:14px 22px;font-weight:900;cursor:pointer;min-height:52px}
+button.ghost{background:#000;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 18px;cursor:pointer;min-height:52px}
+label.opt{display:flex;gap:10px;align-items:center;padding:10px 0;min-height:48px}
+input[type=text],input[type=number],select{background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:12px}
+.err{color:#ff7a6b}.ok{color:var(--grass)}.muted{color:var(--muted)}footer{padding:20px;color:var(--muted);font-size:13px}
+</style></head><body>
+<img class="banner" src="/art/wockcraft-banner.jpg" alt="">
+<header><img src="/art/icon.png" alt=""><div><div class="brand"><span class="star">★</span> WOCKCRAFT</div>
+<div class="sub">Minecraft Xbox World Modification</div></div><div class="spacer"></div>
+<button class="pill" id="updateBtn">Check for updates</button></header>
+<nav class="steps"><span>Connect</span><span>Sign in</span><span>Download</span><span>Edit</span><span>Send back</span></nav>
+<main>
+<div class="card"><h2>Xbox cloud worlds</h2><p class="muted" id="status">Sign in through the Xbox app on this PC. No password is asked here.</p>
+<button class="primary" id="signIn">Sign in / list worlds</button>
+<div id="worlds"></div><p class="err" id="error"></p></div>
+<div class="card" id="editCard" hidden><h2>Quick options</h2><div id="summary" class="muted"></div>
+<label class="opt">Gamemode <select id="gamemode"><option value="">Keep</option><option>creative</option><option>survival</option><option>adventure</option></select></label>
+<label class="opt"><input type="checkbox" id="enable_cheats"> Enable cheats / commands</label>
+<label class="opt"><input type="checkbox" id="keep_inventory"> Keep inventory</label>
+<label class="opt"><input type="checkbox" id="set_time_day"> Set time to day</label>
+<label class="opt"><input type="checkbox" id="clear_weather"> Clear weather</label>
+<label class="opt"><input type="checkbox" id="show_coordinates"> Show coordinates</label>
+<label class="opt"><input type="checkbox" id="mob_griefing_off"> Mob griefing off</label>
+<label class="opt"><input type="checkbox" id="fall_damage_off"> Fall damage off</label>
+<label class="opt"><input type="checkbox" id="full_health"> Full health (if player data is in level.dat)</label>
+<label class="opt">XP level <input type="number" id="xp_level" min="0" max="10000" placeholder="Keep"></label>
+<button class="primary" id="preview">Preview edits</button><ul id="changes"></ul>
+<p><a href="/api/export"><button class="ghost" type="button">Export world (.mcworld)</button></a></p>
+<p class="muted">Import replaces this downloaded world (backup already made). New-world creation in Xbox cloud is unproven, so import targets an existing world.</p>
+<input type="file" id="importFile" accept=".mcworld,.zip"> <button class="ghost" id="importPreview">Check import file</button>
+<p class="muted" id="importInfo"></p>
+<input type="text" id="importConfirm" placeholder="UPLOAD"> <button class="primary" id="importSend">Import + replace world</button></div>
+<div class="card" id="sendCard" hidden><h2>Send back</h2>
+<p class="muted">A timestamped backup was made before editing. Type UPLOAD to send the edited world to Xbox cloud.</p>
+<input type="text" id="confirm" placeholder="UPLOAD"> <button class="primary" id="send">Send back</button>
+<p class="ok" id="done"></p></div>
+<div class="card"><h2>Updates</h2><p class="muted" id="updateInfo"></p>
+<button class="ghost" id="installUpdate">Update now</button>
+<button class="ghost" id="rollback">Go back to previous version</button></div>
+</main>
+<footer>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage), GPL-3.0.
+Wockcraft is not affiliated with Mojang or Microsoft. Not an official Minecraft product.</footer>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ const j=await r.json(); if(!r.ok){$('error').textContent=j.error||'Failed'; throw new Error(j.error)} $('error').textContent=''; return j}
+function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
+ if(s.identity)$('status').textContent='Signed in as '+(s.identity.gamertag||'Xbox account');
+ if(s.selected){$('editCard').hidden=false;$('summary').textContent=(s.selected.levelName||s.selected.container)+' · backup: '+s.backup}}
+$('signIn').onclick=async()=>{const j=await api('/api/sign-in');showState(j.state);
+ $('worlds').innerHTML=j.worlds.map(w=>'<p><button class="ghost" data-c="'+w.container.replace(/"/g,'&quot;')+'">Download + backup: '+w.displayName+'</button></p>').join('');
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state)})};
+$('preview').onclick=async()=>{const o={gamemode:$('gamemode').value||undefined};
+ ['enable_cheats','keep_inventory','set_time_day','clear_weather','show_coordinates','mob_griefing_off','fall_damage_off','full_health'].forEach(k=>o[k]=$(k).checked);
+ if($('xp_level').value!=='')o.xp_level=Number($('xp_level').value);
+ const j=await api('/api/edit',{options:o});$('changes').innerHTML=j.changes.map(c=>'<li>'+c+'</li>').join('');$('sendCard').hidden=false;showState(j.state)};
+$('importPreview').onclick=async()=>{const f=$('importFile').files[0];if(!f)return;
+ const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
+ const j=await api('/api/import/preview',{data:btoa(bin)});
+ $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Type UPLOAD to replace.'};
+$('importSend').onclick=async()=>{const j=await api('/api/import/send',{confirm:$('importConfirm').value});
+ $('importInfo').textContent='Imported and verified. Backup kept at '+j.backup;showState(j.state)};
+$('send').onclick=async()=>{const j=await api('/api/send',{confirm:$('confirm').value});$('done').textContent='Sent and verified. Backup kept at '+j.backup;showState(j.state)};
+$('updateBtn').onclick=async()=>{const j=await api('/api/update/check');showState(j.state)};
+$('installUpdate').onclick=()=>api('/api/update/install');
+$('rollback').onclick=()=>api('/api/update/rollback');
+fetch('/api/state').then(r=>r.json()).then(showState);
+</script></body></html>

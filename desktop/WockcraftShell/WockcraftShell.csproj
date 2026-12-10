@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The program the user double-clicks. Keep the name Wockcraft: it is the
+         shell; the PyInstaller engine it starts is renamed WockcraftEngine.exe
+         by scripts/package_windows_app.bat. -->
+    <AssemblyName>Wockcraft</AssemblyName>
+    <Version>1.56.0</Version>
+    <!-- Red-avatar icon (the reskinned assets/icon.ico). Shows in Explorer,
+         the taskbar and the window title bar. -->
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WebView2 (the Edge/Chromium control built into Windows 10/11).
+         Floating 1.0.* so the build takes the latest stable 1.0 SDK instead
+         of failing on a pinned version that has been superseded. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
+  </ItemGroup>
+
+</Project>

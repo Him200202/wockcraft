@@ -9,7 +9,9 @@ read-back verify, release lock). Any unexpected world/container layout
 stops plain-words with nothing uploaded.
 """
 import base64
+import hashlib
 import json
+import re
 import os
 import sys
 import threading
@@ -19,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.11'
+VERSION = '1.0.12'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -130,6 +132,113 @@ def broker_for(target=None):
     return native_bridge.start(target, data_dir=DATA / 'xbox-cloud',
                                scripts_dir=Path(__file__).parent / 'xbox_cloud' / 'windows', log=log)
 
+# ---- Xbox EMBEDDED_<sha1> atom names (1.0.12, live-proven) ----
+# Real Minecraft Xbox containers do NOT carry literal file names. Every
+# atom is named EMBEDDED_<sha1(logical path)>: on Professor's account
+# sha1("level.dat"), sha1("level.dat_old"), sha1("levelname.txt"),
+# sha1("world_icon.jpeg"), sha1("world_resource_packs.json"),
+# sha1("db/CURRENT"), sha1("db/MANIFEST-000002") and
+# sha1("db/000003.log") all matched the returned atoms exactly. So the
+# mapping is a dictionary lookup, with a content scan (level.dat header
+# + NBT keys, JPEG/PNG magic, LevelDB CURRENT/table magic) as fallback
+# for paths not in the dictionary. Atoms we still cannot identify stay
+# opaque under their EMBEDDED_ name: preserved byte-for-byte, never
+# guess-written. Edits go back under the SAME atom names / same set.
+EMBEDDED_RE = re.compile(r'^EMBEDDED_([0-9a-f]{40})$')
+
+def embedded_atom_name(logical):
+    return 'EMBEDDED_' + hashlib.sha1(str(logical).encode('utf-8')).hexdigest()
+
+_KNOWN_LOGICAL = None
+def known_logical_paths():
+    """sha1 -> logical path for every world file we can name. Numbered
+    LevelDB files are generated; pack-internal files live under unknown
+    pack folders, so those atoms stay opaque (preserved, not edited)."""
+    global _KNOWN_LOGICAL
+    if _KNOWN_LOGICAL is None:
+        paths = ['level.dat', 'level.dat_old', 'level.dat_new',
+                 'levelname.txt', 'world_icon.jpeg', 'world_icon.jpg',
+                 'world_icon.png', 'world_behavior_packs.json',
+                 'world_resource_packs.json', 'world_known_packs.json',
+                 'valid_known_packs.json', 'scoreboard.dat',
+                 'db/CURRENT', 'db/LOCK', 'db/LOG', 'db/LOG.old']
+        for i in range(2000):
+            paths.append('db/MANIFEST-%06d' % i)
+            paths.append('db/%06d.log' % i)
+            paths.append('db/%06d.ldb' % i)
+            paths.append('db/%06d.dbtmp' % i)
+        _KNOWN_LOGICAL = {hashlib.sha1(x.encode('utf-8')).hexdigest(): x
+                          for x in paths}
+    return _KNOWN_LOGICAL
+
+def logical_name_for_atom(name):
+    """Logical path for an atom name, the name itself for literal
+    layouts, or None for an EMBEDDED_ atom we cannot name by hash."""
+    m = EMBEDDED_RE.match(str(name))
+    if m:
+        return known_logical_paths().get(m.group(1))
+    return str(name)
+
+def is_embedded_layout(names):
+    return any(EMBEDDED_RE.match(str(n)) for n in names)
+
+def decode_atom_files(raw_files):
+    """{atom name: bytes} -> (files, atom_names, embedded, unknown).
+    files is keyed by logical path (level.dat, db/..., world_icon.jpeg)
+    so every editor feature works unchanged; atom_names maps each
+    logical key back to its original atom name for send-back; unknown
+    atoms keep their EMBEDDED_ name as key and must round-trip
+    byte-for-byte."""
+    files, atom_names, unknown = {}, {}, []
+    embedded = is_embedded_layout(raw_files)
+    pending = []
+    for name, data in raw_files.items():
+        logical = logical_name_for_atom(name)
+        if logical is None or logical in files:
+            pending.append((name, data))
+            continue
+        files[logical] = data
+        atom_names[logical] = name
+    # Content scan for hash-unknown atoms. level.dat_old also parses as
+    # level.dat, so among level-like candidates the one with the newest
+    # LastPlayed is the live level.dat; the rest stay opaque.
+    level_candidates = []
+    for name, data in pending:
+        kind = minecraft.classify_content(data)
+        if kind == 'level.dat' and 'level.dat' not in files:
+            root = minecraft.level_dat_root(data) or {}
+            played = root.get('LastPlayed')
+            level_candidates.append(
+                (played.value if played is not None else -1, name, data))
+        elif kind in ('world_icon.jpeg', 'world_icon.png', 'db/CURRENT') \
+                and kind not in files:
+            files[kind] = data
+            atom_names[kind] = name
+        else:
+            unknown.append(name)
+            files[name] = data
+            atom_names[name] = name
+    if level_candidates:
+        level_candidates.sort(key=lambda c: c[0], reverse=True)
+        _played, name, data = level_candidates[0]
+        files['level.dat'] = data
+        atom_names['level.dat'] = name
+        for _p, other, odata in level_candidates[1:]:
+            unknown.append(other)
+            files[other] = odata
+            atom_names[other] = other
+    return files, atom_names, embedded, unknown
+
+def encode_atom_name(logical, atom_names=None, embedded=False):
+    """Atom name to send a logical file back under: its original name
+    when it came from the container, EMBEDDED_<sha1(path)> for new
+    files in an embedded container, the literal path otherwise."""
+    if atom_names and logical in atom_names:
+        return atom_names[logical]
+    if embedded and not EMBEDDED_RE.match(str(logical)):
+        return embedded_atom_name(logical)
+    return str(logical)
+
 # Bedrock worlds carry world_icon.jpeg (800x450 thumbnail, when present)
 # in the world folder, so a cloud container whose atoms mirror the world
 # files includes it. Exact Xbox atom naming is not live-proven yet, so
@@ -149,8 +258,10 @@ def find_preview_atom(manifest):
     atoms = atoms_of(manifest)
     for wanted in PREVIEW_NAMES:
         for atom in atoms:
-            name = str(atom.get('name', '')).replace('\\', '/').lower()
-            if name == wanted or name.endswith('/' + wanted):
+            raw_name = str(atom.get('name', ''))
+            name = raw_name.replace('\\', '/').lower()
+            if name == wanted or name.endswith('/' + wanted) \
+                    or raw_name == embedded_atom_name(wanted):
                 size = atom.get('size')
                 if isinstance(size, int) and size > PREVIEW_MAX_BYTES:
                     return None
@@ -200,9 +311,60 @@ def fetch_world_meta(storage, container):
             summary = minecraft.world_summary(storage.download(level['atom']))
             meta.update(summary)
             meta['metaKnown'] = True
-    except Exception as e:
-        log('World level.dat metadata unavailable (%s)' % type(e).__name__)
+    except Exception:
+        # Hash-unknown layout: content-scan the small atoms (level.dat
+        # is a few KB; LevelDB tables are the big ones and are skipped
+        # by size and by known db/ hash). Bounded, best-effort.
+        try:
+            summary, preview = scan_atoms_for_meta(storage, manifest)
+            if preview and not meta.get('preview'):
+                meta['preview'] = cache_world_preview(container, preview)
+            if summary:
+                meta.update(summary)
+                meta['metaKnown'] = True
+        except Exception as e:
+            log('World level.dat metadata unavailable (%s)' % type(e).__name__)
     return meta
+
+def scan_atoms_for_meta(storage, manifest):
+    """List-stage content scan: download small, not-known-db atoms and
+    identify level.dat / world_icon by content. Returns
+    (summary_or_None, preview_bytes_or_None). Never raises for a single
+    bad atom; downloads are capped in count and size."""
+    candidates = []
+    for atom in atoms_of(manifest):
+        logical = logical_name_for_atom(atom['name'])
+        if logical is not None and logical.startswith('db/'):
+            continue
+        if logical in ('level.dat_old', 'level.dat_new'):
+            continue
+        size = atom.get('size')
+        if isinstance(size, int) and size > LEVEL_META_MAX_BYTES:
+            continue
+        candidates.append(atom)
+    candidates.sort(key=lambda a: a.get('size') if isinstance(a.get('size'), int) else 0)
+    level_candidates, preview = [], None
+    for atom in candidates[:24]:
+        try:
+            data = storage.download(atom['atom'])
+        except Exception:
+            continue
+        if len(data) > LEVEL_META_MAX_BYTES:
+            continue
+        kind = minecraft.classify_content(data)
+        if kind == 'level.dat':
+            root = minecraft.level_dat_root(data) or {}
+            played = root.get('LastPlayed')
+            level_candidates.append(
+                (played.value if played is not None else -1, data))
+        elif kind in ('world_icon.jpeg', 'world_icon.png') and preview is None:
+            if len(data) <= PREVIEW_MAX_BYTES:
+                preview = data
+    summary = None
+    if level_candidates:
+        level_candidates.sort(key=lambda c: c[0], reverse=True)
+        summary = minecraft.world_summary(level_candidates[0][1])
+    return summary, preview
 
 def fetch_world_preview(storage, container):
     """Download only the world_icon atom for the Worlds list thumbnail.
@@ -210,9 +372,10 @@ def fetch_world_preview(storage, container):
     try:
         manifest, _response = storage.manifest(container)
         atom = find_preview_atom(manifest)
-        if not atom:
-            return False
-        return cache_world_preview(container, storage.download(atom['atom']))
+        if atom:
+            return cache_world_preview(container, storage.download(atom['atom']))
+        _summary, preview = scan_atoms_for_meta(storage, manifest)
+        return bool(preview) and cache_world_preview(container, preview)
     except Exception as e:
         log('World preview unavailable (%s)' % type(e).__name__)
         return False
@@ -234,6 +397,7 @@ def sign_in():
                  pendingSend=None)
     SESSION['pending_kind'] = None
     SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
+                   atom_names={}, embedded=False, unknown_atoms=[],
                    edited=None, files=None, folder=None, sent=False,
                    previews={}, games=[])
     broker = broker_for()
@@ -295,14 +459,23 @@ def choose_game(index):
     STATE.update(stage='download', worlds=worlds, error=None)
     return worlds
 
-def find_level_atom(manifest):
-    """The level.dat atom, or fail-safe stop. Layout varies; never guess."""
-    names = [a['name'] for a in atoms_of(manifest)]
-    exact = [n for n in names if n == 'level.dat' or n.endswith('/level.dat')]
-    if len(exact) != 1:
-        raise ToolError('This world layout is not recognised (level.dat atoms: %s). '
-                        'Nothing was uploaded.' % (', '.join(names[:12]) or 'none'))
-    return next(a for a in atoms_of(manifest) if a['name'] == exact[0])
+def find_level_atom(manifest, raw_files=None):
+    """The level.dat atom: literal name, EMBEDDED_<sha1('level.dat')>,
+    or -- when the downloaded bytes are in hand -- the atom whose
+    content is a Bedrock level.dat (newest LastPlayed wins over a
+    level.dat_old lookalike). Fail-safe stop otherwise; never guess."""
+    atoms = atoms_of(manifest)
+    names = [a['name'] for a in atoms]
+    exact = [n for n in names if n == 'level.dat' or n.endswith('/level.dat')
+             or n == embedded_atom_name('level.dat')]
+    if len(exact) == 1:
+        return next(a for a in atoms if a['name'] == exact[0])
+    if raw_files:
+        files, atom_names, _emb, _unk = decode_atom_files(raw_files)
+        if 'level.dat' in files and atom_names.get('level.dat') in names:
+            return next(a for a in atoms if a['name'] == atom_names['level.dat'])
+    raise ToolError('This world layout is not recognised (level.dat atoms: %s). '
+                    'Nothing was uploaded.' % (', '.join(names[:12]) or 'none'))
 
 def download_world(container_name):
     # Wockstar Controller.download: verified backup of every container
@@ -317,10 +490,15 @@ def download_world(container_name):
     w = workspaces.create(folder)
     record = cloud_backup.select_container(b, container_name)
     manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
-    level = find_level_atom(manifest)
     files_entry = next(c['files'] for c in w['containers'] if c['name'] == container_name)
-    files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
-    level_data = files[level['name']]
+    raw_files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
+    # EMBEDDED_<sha1> atoms decode to logical paths (level.dat, db/...);
+    # unknown atoms stay opaque and round-trip byte-for-byte.
+    files, atom_names, embedded, unknown = decode_atom_files(raw_files)
+    level = find_level_atom(manifest, raw_files)
+    if 'level.dat' not in files:
+        raise ToolError('This world layout is not recognised. Nothing was uploaded.')
+    level_data = files['level.dat']
     summary = minecraft.world_summary(level_data)
     summary['sizeBytes'] = sum(len(v) for v in files.values())
     for fname, fdata in files.items():
@@ -333,6 +511,8 @@ def download_world(container_name):
     SESSION.update(files=files, folder=folder, manifest=manifest,
                    etag=record.get('etag'), container=container_name,
                    container_record=record['container'], level_atom=level,
+                   atom_names=atom_names, embedded=embedded,
+                   unknown_atoms=unknown,
                    edited=None, level_data=level_data, sent=False)
     STATE.update(stage='edit', selected={'container': container_name, **summary},
                  backup=str(folder), changes=[], error=None)
@@ -361,12 +541,15 @@ def _adopt_after(journal):
     w, b = workspaces.load(folder)
     record = cloud_backup.select_container(b, SESSION['container'])
     manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
-    level = find_level_atom(manifest)
     files_entry = next(c['files'] for c in w['containers'] if c['name'] == SESSION['container'])
-    files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
+    raw_files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
+    files, atom_names, embedded, unknown = decode_atom_files(raw_files)
+    level = find_level_atom(manifest, raw_files)
     SESSION.update(folder=folder, files=files, manifest=manifest,
                    etag=record.get('etag'), container_record=record['container'],
-                   level_atom=level, level_data=files[level['name']],
+                   level_atom=level, level_data=files['level.dat'],
+                   atom_names=atom_names, embedded=embedded,
+                   unknown_atoms=unknown,
                    edited=None, sent=True)
     STATE.update(backup=str(folder))
     return True
@@ -404,7 +587,8 @@ def export_world():
     files = SESSION.get('files')
     if not files:
         raise ToolError('Download a world first, then export it.')
-    return minecraft.build_mcworld(files)
+    return minecraft.build_mcworld(
+        files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
 
 def preview_import(data_b64):
     try:
@@ -432,7 +616,24 @@ def send_import(confirmed):
         raise ToolError('Download a world and choose an import file first. Nothing was uploaded.')
     if not STATE.get('backup'):
         raise ToolError('No backup exists for this world; import refused.')
-    minecraft.validate_world_files(files)
+    # Pending files are logical-keyed; atoms go back under their
+    # original EMBEDDED_<sha1> names (new files get EMBEDDED_<sha1(path)>
+    # in an embedded container), same atom set for world-derived edits.
+    atom_names = SESSION.get('atom_names') or {}
+    embedded = bool(SESSION.get('embedded'))
+    original = SESSION.get('files') or {}
+    for fname, data in files.items():
+        if EMBEDDED_RE.match(fname) and fname in original \
+                and data != original[fname]:
+            raise ToolError('An unrecognised world file was changed; '
+                            'refusing to guess-write it. Nothing was uploaded.')
+    minecraft.validate_world_files(
+        files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
+    encoded = {encode_atom_name(fname, atom_names, embedded): data
+               for fname, data in files.items()}
+    if len(encoded) != len(files):
+        raise ToolError('World file names collide in this container; '
+                        'nothing was uploaded.')
     name = SESSION['container']
     locked = updated = update_attempted = False
     try:
@@ -444,10 +645,10 @@ def send_import(confirmed):
         if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
         atoms = []
-        for fname in sorted(files):
+        for fname in sorted(encoded):
             new_atom = str(uuid.uuid4()).upper() + ',binary'
-            storage.upload_atom(new_atom.split(',')[0], files[fname], lambda *a, **k: None)
-            atoms.append({'name': fname, 'atom': new_atom, 'size': len(files[fname])})
+            storage.upload_atom(new_atom.split(',')[0], encoded[fname], lambda *a, **k: None)
+            atoms.append({'name': fname, 'atom': new_atom, 'size': len(encoded[fname])})
         intended = {'atoms': atoms}
         again, rr = storage.manifest(name)
         if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
@@ -460,7 +661,8 @@ def send_import(confirmed):
             raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
         for atom in atoms_of(returned):
             raw = storage.download(atom['atom'])
-            if len(raw) != len(files[atom['name']]) or sha(raw) != sha(files[atom['name']]):
+            if atom['name'] not in encoded or len(raw) != len(encoded[atom['name']]) \
+                    or sha(raw) != sha(encoded[atom['name']]):
                 raise ToolError('Read-back differs from imported world; backup kept.')
         STATE.update(stage='done', error=None)
         return {'verified': True, 'imported': len(files), 'backup': STATE['backup']}
@@ -673,8 +875,12 @@ def restore_preview(name):
         raise
     except Exception:
         raise ToolError('Backup is incomplete; restore refused.')
+    # Cloud backups carry raw EMBEDDED_ atom names; snapshots carry
+    # logical names. Decoding is idempotent for the latter.
+    files, _an, _emb, _unk = decode_atom_files(files)
     try:
-        minecraft.validate_world_files(files)
+        minecraft.validate_world_files(
+            files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = files

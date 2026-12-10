@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.11 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.12 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -163,3 +163,23 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - No acknowledgement checkboxes: experimental mods show a quick
   "Experimental" toast when turned on. Backup + Send to Xbox
   confirmation still gate every send.
+
+## 1.0.12 additions
+
+- CRITICAL Xbox layout fix: real Minecraft Xbox containers name atoms
+  `EMBEDDED_<sha1(logical path)>` (live-proven on a real account:
+  `level.dat`, `level.dat_old`, `levelname.txt`, `world_icon.jpeg`,
+  `world_behavior_packs.json`, `world_resource_packs.json`, `db/CURRENT`, `db/MANIFEST-000002`,
+  `db/000003.log` all matched), not literal file names -- 1.0.11 and
+  earlier refused every real world as "layout not recognised".
+  Wockcraft now decodes atoms by that hash dictionary (incl. generated
+  `db/MANIFEST-*` / `db/*.log` / `db/*.ldb` names), falls back to a
+  content scan (level.dat 8-byte header + NBT world keys, JPEG/PNG
+  magic, LevelDB CURRENT/table magic; newest LastPlayed wins over a
+  level.dat_old lookalike) for hash-unknown atoms, and edits level.dat
+  in place under its original atom name. Send-back preserves the same
+  atom-name set; new files in an embedded container are named
+  `EMBEDDED_<sha1(path)>`. Atoms that still cannot be identified stay
+  opaque: preserved byte-for-byte, and a changed opaque atom is refused
+  rather than guess-written. Worlds-list metadata (mode/name/thumbnail)
+  uses the same hash lookup + bounded content scan.

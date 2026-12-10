@@ -127,6 +127,56 @@ def build_level_dat(version, root):
     payload = _write_payload(payload, COMPOUND, root)
     return struct.pack("<II", version, len(payload)) + bytes(payload)
 
+# ---- Content identification (Xbox EMBEDDED_<sha1> atoms, 1.0.12) ----
+# Real Minecraft Xbox containers name atoms EMBEDDED_<sha1(logical path)>
+# (proven live: sha1("level.dat") etc. match the atoms Professor's account
+# returned). Hash mapping is primary in app.py; this content scan is the
+# fallback for atoms whose logical path is not in the known dictionary.
+LEVEL_DAT_KEYS = {"LevelName", "GameType", "RandomSeed", "StorageVersion",
+                  "Difficulty", "LastPlayed", "SpawnX", "baseGameVersion",
+                  "commandsEnabled", "Generator", "Time"}
+
+def level_dat_root(data):
+    """Parsed root if data really is a Bedrock level.dat(-style) file:
+    8-byte header + LE NBT compound carrying characteristic world keys.
+    level.dat_old also passes -- callers must not confuse the two."""
+    try:
+        _v, root = parse_level_dat(data)
+    except Exception:
+        return None
+    if len(LEVEL_DAT_KEYS & set(root)) < 2:
+        return None
+    return root
+
+def is_level_dat(data):
+    return level_dat_root(data) is not None
+
+_LEVELDB_TABLE_MAGIC = bytes.fromhex("57fb80b5244794db")  # footer magic, LE
+
+def classify_content(data):
+    """Best-effort logical kind from bytes alone, or None. Only kinds we
+    can recognise with certainty are returned; anything else stays an
+    opaque atom that is preserved byte-for-byte and never guess-written."""
+    if not data:
+        return None
+    if is_level_dat(data):
+        return "level.dat"
+    if data[:3] == b"\xff\xd8\xff":
+        return "world_icon.jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "world_icon.png"
+    # LevelDB CURRENT is a tiny text file naming the live MANIFEST.
+    if len(data) < 64:
+        try:
+            text = data.decode("ascii").strip()
+        except Exception:
+            text = ""
+        if text.startswith("MANIFEST-") and text[9:].isdigit():
+            return "db/CURRENT"
+    if len(data) >= 48 and data[-8:] == _LEVELDB_TABLE_MAGIC:
+        return "leveldb-table"
+    return None
+
 def _set(root, name, type_, value, changes, label):
     old = root.get(name)
     if old is not None and old.type != type_:
@@ -538,13 +588,13 @@ def world_summary(data):
 
 import io, zipfile
 
-def validate_world_files(files):
+def validate_world_files(files, require_db=True):
     """files: {path: bytes}. Refuse anything that is not a Bedrock world."""
     names = set(files)
     if 'level.dat' not in names:
         raise MinecraftError('Not a Minecraft world: level.dat missing. Nothing was uploaded.')
     parse_level_dat(files['level.dat'])  # raises plain-words if malformed
-    if not any(n.startswith('db/') for n in names):
+    if require_db and not any(n.startswith('db/') for n in names):
         raise MinecraftError('Not a Minecraft world: db/ folder (LevelDB) missing. Nothing was uploaded.')
     for n in names:
         if n.startswith('/') or '..' in n.split('/'):
@@ -572,8 +622,8 @@ def read_mcworld(data):
     validate_world_files(files)
     return files
 
-def build_mcworld(files):
-    validate_world_files(files)
+def build_mcworld(files, require_db=True):
+    validate_world_files(files, require_db=require_db)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):

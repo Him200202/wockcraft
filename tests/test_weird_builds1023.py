@@ -28,5 +28,5 @@ class WeirdBuildsTests(unittest.TestCase):
   self.assertEqual(len(list((ROOT/'ui'/'art'/'maps').glob('*.jpg'))),59)
   self.assertIn('$maps -ne 59',(ROOT/'.github'/'workflows'/'build-windows-exe.yml').read_text())
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.24');self.assertIn('v1.0.24',HTML)
+  self.assertEqual(app.VERSION,'1.0.25');self.assertIn('v1.0.25',HTML)
 if __name__=='__main__':unittest.main()

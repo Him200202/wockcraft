@@ -175,14 +175,15 @@ class SendImportEmbeddedTests(unittest.TestCase):
         saved = {k: app.SESSION.get(k) for k in
                  ('storage', 'manifest', 'pending_files', 'container',
                   'etag', 'container_record', 'files', 'atom_names',
-                  'embedded', 'unknown_atoms')}
+                  'embedded', 'unknown_atoms', 'pending_import')}
         saved_backup = app.STATE.get('backup')
         try:
             app.SESSION.update(storage=FakeStorage(), manifest=manifest,
                                pending_files=pending, container='w,savedgame',
                                etag='e1', container_record={'fileName': 'w,savedgame'},
                                files=files, atom_names=atom_names,
-                               embedded=embedded, unknown_atoms=unknown)
+                               embedded=embedded, unknown_atoms=unknown,
+                               pending_import=False)
             app.STATE['backup'] = '/tmp/backup'
             result = app.send_import(True)
             return result, state, uploaded, raw
@@ -203,7 +204,11 @@ class SendImportEmbeddedTests(unittest.TestCase):
         self.assertEqual(sent_names, set(raw))  # same atom set, EMBEDDED names
         by_name = {a['name']: uploaded[a['atom'].split(',')[0]]
                    for a in state['intended']['atoms']}
-        self.assertEqual(by_name[app.embedded_atom_name('level.dat')], edited)
+        # 1.0.25: an embedded container's logical files go back in
+        # the Xbox atom wrapper (this synthetic fixture starts raw;
+        # a real downloaded atom is already wrapped and idempotent).
+        self.assertEqual(by_name[app.embedded_atom_name('level.dat')],
+                         minecraft.wrap_xbox_atom('level.dat', edited))
         self.assertEqual(by_name[UNKNOWN], b'opaque-bytes')
 
     def test_changed_opaque_atom_refused(self):
@@ -228,9 +233,9 @@ class SendImportEmbeddedTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1012(self):
-        self.assertEqual(app.VERSION, '1.0.24')
+        self.assertEqual(app.VERSION, '1.0.25')
         html = (Path(__file__).resolve().parent.parent / 'ui/index.html').read_text()
-        self.assertIn('v1.0.24', html)
+        self.assertIn('v1.0.25', html)
 
 if __name__ == '__main__':
     unittest.main()

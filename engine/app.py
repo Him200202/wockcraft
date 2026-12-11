@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.24'
+VERSION = '1.0.25'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -175,14 +175,19 @@ def plain_error(e):
 def stamp():
     return datetime.now().astimezone().strftime('%Y-%m-%d_%H-%M-%S_%f')
 
-def set_pending_send(kind, label):
+def set_pending_send(kind, label, import_world=False):
     # Exactly one Send to Xbox button exists (Send back page); it sends
     # whatever was previewed last, tracked here server-side.
+    # import_world marks raw .mcworld files (1.0.25): those are always
+    # rebuilt in the real Xbox atom/container format at send time,
+    # unlike world-derived edits, which keep their container layout.
     SESSION['pending_kind'] = kind
+    SESSION['pending_import'] = bool(import_world)
     STATE['pendingSend'] = label
 
 def clear_pending_send():
     SESSION['pending_kind'] = None
+    SESSION['pending_import'] = False
     STATE['pendingSend'] = None
 
 def close_session():
@@ -308,6 +313,71 @@ def encode_atom_name(logical, atom_names=None, embedded=False):
     if embedded and not EMBEDDED_RE.match(str(logical)):
         return embedded_atom_name(logical)
     return str(logical)
+
+def prepare_xbox_world_files(files, ensure_levelname=True,
+                             atom_names=None, canonical=True):
+    """Logical world files -> (wrapped files, encoded atoms, atom names).
+
+    1.0.25, the invisible-import fix. Before this, a standalone
+    .mcworld import uploaded the zip's raw bytes under literal names
+    ("level.dat", "db/..."): Connected Storage accepted and read them
+    back, but Minecraft showed no new world, because a real Minecraft
+    container carries every file as EMBEDDED_<sha1(logical path)>
+    holding the Xbox atom wrapper (13-byte prefix + one-byte path
+    length + logical path) around the raw file. So every logical file
+    is wrapped here -- idempotently, so an atom downloaded from Xbox
+    is never double-wrapped -- and levelname.txt is written from
+    level.dat's LevelName when asked (a .mcworld may lack it or carry
+    a stale copy; Minecraft maintains the two together).
+
+    Opaque EMBEDDED_ atoms (hashes we cannot name) pass through under
+    their own name, byte-for-byte: we do not know their logical path,
+    so wrapping them would be a guess. canonical=False keeps a
+    downloaded container's original atom names (including a
+    content-scanned level.dat); canonical=True always uses
+    EMBEDDED_<sha1(path)>, which is what an imported/new world needs.
+    """
+    files = dict(files)
+    if ensure_levelname and 'level.dat' in files:
+        name = minecraft.world_summary(files['level.dat']).get('levelName')
+        if name:
+            files['levelname.txt'] = str(name).encode('utf-8')
+    wrapped, encoded, sent_names = {}, {}, {}
+    for fname, data in files.items():
+        fname = str(fname)
+        if EMBEDDED_RE.match(fname):
+            atom, blob = fname, bytes(data)
+        else:
+            blob = minecraft.wrap_xbox_atom(fname, data)
+            atom = (embedded_atom_name(fname) if canonical
+                    else encode_atom_name(fname, atom_names, embedded=True))
+        if atom in encoded:
+            raise ToolError('World file names collide in this container; '
+                            'nothing was uploaded.')
+        wrapped[fname] = blob
+        encoded[atom] = blob
+        sent_names[fname] = atom
+    return wrapped, encoded, sent_names
+
+def new_world_container_name(internal_id=None):
+    """A new Minecraft container name: WORLD<base64(internal ID)>.
+
+    Real playable containers are NOT plain UUIDs (the 1.0.17-1.0.24
+    import name, and a likely reason Minecraft ignored the world):
+    open-source Xbox Minecraft downloader evidence shows fileName
+    values like WORLDKzY4MVpUNUthZ0E9,savedgame with displayName set
+    to the human world name, and that suffix base64-decodes to
+    "+681ZT5KagA=" -- a Bedrock internal world ID (12 characters,
+    ending in "=", the base64 of 8 random bytes with "/" written as
+    "-", exactly how Bedrock libraries generate world-folder IDs).
+    The shape is evidenced; Wockcraft generating one this way is
+    still unproven until Professor's on-device import shows the
+    world in Minecraft."""
+    if internal_id is None:
+        internal_id = base64.b64encode(os.urandom(8)).decode('ascii')
+        internal_id = internal_id.replace('/', '-')
+    encoded = base64.b64encode(str(internal_id).encode('ascii')).decode('ascii')
+    return 'WORLD' + encoded + ',savedgame'
 
 # Bedrock worlds carry world_icon.jpeg (800x450 thumbnail, when present)
 # in the world folder, so a cloud container whose atoms mirror the world
@@ -736,7 +806,7 @@ def preview_import(data_b64):
     files = minecraft.read_mcworld(raw)
     SESSION['import_files'] = files
     SESSION['pending_files'] = files
-    set_pending_send('files', 'Imported world')
+    set_pending_send('files', 'Imported world', import_world=True)
     summary = minecraft.world_summary(files['level.dat'])
     return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
 
@@ -770,14 +840,28 @@ def send_import(confirmed):
     game (require_connection: storage must be set). Two paths:
       * a world was downloaded: replace that container's atoms, with
         its backup already made (the old behaviour);
-      * no download: create a NEW container (fresh UUID + ',savedgame',
-        display name = the imported world's LevelName) via
-        Storage.create (no If-Match header -- a new container has no etag; If-Match: * got HTTP 412 live, 1.0.24). That create step is unproven
-        against the live service -- if it refuses, the error surfaces
+      * no download: create a NEW container via Storage.create (no
+        If-Match header -- a new container has no etag; If-Match: * got
+        HTTP 412 live, 1.0.24). If it refuses, the error surfaces
         plain-words and nothing is half-created: atoms upload first,
         the index create is the single commit point, and no existing
         world is touched (there is no backup because nothing was
-        replaced)."""
+        replaced).
+
+    1.0.25: Professor's 1.0.24 import was accepted and read back by
+    Connected Storage, then Minecraft showed no new world. The audit
+    found why it could not look like a Minecraft world: standalone
+    import had no downloaded container to inherit a layout from, so
+    it uploaded raw .mcworld bytes under literal names in a plain
+    UUID container. An imported (or any new) world is now rebuilt in
+    the real format first -- levelname.txt ensured, every logical
+    file in the Xbox atom wrapper under EMBEDDED_<sha1(path)>, a
+    WORLD<base64(internal ID)> container, display name = LevelName --
+    and after create the container index is listed again so the UI
+    can show the new record (or say plainly that it is not listed).
+    World-derived edits keep their downloaded layout: embedded atoms
+    are wrapped idempotently (untouched atoms byte-for-byte, opaque
+    atoms untouched), a literal layout stays literal."""
     if confirmed is not True:
         raise ToolError('xbox_confirm_needed')
     require_connection()
@@ -798,17 +882,40 @@ def send_import(confirmed):
                             'refusing to guess-write it. Nothing was uploaded.')
     minecraft.validate_world_files(
         files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
-    encoded = {encode_atom_name(fname, atom_names, embedded): data
-               for fname, data in files.items()}
-    if len(encoded) != len(files):
-        raise ToolError('World file names collide in this container; '
-                        'nothing was uploaded.')
-    if SESSION.get('container') and SESSION.get('manifest'):
-        return _send_import_replace(storage, files, encoded)
-    return _send_import_new(storage, files, encoded)
+    replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
+    is_import = bool(SESSION.get('pending_import')
+                     or files is SESSION.get('import_files'))
+    try:
+        if is_import or not replacing:
+            # Raw .mcworld (or anything creating a new container): the
+            # full real Xbox format, never the zip's literal layout.
+            files, encoded, sent_names = prepare_xbox_world_files(files)
+        elif embedded:
+            files, encoded, sent_names = prepare_xbox_world_files(
+                files, ensure_levelname=False, atom_names=atom_names,
+                canonical=False)
+        else:
+            sent_names = {fname: encode_atom_name(fname, atom_names, embedded)
+                          for fname in files}
+            encoded = {sent_names[fname]: data
+                       for fname, data in files.items()}
+            if len(encoded) != len(files):
+                raise ToolError('World file names collide in this '
+                                'container; nothing was uploaded.')
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    if replacing:
+        display = None
+        if is_import:
+            display = (minecraft.world_summary(files['level.dat'])
+                       .get('levelName') or None)
+        return _send_import_replace(storage, files, encoded,
+                                    display_name=display)
+    return _send_import_new(storage, files, encoded, embedded=True,
+                            atom_names=sent_names)
 
 
-def _send_import_replace(storage, files, encoded):
+def _send_import_replace(storage, files, encoded, display_name=None):
     """Replace the downloaded world's container (backup already made)."""
     manifest = SESSION['manifest']
     if not STATE.get('backup'):
@@ -829,7 +936,13 @@ def _send_import_replace(storage, files, encoded):
         again, rr = storage.manifest(name)
         if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
             raise ToolError('Cloud changed while preparing; no index update performed.')
-        container = SESSION.get('container_record') or {'fileName': name, 'displayName': name.split(',')[0]}
+        container = dict(SESSION.get('container_record')
+                         or {'fileName': name,
+                             'displayName': name.split(',')[0]})
+        if display_name:
+            # An import replacing this world renames the index record
+            # to the imported LevelName, like Minecraft's own records.
+            container['displayName'] = str(display_name)
         update_attempted = True
         storage.update(container, intended, etag); updated = True
         set_progress('Checking the cloud copy…', 80)
@@ -843,21 +956,72 @@ def _send_import_replace(storage, files, encoded):
             except Exception: pass
 
 
-def _send_import_new(storage, files, encoded, embedded=False, atom_names=None, note=None):
+def _created_container_diagnostic(storage, name, display, encoded):
+    """1.0.25: after a create, list the container index again and
+    report the new record exactly as Xbox lists it.
+
+    A manifest read-back only proves the atoms are stored; Professor's
+    invisible 1.0.24 import passed that. This shows the index record
+    Minecraft itself would see -- file name, display name, cloud time,
+    atom count -- or says plainly that the new container is NOT in the
+    list, instead of claiming Minecraft will show it. A listing
+    failure never undoes a created, read-back-verified world."""
+    base = {'container': name, 'displayName': display,
+            'atoms': len(encoded), 'atomNames': sorted(encoded),
+            'listed': False}
+    try:
+        containers, _pages = storage.list_containers()
+    except Exception as e:
+        base['text'] = ('Diagnostic: the world was created and read '
+                        'back, but the Xbox container list could not be '
+                        'checked (%s). New container: %s ("%s", %d atoms).'
+                        % (plain_error(e), name, display, len(encoded)))
+        log(base['text'])
+        return base
+    base['containers'] = [{'fileName': c.get('fileName'),
+                           'displayName': c.get('displayName'),
+                           'clientFileTime': c.get('clientFileTime')}
+                          for c in containers]
+    record = next((c for c in containers if c.get('fileName') == name), None)
+    if record is None:
+        base['text'] = ('Diagnostic: the world was created and read '
+                        'back, but the Xbox container list does NOT show '
+                        '%s ("%s", %d atoms) among its %d containers -- '
+                        'Minecraft may not show it.'
+                        % (name, display, len(encoded), len(containers)))
+    else:
+        base.update(listed=True, record={
+            k: record.get(k) for k in
+            ('fileName', 'displayName', 'clientFileTime', 'size',
+             'totalSize', 'sizeBytes', 'fileSize') if k in record})
+        when = record.get('clientFileTime')
+        base['text'] = ('Diagnostic: Xbox now lists %s ("%s"%s, %d '
+                        'atoms) among %d containers.'
+                        % (name, record.get('displayName') or display,
+                           ', cloud time ' + str(when) if when else '',
+                           len(encoded), len(containers)))
+    log(base['text'])
+    return base
+
+
+def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, note=None):
     """Create a brand-new container for the imported world (1.0.17).
 
-    No download, no backup, no existing container is touched. The
-    new container name is a fresh UUID + ',savedgame'; its display
-    name is the imported world's LevelName. After a successful
-    create + read-back verify, the session adopts the new container
-    so it can be downloaded/edited/sent again like any other world."""
+    No download, no backup, no existing container is touched. 1.0.25:
+    the container is WORLD<base64(internal world ID)>,savedgame like
+    Minecraft's own (never a plain UUID), its display name is the
+    world's LevelName, and callers hand in atoms already rebuilt by
+    prepare_xbox_world_files. After create + read-back verify the
+    container index is listed again for the diagnostic, and the
+    session adopts the new container -- wrapped files included, so a
+    later edit sends Xbox atoms back, not raw .mcworld bytes."""
     summary = {}
     try:
         summary = minecraft.world_summary(files['level.dat'])
-        display = summary.get('levelName') or 'Imported World'
+        display = str(summary.get('levelName') or '').strip() or 'Imported World'
     except Exception:
         display = 'Imported World'
-    name = str(uuid.uuid4()) + ',savedgame'
+    name = new_world_container_name()
     container = {'fileName': name, 'displayName': display}
     locked = created = False
     try:
@@ -869,18 +1033,22 @@ def _send_import_new(storage, files, encoded, embedded=False, atom_names=None, n
         set_progress('Checking the cloud copy…', 80)
         _verify_imported(storage, name, encoded, intended)
         returned, response = storage.manifest(name)
+        diagnostic = _created_container_diagnostic(storage, name, display,
+                                                   encoded)
         SESSION.update(container=name, container_record=container,
                        manifest=returned,
                        etag=response.headers.get('etag'),
                        files=dict(files), level_data=files['level.dat'],
                        atom_names=dict(atom_names or {}), embedded=embedded,
-                       unknown_atoms=[],
+                       unknown_atoms=[n for n in files
+                                      if EMBEDDED_RE.match(n)],
                        edited=None, sent=True)
         STATE.update(stage='done', error=None,
                      selected={'container': name, 'levelName': display, **summary})
         finish_progress('Sent and checked')
         return {'verified': True, 'imported': len(files), 'backup': None,
                 'container': name, 'created': True,
+                'diagnostic': diagnostic,
                 'note': note or 'New world created on Xbox -- nothing was replaced, so there is no backup to restore.'}
     finally:
         if locked:
@@ -897,8 +1065,9 @@ def preview_seeded_world(body):
     as its own pending kind, so the single Send to Xbox button
     always creates a NEW container and can never replace a
     downloaded world. [experimental]: a container carrying only
-    level.dat, with Minecraft expected to generate db/ on first
-    load, is unproven on the live service."""
+    level.dat + levelname.txt (1.0.25, both wrapped Xbox atoms in a
+    WORLD... container like an import), with Minecraft expected to
+    generate db/ on first load, is unproven on the live service."""
     body = body or {}
     raw_seed = str(body.get('seed', '')).strip()
     try:
@@ -913,7 +1082,11 @@ def preview_seeded_world(body):
             last_played=int(datetime.now().astimezone().timestamp()))
     except minecraft.MinecraftError as e:
         raise ToolError(str(e) + ' Nothing was uploaded.')
-    files = {'level.dat': minecraft.xbox_atom_wrapper('level.dat') + inner}
+    summary = minecraft.world_summary(inner)
+    files = {'level.dat': minecraft.wrap_xbox_atom('level.dat', inner),
+             'levelname.txt': minecraft.wrap_xbox_atom(
+                 'levelname.txt',
+                 str(summary['levelName']).encode('utf-8'))}
     SESSION['pending_seeded'] = files
     set_pending_send('seeded', 'Seeded world')
     summary = minecraft.world_summary(files['level.dat'])
@@ -940,10 +1113,9 @@ def send_seeded(confirmed):
         raise ToolError('Sign in and choose Minecraft, then add a seeded '
                         'world first. Nothing was uploaded.')
     minecraft.parse_level_dat(files['level.dat'])
-    encoded = {embedded_atom_name('level.dat'): files['level.dat']}
+    files, encoded, sent_names = prepare_xbox_world_files(files)
     return _send_import_new(
-        storage, files, encoded, embedded=True,
-        atom_names={'level.dat': embedded_atom_name('level.dat')},
+        storage, files, encoded, embedded=True, atom_names=sent_names,
         note='Seeded world created on Xbox [experimental] -- nothing '
              'was replaced, so there is no backup to restore. Open '
              'Minecraft and check it appears and generates.')

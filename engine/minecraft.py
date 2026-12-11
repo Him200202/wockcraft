@@ -1404,15 +1404,63 @@ def new_seeded_level_dat(seed, name, mode="survival", last_played=0):
     return build_level_dat(10, root)
 
 
-# The proven Xbox atom wrapper (1.0.18 diagnostic): a fixed 12-byte
-# prefix, the filename length as a big-endian u16, then the ASCII
-# filename -- 00 02 00 00 00 00 01 00 00 00 00 00 00 09 "level.dat".
-XBOX_ATOM_PREFIX = bytes.fromhex("000200000000010000000000")
+# The Xbox atom wrapper. Professor's 1.0.18 diagnostic proved the
+# level.dat bytes directly -- 00 02 00 00 00 00 01 00 00 00 00 00 00
+# 09 "level.dat" + a normal Bedrock level.dat. Open-source Xbox
+# Minecraft downloader evidence confirms the general layout for every
+# world atom: that fixed 13-byte prefix, a ONE-byte relative-path
+# length, the UTF-8 logical path ("level.dat", "levelname.txt",
+# "db/000052.log", ...), then the raw file contents. (The old
+# 12-byte prefix + big-endian u16 spelling produced identical bytes
+# for paths under 256 bytes; the one-byte field is the real limit.)
+XBOX_ATOM_PREFIX = bytes.fromhex("00020000000001000000000000")
 
 
 def xbox_atom_wrapper(filename):
-    name = str(filename).encode("ascii")
-    return XBOX_ATOM_PREFIX + struct.pack(">H", len(name)) + name
+    name = str(filename).encode("utf-8")
+    if not 1 <= len(name) <= 255:
+        raise MinecraftError(
+            "World file path %r does not fit the Xbox atom wrapper "
+            "(1-255 UTF-8 bytes). Nothing was uploaded." % str(filename))
+    return XBOX_ATOM_PREFIX + bytes([len(name)]) + name
+
+
+def unwrap_xbox_atom(data):
+    """(logical path, payload) when data carries the Xbox atom
+    wrapper, else None. The full 13-byte magic plus a plausible
+    UTF-8 relative path must match, so ordinary world files are
+    never mistaken for wrapped atoms."""
+    data = bytes(data or b"")
+    if len(data) < 14 or not data.startswith(XBOX_ATOM_PREFIX):
+        return None
+    size = data[13]
+    if size == 0 or len(data) < 14 + size:
+        return None
+    try:
+        path = data[14:14 + size].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if (not path or path.startswith(("/", "\\")) or "\\" in path
+            or ".." in path.split("/")
+            or any(ord(c) < 32 for c in path)):
+        return None
+    return path, data[14 + size:]
+
+
+def wrap_xbox_atom(filename, data):
+    """Wrap one logical world file as an Xbox atom, idempotently.
+
+    Already wrapped for the same logical path comes back
+    byte-for-byte (downloaded atoms must never be double-wrapped);
+    wrapped for a different path is rewrapped around its payload
+    under the path it is actually being sent as."""
+    data = bytes(data)
+    existing = unwrap_xbox_atom(data)
+    if existing is not None:
+        if existing[0] == str(filename):
+            return data
+        data = existing[1]
+    return xbox_atom_wrapper(filename) + data
 
 
 import io, zipfile

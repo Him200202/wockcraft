@@ -44,5 +44,5 @@ class CreateTests(unittest.TestCase):
         seeded=src[src.index('def send_seeded'):]
         self.assertIn('_send_import_new(', seeded[:900])
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.24'); self.assertIn('v1.0.24',HTML)
+        self.assertEqual(app.VERSION,'1.0.25'); self.assertIn('v1.0.25',HTML)
 if __name__=='__main__': unittest.main()

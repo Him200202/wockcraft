@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.24 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.25 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,33 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.25 additions
+
+- Invisible imported world fixed (Professor's 1.0.24 import said
+  "New world created on Xbox", then Minecraft showed no new world).
+  The audit found three format errors: standalone import uploaded
+  the .mcworld's raw bytes with no Xbox atom wrapper, under literal
+  names ("level.dat", "db/...") instead of EMBEDDED_<sha1(path)>, in
+  a plain-UUID container. Connected Storage stored and read that
+  back happily; it just was not a Minecraft world. Now every
+  imported file is rebuilt in the real format -- levelname.txt
+  ensured from LevelName, each logical file in the proven Xbox atom
+  wrapper (13-byte prefix + one-byte path length + logical path)
+  under EMBEDDED_<sha1(path)> -- in a
+  WORLD<base64(internal world ID)>,savedgame container like
+  Minecraft's own, display name = LevelName. Replace-imports and
+  seeded worlds (now level.dat + levelname.txt) get the same
+  treatment; downloaded layouts still round-trip, untouched and
+  opaque atoms byte-for-byte, wrapping idempotent. After a create,
+  Wockcraft lists the container index again and shows the new record
+  exactly as Xbox lists it (or says plainly that it is not listed),
+  in the UI and wockcraft.log. Caveats: the WORLD... shape is
+  evidenced by open-source Xbox downloader data and the wrapper by
+  Professor's real level.dat, but Wockcraft generating an internal
+  ID and Minecraft accepting the result still need the on-device
+  import test; seeded worlds remain [experimental] (no db/ until
+  Minecraft generates it). Tests: `tests/test_import1025.py`.
 
 ## 1.0.24 additions
 

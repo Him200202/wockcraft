@@ -220,8 +220,12 @@ class Storage:
         before, but that requires an EXISTING resource, so the live
         service answered HTTP 412 / service code 2008 -- it is not
         create-if-absent semantics. Wockstar has no create operation
-        to copy; its only write is update() with the real etag.) The name must be a
-        fresh ``<uuid>,savedgame`` the account does not already have.
+        to copy; its only write is update() with the real etag.) The name
+        must be a fresh container the account does not already have --
+        1.0.25: Wockcraft names new Minecraft worlds
+        ``WORLD<base64(internal world ID)>,savedgame`` like Minecraft's
+        own, after a plain-UUID import was accepted by the service but
+        never shown by the game.
         This is the one genuinely unproven step in standalone import:
         no public prior art creates a Minecraft container this way --
         if the service refuses it, the error surfaces plain-words and

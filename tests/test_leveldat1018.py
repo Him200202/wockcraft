@@ -171,9 +171,15 @@ class SeededWorldTests(unittest.TestCase):
         self.assertIsNone(result["backup"])
         container, manifest = storage.created[0]
         self.assertEqual(container["displayName"], "Fresh Seed")
-        self.assertEqual([a["name"] for a in manifest["atoms"]],
-                         [app.embedded_atom_name("level.dat")])
-        blob = storage.blobs[manifest["atoms"][0]["atom"].split(",")[0]]
+        # 1.0.25: level.dat + levelname.txt, both wrapped EMBEDDED
+        # atoms in a WORLD... container.
+        self.assertEqual({a["name"] for a in manifest["atoms"]},
+                         {app.embedded_atom_name("level.dat"),
+                          app.embedded_atom_name("levelname.txt")})
+        self.assertTrue(container["fileName"].startswith("WORLD"))
+        level_atom = next(a for a in manifest["atoms"]
+                          if a["name"] == app.embedded_atom_name("level.dat"))
+        blob = storage.blobs[level_atom["atom"].split(",")[0]]
         self.assertEqual(world_summary(blob)["seed"], 777)
         self.assertTrue(app.SESSION["embedded"])
 
@@ -213,10 +219,10 @@ class SeededWorldTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.24")
+        self.assertEqual(app.VERSION, "1.0.25")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.24", html)
+        self.assertIn("v1.0.25", html)
 
 
 if __name__ == "__main__":

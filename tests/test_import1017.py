@@ -36,6 +36,8 @@ class FakeStorage:
         self.updated = []
         self.locked = False
         self.manifests = {}
+        self.containers = []
+        self.list_calls = 0
 
         class Ident:
             def validate(self):
@@ -60,6 +62,14 @@ class FakeStorage:
     def create(self, container, manifest):
         self.created.append((container, manifest))
         self.manifests[container["fileName"]] = manifest
+        self.containers.append(
+            {"fileName": container["fileName"],
+             "displayName": container.get("displayName"),
+             "clientFileTime": "2026-12-10T20:00:00Z"})
+
+    def list_containers(self):
+        self.list_calls += 1
+        return list(self.containers), []
 
     def update(self, container, manifest, etag):
         self.updated.append((container, manifest, etag))
@@ -87,7 +97,7 @@ class StandaloneImportTests(unittest.TestCase):
         files = files or world_files()
         app.SESSION["import_files"] = files
         app.SESSION["pending_files"] = files
-        app.set_pending_send("files", "Imported world")
+        app.set_pending_send("files", "Imported world", import_world=True)
         return files
 
     def test_standalone_import_creates_new_container(self):
@@ -101,12 +111,23 @@ class StandaloneImportTests(unittest.TestCase):
         container, manifest = storage.created[0]
         self.assertTrue(container["fileName"].endswith(",savedgame"))
         self.assertEqual(container["displayName"], "Imported World")
-        # Atoms uploaded + read back byte-for-byte.
+        # 1.0.25: real Xbox format -- WORLD... container, every file a
+        # wrapped EMBEDDED_<sha1(path)> atom, levelname.txt ensured.
+        self.assertTrue(container["fileName"].startswith("WORLD"))
+        expected = dict(files)
+        expected["levelname.txt"] = b"Imported World"
         self.assertEqual(
-            {a["name"] for a in manifest["atoms"]}, set(files))
-        for a in manifest["atoms"]:
-            self.assertEqual(storage.blobs[a["atom"].split(",")[0]],
-                             files[a["name"]])
+            {a["name"] for a in manifest["atoms"]},
+            {app.embedded_atom_name(n) for n in expected})
+        for logical, raw in expected.items():
+            atom = next(a for a in manifest["atoms"]
+                        if a["name"] == app.embedded_atom_name(logical))
+            self.assertEqual(
+                minecraft.unwrap_xbox_atom(
+                    storage.blobs[atom["atom"].split(",")[0]]),
+                (logical, raw))
+        self.assertTrue(result["diagnostic"]["listed"])
+        self.assertIn(container["fileName"], result["diagnostic"]["text"])
         # Session adopts the new container for later download/edit.
         self.assertEqual(app.SESSION["container"], container["fileName"])
         self.assertEqual(app.STATE["stage"], "done")
@@ -164,7 +185,7 @@ class StandaloneImportTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.24")
+        self.assertEqual(app.VERSION, "1.0.25")
 
 
 if __name__ == "__main__":

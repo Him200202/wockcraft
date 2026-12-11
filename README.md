@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.34 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.35 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,35 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.35 additions
+
+- Invisible-addon audit (Professor's Arsenal test: sent and verified,
+  listed in neither pack list nor creative). The exact file was
+  tested locally, not bundled: format_version 2 BP+RP, 90+231 files,
+  correct header uuids/versions/dependencies, min_engine_version
+  1.26.40 / 1.21.100, no pack_scope. Wockcraft's output matched
+  Microsoft's exported-world format -- world_*_packs.json as
+  [{pack_id, version:[x,y,z]}], 10-character pack folders, manifest
+  at the folder root, EMBEDDED_<sha1(path)> atoms with correct
+  wrappers (321 pack atoms, none bad). No level.dat flag activates an
+  ordinary pack; experiments do not explain missing from both lists.
+  A genuine export also carries pack-history JSON, whose schema
+  Microsoft does not publish, so it is reported, never invented;
+  valid_known_packs.json is client-level, not a world file. Public
+  Xbox prior art shows cloud worlds with binding JSON but no pack
+  subfolders, so Minecraft cloud reconstruction / console discovery
+  remains the open, unproven question.
+- Real faults fixed: binding pack_id keeps the manifest's exact uuid
+  spelling; header/module uuid collisions refused; global pack_scope,
+  missing min_engine_version and dependency-version mismatches
+  warned; pack-history and CLOUD_* atoms recognised by hash.
+- Post-send pack diagnostic on the Send back page: bound packs, x/y
+  pack atoms in the read-back cloud manifest, bindings/history, and
+  the full atom listing (path, EMBEDDED name, bytes, OK/MISSING).
+  Decisive next test: open the world on Xbox, close Minecraft,
+  re-download here -- atoms gone means cloud reconstruction filtered
+  them; atoms kept means console pack discovery/registration.
 
 ## 1.0.34 additions
 

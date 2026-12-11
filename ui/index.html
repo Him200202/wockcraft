@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.34. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.34</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.35. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.35</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6083,7 +6083,7 @@ body{background:#000}
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="panel"><p class="sgxb-status" id="sendStatus" role="status">Nothing sent yet.</p>
 <div class="row"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
-<p class="ok" id="done"></p>
+<p class="ok" id="done"></p><pre id="packDiagnostic" hidden style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
 <div class="group" id="backupsGroup">
 <div class="section-head"><h2>Backups</h2><p>Need to go back after uploading? Restore a dated backup from here.</p><p id="backupNote"></p></div>
 <div class="row"><button class="btn" id="snapshot">Snapshot downloaded world</button><button class="btn" id="listBackups">List dated backups</button></div>
@@ -6097,7 +6097,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.34</span></span>
+      <span class="foot-actions"><span id="version">v1.0.35</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6271,7 +6271,10 @@ async function sendToXbox(btn){
  /* 1.0.25: a created world also shows the post-create diagnostic --
     the exact container record Xbox lists (or that it is not listed),
     so an invisible import is diagnosable from this page. */
- $('done').textContent=[j.backup?('Backup kept at '+j.backup):(j.note||''),(j.diagnostic&&j.diagnostic.text)||''].filter(Boolean).join(' ');showState(j.state)}
+ $('done').textContent=[j.backup?('Backup kept at '+j.backup):(j.note||''),(j.diagnostic&&j.diagnostic.text)||''].filter(Boolean).join(' ');
+ /* 1.0.35: every pack atom the read-back cloud manifest holds */
+ const pa=(j.diagnostic&&j.diagnostic.packAtoms)||[];$('packDiagnostic').hidden=!pa.length;
+ $('packDiagnostic').textContent=pa.map(x=>(x.inCloudManifest?'OK ':'MISSING ')+x.path+'  '+x.atom+'  '+x.bytes+' bytes').join('\n');showState(j.state)}
 $('send').onclick=e=>sendToXbox(e.currentTarget);
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);

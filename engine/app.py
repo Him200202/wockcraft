@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.34'
+VERSION = '1.0.35'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -239,8 +239,10 @@ def known_logical_paths():
         paths = ['level.dat', 'level.dat_old', 'level.dat_new',
                  'levelname.txt', 'world_icon.jpeg', 'world_icon.jpg',
                  'world_icon.png', 'world_behavior_packs.json',
-                 'world_resource_packs.json', 'world_known_packs.json',
-                 'valid_known_packs.json', 'scoreboard.dat',
+                 'world_resource_packs.json',
+                 'world_behavior_pack_history.json',
+                 'world_resource_pack_history.json',
+                 'CLOUD_TIMESTAMP', 'CLOUD_WORLD_SAVE', 'scoreboard.dat',
                  'db/CURRENT', 'db/LOCK', 'db/LOG', 'db/LOG.old']
         for i in range(2000):
             paths.append('db/MANIFEST-%06d' % i)
@@ -1047,6 +1049,53 @@ def _verify_imported(storage, name, encoded, intended, changed=None):
                 or sha(raw) != sha(encoded[atom['name']]):
             raise ToolError('Read-back differs from imported world; backup kept.')
     set_progress('Checking the cloud copy… %d of %d files' % (total, total), 100)
+    return returned
+
+_PACK_JSON = ('world_behavior_packs.json', 'world_resource_packs.json',
+              'world_behavior_pack_history.json',
+              'world_resource_pack_history.json')
+
+def _pack_send_diagnostic(files, encoded, sent_names, returned):
+    """1.0.35: what the read-back cloud manifest actually holds for
+    packs. Professor's Arsenal addon sent and verified, then showed
+    in neither pack list. Audit verdict: the binding JSON
+    ([{pack_id: header uuid, version: [x,y,z]}]), 10-character pack
+    folders, manifest at the folder root, EMBEDDED_<sha1(path)> names
+    and wrappers all match Microsoft's exported-world format and the
+    live-proven world atoms; no level.dat flag activates an ordinary
+    pack, and experiments do not explain a pack missing from both
+    lists. A genuine export also carries pack-history JSON, whose
+    schema Microsoft does not publish -- it is reported here, never
+    invented. Public Xbox prior art shows cloud worlds with binding
+    JSON but no pack subfolders, so Minecraft cloud reconstruction /
+    console discovery is the open question. This listing decides
+    whether the atoms reached Xbox at all; re-downloading after
+    opening the game decides whether Minecraft kept them."""
+    present = {x['name'] for x in atoms_of(returned)}
+    paths = sorted(n for n in files if n.startswith(
+        ('behavior_packs/', 'resource_packs/')) or n in _PACK_JSON)
+    atoms = [{'path': n, 'atom': (sent_names or {}).get(n),
+              'bytes': len(encoded.get((sent_names or {}).get(n), b'')),
+              'inCloudManifest': (sent_names or {}).get(n) in present}
+             for n in paths]
+    try:
+        packs = moblab.list_attached_packs(files)
+    except Exception:
+        packs = []
+    history = [n for n in _PACK_JSON[2:] if n in files]
+    pack_atoms = [x for x in atoms if '_packs/' in x['path']]
+    text = ('Pack diagnostic: %d bound pack(s), %d of %d pack atoms '
+            'in the read-back cloud manifest, bindings %s, history %s. '
+            'If Minecraft still lists none, close it, re-download this '
+            'world here and check whether the pack atoms survived -- '
+            'that decides cloud reconstruction vs pack discovery.'
+            % (len(packs), sum(x['inCloudManifest'] for x in pack_atoms),
+               len(pack_atoms),
+               ', '.join(n for n in _PACK_JSON[:2] if n in files) or 'none',
+               ', '.join(history) or 'absent (schema unpublished, not invented)'))
+    log(text)
+    return {'text': text, 'packs': packs, 'packAtoms': atoms,
+            'historyFiles': history}
 
 
 def send_import(confirmed):
@@ -1147,12 +1196,12 @@ def send_import(confirmed):
                        .get('levelName') or None)
         return _send_import_replace(storage, files, encoded,
                                     display_name=display,
-                                    baseline=baseline)
+                                    baseline=baseline, sent_names=sent_names)
     return _send_import_new(storage, files, encoded, embedded=True,
                             atom_names=sent_names)
 
 
-def _send_import_replace(storage, files, encoded, display_name=None, baseline=None):
+def _send_import_replace(storage, files, encoded, display_name=None, baseline=None, sent_names=None):
     """Replace the downloaded world's container (backup already made)."""
     manifest = SESSION['manifest']
     if not STATE.get('backup'):
@@ -1186,10 +1235,12 @@ def _send_import_replace(storage, files, encoded, display_name=None, baseline=No
         update_attempted = True
         storage.update(container, intended, etag); updated = True
         set_progress('Checking the cloud copy…')
-        _verify_imported(storage, name, encoded, intended, changed)
+        returned = _verify_imported(storage, name, encoded, intended, changed)
+        diagnostic = _pack_send_diagnostic(files, encoded, sent_names, returned)
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
         return {'verified': True, 'imported': len(files), 'backup': STATE['backup'],
+                'diagnostic': diagnostic,
                 'uploadedFiles': len(changed), 'totalFiles': len(encoded)}
     finally:
         if locked:
@@ -1272,10 +1323,16 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
         set_progress('Creating new world on Xbox…')
         storage.create(container, intended); created = True
         set_progress('Checking the cloud copy…')
-        _verify_imported(storage, name, encoded, intended)
+        verified = _verify_imported(storage, name, encoded, intended)
         returned, response = storage.manifest(name)
         diagnostic = _created_container_diagnostic(storage, name, display,
                                                    encoded)
+        pack_diag = _pack_send_diagnostic(files, encoded, atom_names,
+                                          verified)
+        diagnostic.update(packs=pack_diag['packs'],
+                          packAtoms=pack_diag['packAtoms'],
+                          historyFiles=pack_diag['historyFiles'])
+        diagnostic['text'] += ' ' + pack_diag['text']
         SESSION.update(container=name, container_record=container,
                        manifest=returned,
                        etag=response.headers.get('etag'),

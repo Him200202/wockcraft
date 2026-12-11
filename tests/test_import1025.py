@@ -268,8 +268,8 @@ class SeededTests(SendBase):
 
 class VersionAndUiTests(unittest.TestCase):
     def test_version_and_diagnostic_ui(self):
-        self.assertEqual(app.VERSION, '1.0.34')
-        self.assertIn('v1.0.34', HTML)
+        self.assertEqual(app.VERSION, '1.0.35')
+        self.assertIn('v1.0.35', HTML)
         self.assertIn('j.diagnostic', HTML)
         self.assertIn('check it is in your worlds', HTML)
         self.assertEqual(HTML.count(">Send to Xbox</button>"), 1)

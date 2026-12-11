@@ -143,8 +143,9 @@ def _packs_in(raw, repairs=()):
             raise MinecraftError('Pack manifest.json is not an object. Nothing was uploaded.')
         header = manifest.get('header') or {}
         puuid, version = header.get('uuid'), header.get('version')
+        uuid_text = str(puuid)
         try:
-            puuid = str(uuid.UUID(str(puuid)))
+            puuid = str(uuid.UUID(uuid_text))
         except Exception:
             raise MinecraftError('Pack manifest has no valid header uuid. Nothing was uploaded.')
         if not (isinstance(version, list) and len(version) == 3
@@ -152,6 +153,20 @@ def _packs_in(raw, repairs=()):
             raise MinecraftError('Pack manifest header version must be [x, y, z]. Nothing was uploaded.')
         modules = manifest.get('modules') or []
         types = {m.get('type') for m in modules if isinstance(m, dict)}
+        # 1.0.35 audit: Microsoft requires every module uuid to differ
+        # from the header and the other modules. A collision can make
+        # Bedrock reject the pack outright, so refuse it plainly
+        # instead of sending a pack that cannot be discovered.
+        seen_uuids = {puuid}
+        for mod in modules:
+            if isinstance(mod, dict) and mod.get('uuid'):
+                try:
+                    mu = str(uuid.UUID(str(mod['uuid'])))
+                except Exception:
+                    raise MinecraftError('Pack manifest has an invalid module uuid. Nothing was uploaded.')
+                if mu in seen_uuids:
+                    raise MinecraftError('Pack manifest reuses a uuid for the header/modules; Bedrock requires each to be different. Nothing was uploaded.')
+                seen_uuids.add(mu)
         if 'skin_pack' in types:
             raise MinecraftError(SKIN_REFUSAL)
         if types & {'data', 'script'}:
@@ -168,7 +183,10 @@ def _packs_in(raw, repairs=()):
                 if isinstance(d, dict)]
         mev = header.get('min_engine_version')
         packs.append({'kind': kind, 'name': str(header.get('name') or 'Pack'),
-                      'uuid': puuid, 'version': version, 'files': files,
+                      'uuid': puuid, 'uuid_text': uuid_text,
+                      'format_version': manifest.get('format_version'),
+                      'pack_scope': header.get('pack_scope'),
+                      'version': version, 'files': files,
                       'dependencies': deps,
                       'min_engine_version': mev if isinstance(mev, list) else None,
                       'module_types': sorted(str(t) for t in types),
@@ -308,7 +326,7 @@ def attach_packs(world_files, packs, creator_notes=True):
             files[dest + path] = data
         bind = ('world_behavior_packs.json' if pack['kind'] == 'behavior'
                 else 'world_resource_packs.json')
-        bindings[bind].append({'pack_id': pack['uuid'],
+        bindings[bind].append({'pack_id': pack.get('uuid_text') or pack['uuid'],
                                'version': pack['version']})
         label = ('%s %s pack: %s v%s — %d files in %s (folder name %d '
                  'characters, Xbox limit 10); detected: %s'
@@ -319,12 +337,25 @@ def attach_packs(world_files, packs, creator_notes=True):
         if pack.get('min_engine_version'):
             label += '; min_engine_version %s' % '.'.join(
                 map(str, pack['min_engine_version']))
+        if not pack.get('min_engine_version'):
+            label += '; WARNING: manifest has no min_engine_version (Microsoft requires it for behavior/resource packs)'
+        if pack.get('pack_scope') == 'global':
+            label += '; WARNING: pack_scope is global, so Minecraft may not list it in a world'
         if pack.get('repairs'):
             label += '; repaired: ' + '; '.join(pack['repairs'])
         changes.append(label)
         for dep in pack.get('dependencies') or []:
             if dep.get('uuid'):
-                if str(dep['uuid']) not in upload_ids | existing_ids:
+                dep_pack = next((p for p in packs
+                                 if p['uuid'] == str(dep['uuid']).lower()), None)
+                if dep_pack is not None and isinstance(dep.get('version'), list) \
+                        and dep['version'] != dep_pack['version']:
+                    changes.append(
+                        'WARNING: %s depends on %s v%s but the upload '
+                        'carries v%s.' % (pack['name'], dep_pack['name'],
+                            '.'.join(map(str, dep['version'])),
+                            '.'.join(map(str, dep_pack['version']))))
+                if str(dep['uuid']).lower() not in {x.lower() for x in upload_ids | existing_ids}:
                     changes.append(
                         'WARNING: %s depends on pack %s%s, which is NOT in '
                         'this upload and NOT already bound to this world. '

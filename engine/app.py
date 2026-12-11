@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.37'
+VERSION = '1.0.38'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -846,7 +846,14 @@ def download_world(container_name):
     folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
     folder.parent.mkdir(parents=True, exist_ok=True)
     set_progress('Backing up world…')
-    b = cloud_backup.backup(storage, folder, only=[container_name])
+    # 1.0.38: real x/y count (see backup.backup: downloads serialise
+    # on the broker's one pipe, so the fix is visibility + the bounded
+    # per-request wait, not fake parallelism).
+    b = cloud_backup.backup(
+        storage, folder, only=[container_name],
+        progress=lambda done, total: set_progress(
+            'Backing up world… %d of %d files' % (done, total),
+            int(100 * done / total) if total else 100))
     set_progress('Reading world files…')
     w = workspaces.create(folder)
     record = cloud_backup.select_container(b, container_name)
@@ -877,6 +884,8 @@ def download_world(container_name):
             'diagnostic': minecraft.diagnostic_text(level_data)}
         raise
     summary['sizeBytes'] = sum(len(v) for v in files.values())
+    summary['packReport'] = _downloaded_pack_report(files, manifest, unknown)
+    log(summary['packReport']['text'])
     for fname, fdata in files.items():
         if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
             if cache_world_preview(container_name, fdata):
@@ -1092,6 +1101,33 @@ _PACK_JSON = ('world_behavior_packs.json', 'world_resource_packs.json',
               'world_behavior_pack_history.json',
               'world_resource_pack_history.json')
 
+def _downloaded_pack_report(files, manifest, unknown=()):
+    """1.0.38: what the downloaded world ACTUALLY holds for packs,
+    from the downloaded manifest and decoded files -- the decisive
+    cloud-reconstruction evidence after opening the game. Opaque
+    atoms are counted as opaque, never guessed into pack files."""
+    behavior = sum(1 for n in files if n.startswith('behavior_packs/'))
+    resource = sum(1 for n in files if n.startswith('resource_packs/'))
+    bindings = [n for n in _PACK_JSON[:2] if n in files]
+    history = [n for n in _PACK_JSON[2:] if n in files]
+    try:
+        bound = len(moblab.list_attached_packs(files))
+    except Exception:
+        bound = None
+    total = len(atoms_of(manifest)) if manifest else len(files)
+    text = ('Downloaded packs: %d behavior_packs + %d resource_packs '
+            'atoms of %d cloud atoms, %s bound pack(s), bindings %s, '
+            'history %s, %d opaque atom(s).'
+            % (behavior, resource, total,
+               'unreadable' if bound is None else bound,
+               ', '.join(bindings) or 'none',
+               ', '.join(history) or 'absent', len(unknown or ())))
+    return {'text': text, 'behaviorPackAtoms': behavior,
+            'resourcePackAtoms': resource, 'totalAtoms': total,
+            'boundPacks': bound, 'bindings': bindings,
+            'historyFiles': history, 'opaqueAtoms': len(unknown or ())}
+
+
 def _pack_send_diagnostic(files, encoded, sent_names, returned):
     """1.0.35: what the read-back cloud manifest actually holds for
     packs. Professor's Arsenal addon sent and verified, then showed
@@ -1101,9 +1137,10 @@ def _pack_send_diagnostic(files, encoded, sent_names, returned):
     and wrappers all match Microsoft's exported-world format and the
     live-proven world atoms; no level.dat flag activates an ordinary
     pack, and experiments do not explain a pack missing from both
-    lists. A genuine export also carries pack-history JSON, whose
-    schema Microsoft does not publish -- it is reported here, never
-    invented. Public Xbox prior art shows cloud worlds with binding
+    lists. A genuine export also carries pack-history JSON (schema
+    proven 1.0.38 from Mojang's creator tools, now written on attach;
+    not proven Xbox requires it). Public Xbox prior art shows cloud
+    worlds with binding
     JSON but no pack subfolders, so Minecraft cloud reconstruction /
     console discovery is the open question. This listing decides
     whether the atoms reached Xbox at all; re-downloading after
@@ -1119,7 +1156,15 @@ def _pack_send_diagnostic(files, encoded, sent_names, returned):
         packs = moblab.list_attached_packs(files)
     except Exception:
         packs = []
-    history = [n for n in _PACK_JSON[2:] if n in files]
+    # 1.0.38: presence from the READ-BACK cloud manifest, not the
+    # local files (sent atom name, canonical EMBEDDED name, or the
+    # literal name in a literal-layout container).
+    def _in_cloud(n):
+        return bool({(sent_names or {}).get(n), embedded_atom_name(n), n}
+                    & present)
+    history = [n for n in _PACK_JSON[2:] if _in_cloud(n)]
+    bindings = [n for n in _PACK_JSON[:2] if _in_cloud(n)]
+    versions = moblab.pack_version_report(files)
     pack_atoms = [x for x in atoms if '_packs/' in x['path']]
     text = ('Pack diagnostic: %d bound pack(s), %d of %d pack atoms '
             'in the read-back cloud manifest, bindings %s, history %s. '
@@ -1128,11 +1173,14 @@ def _pack_send_diagnostic(files, encoded, sent_names, returned):
             'that decides cloud reconstruction vs pack discovery.'
             % (len(packs), sum(x['inCloudManifest'] for x in pack_atoms),
                len(pack_atoms),
-               ', '.join(n for n in _PACK_JSON[:2] if n in files) or 'none',
-               ', '.join(history) or 'absent (schema unpublished, not invented)'))
+               ', '.join(bindings) or 'none in cloud manifest',
+               ', '.join(history) or 'absent from cloud manifest'))
+    if versions:
+        text += ' ' + ' '.join(versions)
     log(text)
     return {'text': text, 'packs': packs, 'packAtoms': atoms,
-            'historyFiles': history}
+            'historyFiles': history, 'bindings': bindings,
+            'versionReport': versions}
 
 
 def send_import(confirmed):

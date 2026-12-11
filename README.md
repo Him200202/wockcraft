@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.37 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.38 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,51 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.38 additions
+
+- Pack-history files written on attach (addon import and the custom
+  painting/disc packs, which share the attach path): a genuine
+  exported world carries world_behavior_pack_history.json and
+  world_resource_pack_history.json at the world root beside the
+  bindings, {"packs": [{"can_be_redownloaded": false, "name": <plain
+  string, or {"en_US": "..."}>, "uuid": <header uuid>, "version":
+  [x,y,z]}]}. Sources: Microsoft Learn, createaworldtemplate
+  (learn.microsoft.com/en-us/minecraft/creator/documents/
+  createaworldtemplate) and Mojang's minecraft-creator-tools
+  (github.com/Mojang/minecraft-creator-tools: IPackHistory.ts,
+  IPackHistoryItem.ts, the MCWorld.ts writer, and the sample world
+  aop_mobwt). Existing entries and unknown fields are preserved,
+  upsert is by uuid, a literal manifest name stays a plain string,
+  "pack.name" resolves through a real texts/en_US.lang, nothing is
+  invented, and unreadable history refuses plainly instead of being
+  overwritten. Removing a pack removes its entry; an empty history
+  file is deleted, as Mojang's writer does. Honest caveat: it is NOT
+  proven Xbox requires history, so this is not claimed as the fix
+  for an addon Minecraft does not list. valid_known_packs.json is
+  client/server-root and world_known_packs.json has no evidence;
+  neither is created. History atoms go through the normal
+  EMBEDDED/wrapper send and changed-atom logic, and the post-send
+  diagnostic reports bindings/history from the read-back cloud
+  manifest, not the local files.
+- Version honesty in the pack preview and diagnostic: each pack's
+  min_engine_version and script module dependencies against the
+  world's level.dat baseGameVersion, with a plain warning when the
+  pack requires newer. The world version may lag the console, so
+  the send is never blocked and incompatibility is not claimed.
+- Download stuck on backup: audited, not guessed. Every atom
+  download is a titlestorage GET through the Xbox app broker's one
+  lock-serialised pipe (downloads get no direct blob URL, unlike
+  upload PUTs), so parallel threads could not overlap the network;
+  backup was serial with no count shown, and each request is bounded
+  at 75 s. A world carrying hundreds of pack atoms therefore looked
+  hung while working -- that code cause is proven; whether it was
+  the whole of any one live hang is not. Backup now shows a real
+  "Backing up world... x of y files" count, a failure names the file
+  it died on, and no overall cap kills a legitimately big world.
+  On download the world summary reports the actual pack atoms
+  (behavior_packs/resource_packs counts, bound packs, bindings,
+  history, opaque atoms) from the downloaded manifest/files.
 
 ## 1.0.37 additions
 

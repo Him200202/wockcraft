@@ -180,10 +180,10 @@ class Ui107Tests(unittest.TestCase):
         for hook in ('preset_package', 'packFile', 'listPacks',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.37'):
+                     'backupSchedule', 'v1.0.38'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.37')
+        self.assertEqual(app.VERSION, '1.0.38')
 
 if __name__ == '__main__':
     unittest.main()

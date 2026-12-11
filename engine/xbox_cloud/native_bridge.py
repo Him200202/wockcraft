@@ -385,7 +385,7 @@ class NativeBroker:
                 self.stream = None
                 raise CodedError('xbox_broker_timeout',
                                  'The Xbox app did not answer one cloud request in %d s; '
-                                 'the send was stopped instead of waiting forever. '
+                                 'the request was stopped instead of waiting forever. '
                                  'Whether Xbox acted on it is unknown, so download '
                                  'the world again and check it before retrying.'
                                  % getattr(self, 'exchange_seconds', EXCHANGE_SECONDS))

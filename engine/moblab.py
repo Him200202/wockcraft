@@ -183,6 +183,7 @@ def _packs_in(raw, repairs=()):
                 if isinstance(d, dict)]
         mev = header.get('min_engine_version')
         packs.append({'kind': kind, 'name': str(header.get('name') or 'Pack'),
+                      'header_name': header.get('name') if isinstance(header.get('name'), str) else None,
                       'uuid': puuid, 'uuid_text': uuid_text,
                       'format_version': manifest.get('format_version'),
                       'pack_scope': header.get('pack_scope'),
@@ -263,6 +264,176 @@ def _detected(pack):
         found.append('a script module')
     return ', '.join(found) if found else 'no entities/items/blocks/scripts folders detected'
 
+# 1.0.38: pack-history files, proven schema (not a proven Xbox fix).
+# Microsoft's world-template doc and Mojang's minecraft-creator-tools
+# sample world carry world_behavior_pack_history.json /
+# world_resource_pack_history.json at the world root beside the
+# bindings: {"packs": [{"can_be_redownloaded": false, "name": <plain
+# string, or {"en_US": "..."}>, "uuid": <header uuid>, "version":
+# [x,y,z]}]}. Mojang's MCWorld.ts writer adds such an entry when
+# ensuring a pack (can_be_redownloaded false, plain-string name) and
+# deletes the file when packs is empty; its sample resolves
+# header.name "pack.name" through texts/en_US.lang into {"en_US": ...}.
+# Sources: learn.microsoft.com/en-us/minecraft/creator/documents/
+# createaworldtemplate; github.com/Mojang/minecraft-creator-tools
+# (IPackHistory.ts, IPackHistoryItem.ts, MCWorld.ts, samplecontent
+# aop_mobwt world_behavior_pack_history.json). NOT proven Xbox
+# requires history. valid_known_packs.json is client/server-root and
+# world_known_packs.json has no evidence: neither is ever created.
+_PACK_HISTORY = {'behavior': 'world_behavior_pack_history.json',
+                 'resource': 'world_resource_pack_history.json'}
+
+def _read_history(files, fname):
+    """Parsed history object, or None when absent. Unparseable or
+    wrong-shaped history refuses plainly: overwriting it silently
+    could drop real entries Wockcraft cannot read."""
+    if fname not in files:
+        return None
+    data = files[fname]
+    unwrapped = minecraft.unwrap_xbox_atom(data)
+    if unwrapped is not None:
+        data = unwrapped[1]
+    try:
+        obj = json.loads(data.decode('utf-8-sig'))
+        if not isinstance(obj, dict) or not isinstance(obj.get('packs'), list):
+            raise ValueError
+    except Exception:
+        raise MinecraftError(fname + ' in this world is not valid pack-'
+                             'history JSON ({"packs": [...]}); refusing '
+                             'to overwrite it. Nothing was changed.')
+    return obj
+
+def _history_name(pack):
+    """Exactly what the manifest gives, never an invented display
+    name: a literal header.name stays a plain string; "pack.name"
+    with a real texts/en_US.lang pack.name= becomes {"en_US": exact
+    value} (Mojang sample); unresolvable stays Mojang-writer plain
+    string (the manifest's own text, or empty when it gives none)."""
+    raw = pack.get('header_name', pack.get('name'))
+    if raw == 'pack.name':
+        lang = (pack.get('files') or {}).get('texts/en_US.lang')
+        if lang is not None:
+            try:
+                text = lang.decode('utf-8-sig')
+            except Exception:
+                text = ''
+            for line in text.splitlines():
+                if line.startswith('pack.name='):
+                    value = line[len('pack.name='):]
+                    if value:
+                        return {'en_US': value}
+                    break
+    return raw if isinstance(raw, str) else ''
+
+def _upsert_history(histories, pack):
+    """Upsert by uuid into histories[kind] (a history object), moving
+    a same-uuid entry out of the other file. Unknown entries and
+    unknown fields survive verbatim; only the proven fields of this
+    pack's own entry are set."""
+    uid = str(pack['uuid']).lower()
+    entry = None
+    for obj in histories.values():
+        if obj is None:
+            continue
+        for e in list(obj['packs']):
+            if isinstance(e, dict) and str(e.get('uuid')).lower() == uid:
+                entry = e if entry is None else entry
+                obj['packs'].remove(e)
+    if entry is None:
+        entry = {}
+    entry['can_be_redownloaded'] = False   # custom pack, proven value
+    entry['name'] = _history_name(pack)
+    entry['uuid'] = pack.get('uuid_text') or pack['uuid']
+    entry['version'] = pack['version']
+    # Proven key order for a fresh entry; preserved extras follow.
+    ordered = {k: entry[k] for k in
+               ('can_be_redownloaded', 'name', 'uuid', 'version')}
+    ordered.update({k: v for k, v in entry.items() if k not in ordered})
+    if histories[pack['kind']] is None:
+        histories[pack['kind']] = {'packs': []}
+    histories[pack['kind']]['packs'].append(ordered)
+
+def _write_histories(files, histories):
+    for kind, obj in histories.items():
+        fname = _PACK_HISTORY[kind]
+        if obj is None:
+            continue
+        if obj['packs']:
+            files[fname] = json.dumps(obj, indent=2).encode()
+        else:
+            files.pop(fname, None)   # Mojang writer: empty -> deleted
+
+def _world_base_version(files):
+    """(display, int tuple or None) from level.dat baseGameVersion
+    when present, else (None, None). String ("1.21.50") and int-list
+    tags are both read as stored; nothing is guessed."""
+    try:
+        _v, root = minecraft.parse_level_dat(files['level.dat'])
+    except Exception:
+        return None, None
+    tag = root.get('baseGameVersion')
+    if tag is None:
+        return None, None
+    value = tag.value
+    if isinstance(value, str) and value:
+        parts = value.split('.')
+        nums = tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
+        return value, nums
+    if tag.type == LIST:
+        nums = tuple(i.value for i in value[1]
+                     if isinstance(i.value, int))
+        if nums:
+            return '.'.join(map(str, nums)), nums
+    return str(value), None
+
+def _version_note(name, mev, deps, base):
+    display, nums = base
+    scripts = ['%s %s' % (d['module_name'], d['version']) if d.get('version')
+               else str(d['module_name']) for d in (deps or [])
+               if isinstance(d, dict) and d.get('module_name')]
+    note = ('Version check: %s min_engine_version %s; script module '
+            'dependencies %s; world level.dat baseGameVersion %s.'
+            % (name, '.'.join(map(str, mev)) if mev else 'absent',
+               ', '.join(scripts) or 'none',
+               display or 'absent (nothing to compare)'))
+    if mev and nums:
+        width = max(len(mev), len(nums))
+        pad = lambda v: tuple(v) + (0,) * (width - len(v))
+        if pad(mev) > pad(nums):
+            note += (' WARNING: this pack requires a newer Minecraft '
+                     'than the world version recorded in level.dat. The '
+                     'world version may lag the console, so the send is '
+                     'not blocked and incompatibility is not proven.')
+    return note
+
+def pack_version_report(files):
+    """Version-honesty notes for the pack manifests actually in this
+    world (diagnostic): min_engine_version + script modules vs
+    level.dat baseGameVersion. Unreadable manifests are said so."""
+    base, notes = _world_base_version(files), []
+    for fname in sorted(files):
+        parts = fname.split('/')
+        if len(parts) != 3 or parts[0] not in ('behavior_packs', 'resource_packs') \
+                or parts[2] != 'manifest.json':
+            continue
+        data = files[fname]
+        unwrapped = minecraft.unwrap_xbox_atom(data)
+        if unwrapped is not None:
+            data = unwrapped[1]
+        try:
+            manifest = json.loads(data.decode('utf-8-sig'))
+            header = manifest.get('header') or {}
+        except Exception:
+            notes.append('Version check: %s is not readable JSON.' % fname)
+            continue
+        mev = header.get('min_engine_version')
+        notes.append(_version_note(
+            str(header.get('name') or fname),
+            mev if isinstance(mev, list) else None,
+            manifest.get('dependencies') or [], base))
+    return notes
+
+
 def attach_packs(world_files, packs, creator_notes=True):
     """Return (new_files, change labels). Validates everything before
     changing anything: 10-char folders, 255-byte Xbox wrapper paths,
@@ -279,6 +450,10 @@ def attach_packs(world_files, packs, creator_notes=True):
     files = dict(world_files)
     bindings = {bind: _read_bindings(files, bind)
                 for _k, bind, _f in _PACK_BINDINGS}
+    # 1.0.38: both histories read (and refused if unreadable) before
+    # anything changes, so attach never leaves one stale.
+    histories = {k: _read_history(files, f) for k, f in _PACK_HISTORY.items()}
+    base_version = _world_base_version(files)
     existing_ids = {str(e['pack_id']) for es in bindings.values() for e in es
                     if isinstance(e, dict) and e.get('pack_id')}
     upload_ids = {p['uuid'] for p in packs}
@@ -328,6 +503,7 @@ def attach_packs(world_files, packs, creator_notes=True):
                 else 'world_resource_packs.json')
         bindings[bind].append({'pack_id': pack.get('uuid_text') or pack['uuid'],
                                'version': pack['version']})
+        _upsert_history(histories, pack)
         label = ('%s %s pack: %s v%s — %d files in %s (folder name %d '
                  'characters, Xbox limit 10); detected: %s'
                  % ('Replaced' if replaced else 'Attached', pack['kind'],
@@ -344,6 +520,9 @@ def attach_packs(world_files, packs, creator_notes=True):
         if pack.get('repairs'):
             label += '; repaired: ' + '; '.join(pack['repairs'])
         changes.append(label)
+        changes.append(_version_note(pack['name'],
+                                     pack.get('min_engine_version'),
+                                     pack.get('dependencies'), base_version))
         for dep in pack.get('dependencies') or []:
             if dep.get('uuid'):
                 dep_pack = next((p for p in packs
@@ -372,6 +551,10 @@ def attach_packs(world_files, packs, creator_notes=True):
     for bind, entries in bindings.items():
         if entries or bind in files:
             files[bind] = json.dumps(entries, indent=2).encode()
+    _write_histories(files, histories)
+    changes.append('Pack history written beside the bindings (proven '
+                   'exported-world schema); not proven Xbox requires it, '
+                   'so this is not claimed as a fix.')
     if any(p['kind'] == 'behavior' for p in packs):
         changes.append('Achievements: behavior packs disable earning on '
                        'this world.')
@@ -430,7 +613,7 @@ def _custom_resource_pack(name, files):
                            'version': [1, 0, 0]},
                 'modules': [{'type': 'resources', 'uuid': module_uuid,
                              'version': [1, 0, 0]}]}
-    return {'kind': 'resource', 'name': name, 'uuid': header_uuid,
+    return {'kind': 'resource', 'name': name, 'header_name': name, 'uuid': header_uuid,
             'version': [1, 0, 0], 'dependencies': [],
             'min_engine_version': None, 'module_types': ['resources'],
             'repairs': [],
@@ -735,8 +918,15 @@ def remove_pack(files, kind, pack_id):
             if not (isinstance(e, dict) and str(e.get('pack_id')) == str(pack_id))]
     if len(kept) == len(entries):
         raise MinecraftError('That pack is not attached to this world. Nothing was changed.')
+    history = _read_history(files, _PACK_HISTORY[kind])  # refuse unreadable
     new = dict(files)
     new[bind] = json.dumps(kept, indent=2).encode()
+    if history is not None:
+        history['packs'] = [e for e in history['packs']
+                            if not (isinstance(e, dict)
+                                    and str(e.get('uuid')).lower()
+                                    == str(pack_id).lower())]
+        _write_histories(new, {kind: history})
     folder, name = _pack_folder_names(files).get(str(pack_id), (None, None))
     removed_files = 0
     if folder:

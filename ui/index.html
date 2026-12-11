@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.37. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.37</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.38. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.38</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6097,7 +6097,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.37</span></span>
+      <span class="foot-actions"><span id="version">v1.0.38</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6174,7 +6174,7 @@ function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;pendingK
     in the data. The step the server reports is adopted by the wrapper
     below, so a reload resumes on the same tab. */
  if(s.selected){const sel=s.selected,mode=sel.gameMode||'Mode unknown';
-  $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup;
+  $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup+((sel.packReport&&sel.packReport.text)?' · '+sel.packReport.text:'');
   $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.';
   if(sel.achievements){const el=$('achievementStatus');if(!el.dataset.base)el.dataset.base=el.textContent;el.textContent=(!sel.achievements.blockers.length?'Achievements: no blockers found in level.dat (that is not a guarantee — packs/profile are not visible here). ':'Blockers in level.dat: '+sel.achievements.blockers.join(', ')+'. ')+el.dataset.base}
   $('editorTitle').textContent=(sel.levelName||sel.container)+' — '+mode;

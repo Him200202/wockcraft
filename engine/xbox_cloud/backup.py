@@ -5,15 +5,31 @@ import copy
 from pathlib import Path
 
 from .common import ToolError, canonical, now, read_json, safe_file, sha, write_json
+from .errors import CodedError
 from .storage import atoms_of, reference_fingerprint
 
 
-def backup(storage, out, only=None):
+def backup(storage, out, only=None, progress=None):
     """Verified backup of the account's containers. `only` (a list of
     fileNames) backs up just those containers: downloading one world
     must not fail -- or take minutes -- because an unrelated world on
     the same account has a broken atom. Default (None) keeps the old
-    back-up-everything behaviour for other callers."""
+    back-up-everything behaviour for other callers.
+
+    1.0.38 (download stuck on "Backing up world..."): audited, every
+    atom download is a titlestorage GET through the native broker's
+    ONE lock-serialised pipe (storage.download -> Transport broker
+    route; there is no direct blob URL for downloads, unlike upload
+    PUTs), so threads here could not overlap the network -- they
+    would only queue on that lock. Downloads therefore stay serial
+    and honest, but no longer silent: progress(done, total) fires
+    per atom of the container being backed up, and a failure names
+    the file it died on. Each broker exchange is already bounded
+    (native_bridge EXCHANGE_SECONDS, 75 s, stream poisoned on
+    timeout); what was unbounded was the user's wait with no count,
+    which a world carrying hundreds of pack atoms makes look like a
+    hang. No overall cap: a big world legitimately takes minutes,
+    and killing it mid-backup would help nobody."""
     out = Path(out).resolve()
     # mkdir without exist_ok deliberately refuses any existing destination.
     out.mkdir(parents=True, exist_ok=False)
@@ -46,13 +62,29 @@ def backup(storage, out, only=None):
         record = {"container": container, "manifest_path": manifest_path,
                   "etag": response.headers.get("etag") or container.get("etag"),
                   "manifest_fingerprint": reference_fingerprint(manifest), "atoms": []}
-        for ai, atom in enumerate(atoms_of(manifest)):
-            data = storage.download(atom["atom"])
+        atoms = atoms_of(manifest)
+        if progress:
+            progress(0, len(atoms))
+        for ai, atom in enumerate(atoms):
+            try:
+                data = storage.download(atom["atom"])
+            except CodedError as exc:
+                raise CodedError(exc.code, "%s (backing up file %d of %d: %s; "
+                                 "backup incomplete, nothing was uploaded)"
+                                 % (exc.detail or exc.code, ai + 1, len(atoms),
+                                    atom["name"])) from None
+            except ToolError as exc:
+                # Original text first: errors.classify matches prefixes.
+                raise ToolError("%s (backing up file %d of %d: %s; backup "
+                                "incomplete, nothing was uploaded)"
+                                % (exc, ai + 1, len(atoms), atom["name"])) from None
             if "size" in atom and atom["size"] != len(data):
                 raise ToolError("Atom download size differs from manifest; backup incomplete")
             relative = f"{prefix}/atoms/{ai:04d}.bin"
             save(relative, data)
             record["atoms"].append({**atom, "path": relative, "size": len(data), "sha256": sha(data)})
+            if progress:
+                progress(ai + 1, len(atoms))
         # Don't certify a mixture of old/new objects if the game synced during backup.
         again, rr = storage.manifest(filename)
         if canonical(again) != canonical(manifest) or (record["etag"] and rr.headers.get("etag") and record["etag"] != rr.headers["etag"]):

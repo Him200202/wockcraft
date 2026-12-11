@@ -21,5 +21,5 @@ class CurseForgeTests(unittest.TestCase):
         for u in ('class=maps', 'class=texture-packs', 'class=addons'):
             self.assertIn(u, HTML); self.assertIn(u, SEEDS)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.37'); self.assertIn('v1.0.37', HTML)
+        self.assertEqual(app.VERSION, '1.0.38'); self.assertIn('v1.0.38', HTML)
 if __name__ == '__main__': unittest.main()

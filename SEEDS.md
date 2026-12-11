@@ -1,11 +1,11 @@
 # Minecraft Bedrock Seeds — Wockcraft reference
 
-Researched 2026-12-10 from published seed lists (see Sources). Every seed below was copied from a fetched source — none invented. Highlights are short paraphrases in our own words. **Version matters:** world generation changes between updates, and Java/Bedrock place structures differently even on the same seed, so check a seed on a seed map (Maps section) set to Bedrock + the version noted before committing a long-term world. Two source errors were excluded: a Dexerto 'Dark Oak Mansion' number longer than a 64-bit seed, and a Screen Rant entry whose heading and table gave different seeds.
+Researched 2026-12-10 (28 more Bedrock-marked seeds added in 1.0.19) from published seed lists (see Sources). Every seed below was copied from a fetched source — none invented. Highlights are short paraphrases in our own words. **Version matters:** world generation changes between updates, and Java/Bedrock place structures differently even on the same seed, so check a seed on a seed map (Maps section) set to Bedrock + the version noted before committing a long-term world. Two source errors were excluded: a Dexerto 'Dark Oak Mansion' number longer than a 64-bit seed, and a Screen Rant entry whose heading and table gave different seeds.
 
-**Total: 104 seeds** — Spawn starts: 25, Structures: 28, Biomes: 31, Loot: 20.
+**Total: 132 seeds** — Spawn starts: 31, Structures: 35, Biomes: 40, Loot: 26.
 
 
-## Spawn starts (25)
+## Spawn starts (31)
 
 | Seed | Bedrock version (as noted by source) | Highlights | Source |
 |---|---|---|---|
@@ -34,8 +34,14 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 | `5206232362618376495` | Bedrock, 26.52 section / Nov 2026 list | Three villages around striking build spots with trees and caves for materials | Dexerto |
 | `302304127329527063` | 26.3 list; Java-generated, terrain parity, marked Java & Bedrock unless noted | Four villages around a taiga spawn plus a nearby mineshaft and shipwreck (structures may differ on Bedrock) | Beebom |
 | `6969000000015129972` | 26.3 list; Java-generated, terrain parity, marked Java & Bedrock unless noted | Two big snowy villages at spawn, ruined portal, igloo with basement and cold ruins nearby (structures may differ on Bedrock) | Beebom |
+| `3914573096492399393` | Bedrock 1.21 | Spawn between two plains villages, each with a blacksmith; cherry groves north and colder biomes across the ocean | Pro Game Guides — Village Seeds |
+| `-7618193713494904034` | Bedrock 1.21 | Large savanna village near spawn with crops and animals, a ruined portal beside it, and a trial chamber below the area | Pro Game Guides — Village Seeds |
+| `-9135180506689895481` | Bedrock 26.44 | Large plains start with three plains villages in different directions, one up in meadow hills | Sportskeeda |
+| `-2592218130692733535` | Bedrock 26.44 | Forest start between a taiga village with weaponsmiths and farmers and plains villages, including one with several clerics | Sportskeeda |
+| `1042995621690160166` | Bedrock 26.44 | Plains village spread across a wide river, ringed by hills and a snowy mountain, with a deep cave entrance nearby | Sportskeeda |
+| `-4224154500203768748` | 26.3 list; marked Bedrock | Village very close to spawn among cherry trees, with more cherry groves and several trial chambers around it | Sportskeeda |
 
-## Structures (villages / mansions / temples / strongholds) (28)
+## Structures (villages / mansions / temples / strongholds) (35)
 
 | Seed | Bedrock version (as noted by source) | Highlights | Source |
 |---|---|---|---|
@@ -67,8 +73,15 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 | `3969050895776678404` | Bedrock, 26.52 section / Nov 2026 list | Cave mansion at spawn in a pale garden, second mansion nearby, plus village, outpost and cherry biome | Dexerto |
 | `5086370485496795542` | Bedrock, 26.52 section / Nov 2026 list | Pillager outpost atop a tall spire on Bedrock (a village sits there on Java) | Dexerto |
 | `7226627000711902118` | Bedrock, 26.52 section / Nov 2026 list | Village built up a tower in a harsh landscape — vertical building challenge with useful resources | Dexerto |
+| `1335147654919104982` | Bedrock 1.21 | Zombified savanna village to cure and rebuild, with a trial chamber nearby and a shipwreck in the area | Pro Game Guides — Village Seeds |
+| `7178204071939661938` | Bedrock 1.21 | Taiga village partly generated inside a cave; lush cave, mineshaft and a small deep-dark section underneath | Pro Game Guides — Village Seeds |
+| `8299862725441765001` | Bedrock 1.21 | Desert village on the jungle border beside a jungle temple, with a trial chamber under the village | Pro Game Guides — Village Seeds |
+| `-5250417527492330712` | Bedrock 1.21 | Zombified plains village on a mountain, with a ruined portal on the same mountain | Pro Game Guides — Village Seeds |
+| `-599696079251312033` | Bedrock 1.21 | Meadow-mountain plains village threatened by a nearby pillager outpost; dripstone cave, cherry grove and a second village around | Pro Game Guides — Village Seeds |
+| `-6281941830852333159` | Bedrock 26.44 | Dense taiga start with four taiga villages not far from spawn | Sportskeeda |
+| `7086852002534687777` | 26.3 list; marked Bedrock | Tundra village overshadowed by a pillager outpost, plus a basement igloo, trial chamber and ruined portal | Sportskeeda |
 
-## Biomes (rare / cherry / mangrove / pale garden / etc.) (31)
+## Biomes (rare / cherry / mangrove / pale garden / etc.) (40)
 
 | Seed | Bedrock version (as noted by source) | Highlights | Source |
 |---|---|---|---|
@@ -103,8 +116,17 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 | `2730736955036560709` | Bedrock, 26.52 section / Nov 2026 list | Desert with a coral reef and mesa trees right by spawn | Dexerto |
 | `-3286535658713234462` | Bedrock, 26.52 section / Nov 2026 list | Mushroom island among ice spikes with a lush cave in its centre (coords given in source) | Dexerto |
 | `2048005618087379093` | Bedrock, 26.52 section / Nov 2026 list | Cherry-blossom island with village, deep-dark cave, pillager outpost and Nether portal nearby | Dexerto |
+| `-2592555450603956872` | Bedrock 26.44 | Plains village at the foot of tall frozen peaks, with cherry trees through the settlement | Sportskeeda |
+| `-36698754767606760` | Bedrock 26.44 | Savanna start, cherry-grove hill to the north, and a large cave and ravine system below it reaching diamond levels | Sportskeeda |
+| `5306427024424199887` | Bedrock 26.44 | Birch-forest spawn by the ocean, a ruined portal and pale garden; cherry patches northwest, one with a plains village and monster room below it | Sportskeeda |
+| `5480987504042101543` | Bedrock 26.44 | Large cherry grove enclosed by a frozen-peaks range, with a village climbing from plains onto the mountainside | Sportskeeda |
+| `-3248040441770110058` | Bedrock 26.44 | Spawn inside a very large cherry grove, described by the source as roughly 2,000 by 700 blocks | Sportskeeda |
+| `9064150133272194` | Bedrock 26.44 | Cherry grove on a C-shaped mountain range overlooking a circular lake valley with two nearly connected plains villages | Sportskeeda |
+| `-9136317501900183010` | 26.3 list; marked Bedrock | Cherry-grove village by a river and small island, with ancient cities, trial chambers and more villages around | Sportskeeda |
+| `4241307255164905481` | 26.3 list; marked Bedrock | Large mushroom island east of spawn with mooshrooms, several trial chambers, ruined portals and shipwrecks | Sportskeeda |
+| `6305320812750540476` | 26.3 list; marked Bedrock | Jungle spawn with desert, savanna, birch forest, mangrove swamp and swamp listed nearby, plus a jungle temple, trail ruins and trial chambers | Sportskeeda |
 
-## Loot (ancient cities / trial chambers / treasure / diamonds) (20)
+## Loot (ancient cities / trial chambers / treasure / diamonds) (26)
 
 | Seed | Bedrock version (as noted by source) | Highlights | Source |
 |---|---|---|---|
@@ -128,6 +150,12 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 | `7782440070417486363` | 1.21 (Bedrock locations listed) | Spawn atop jagged peaks/snowy slopes; villages around the range, four Bedrock ancient cities below | GameSkinny |
 | `-7723232821704547830` | 26.3 list; Java-generated, terrain parity, marked Java & Bedrock unless noted | Birch-forest spawn by a deep ravine billed for easy diamonds; shipwreck, cherry grove and mineshaft listed | Beebom |
 | `4572500923176187725` | 26.3 list; marked Bedrock | Seaside village over a frozen ocean with a complete shipwreck in the middle; stronghold and trail ruins listed | Beebom |
+| `6779683760545560138` | Bedrock 1.21 | Mountainside plains village surrounded by five separate ancient cities in the same mountain range | Pro Game Guides — Village Seeds |
+| `2811560199523685026` | Bedrock 1.21 | Mountainside plains village above a trial chamber, with a ruined portal nearby | Pro Game Guides — Village Seeds |
+| `-7260228063183030219` | Bedrock 1.21 | Large savanna village on a waterfall mountain, with ancient cities under two nearby mountains | Pro Game Guides — Village Seeds |
+| `2372219906418965532` | 26.3 list; marked Bedrock | Snowy tundra packed with villages, igloos, trail ruins, trial chambers and an abandoned village | Sportskeeda |
+| `-7665538383629323362` | 26.3 list; marked Bedrock | Snowy village directly over a trial chamber, with more chambers, basement igloos and trail ruins around | Sportskeeda |
+| `-4423371280515980882` | 26.3 list; marked Bedrock | Dense taiga with a village, several trail-ruins sites for archaeology, and a trial chamber near the village | Sportskeeda |
 
 ## Maps — seed-map tools
 
@@ -154,6 +182,10 @@ Seed lists (URLs copied verbatim from search results):
 - 9Minecraft — 11 Rare Woodland Mansion & Forest Village Seeds, Bedrock 26.3/1.21.11: https://www.9minecraft.net/11-rare-woodland-mansion-forest-village-seeds-for-minecraft-26-3-bedrock-edition/
 - Dexerto — 80 best Minecraft seeds (only entries marked Bedrock or Java & Bedrock used): https://www.dexerto.com/minecraft/best-minecraft-seeds-codes-1494121/
 - Beebom — 50 Best Minecraft Seeds, Java & Bedrock (Java-generated; only Bedrock-marked / Java-&-Bedrock entries used, terrain parity only): https://beebom.com/best-minecraft-seeds/
+- Pro Game Guides — Minecraft 1.21 Village Seeds: https://progameguides.com/minecraft/minecraft-village-seeds/
+- Sportskeeda — 60 best Minecraft 26.3 seeds: https://hindi3.sportskeeda.com/minecraft/minecraft-1-21-seeds
+- Sportskeeda — 5 best Minecraft Bedrock 26.44 village seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-village-seeds
+- Sportskeeda — 5 best Minecraft Bedrock 26.44 Cherry Blossom seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-cherry-grove-blossom-seeds
 
 Map tools and guides:
 

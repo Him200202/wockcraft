@@ -119,6 +119,12 @@ class WrappedRoundTripTests(unittest.TestCase):
                 # Length-preserving wrap, NBT length unchanged: the
                 # whole header survives verbatim (1.0.16 semantics).
                 self.assertEqual(new[:8], PROFESSOR_HEADER, codec)
+            elif codec == "lz4-frame":
+                # LZ4 output length depends on the encoder present:
+                # either the header is preserved verbatim (encoded
+                # length unchanged) or it carries the new length.
+                self.assertIn(new[:8], (PROFESSOR_HEADER,
+                    PROFESSOR_HEADER[:4] + _s.pack("<I", len(new) - 8)), codec)
             else:
                 # Compressing wraps: length field is the new encoded
                 # length (it changes even when the NBT length does not).
@@ -161,9 +167,9 @@ class DiagnosticTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.18")
+        self.assertEqual(app.VERSION, "1.0.19")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.18", html)
+        self.assertIn("v1.0.19", html)
 
 
 if __name__ == "__main__":

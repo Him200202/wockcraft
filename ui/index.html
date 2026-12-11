@@ -5731,7 +5731,22 @@ body{background:#000}
 .kit-item{position:relative;width:2.75rem;height:2.75rem;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:rgb(255 255 255/.04)}
 .kit-item img{width:100%;height:100%;object-fit:contain;display:block;padding:.2rem;box-sizing:border-box;image-rendering:pixelated}
 .kit-item b{position:absolute;right:.2rem;bottom:.05rem;font-size:.72rem;text-shadow:0 1px 2px #000}
-.item-grid-card{min-height:5.5rem}.seed-card{margin-top:var(--sg-space-3)}
+.item-grid-card{min-height:5.5rem}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16.5rem,100%),1fr));gap:var(--sg-space-4);margin-top:var(--sg-space-4)}
+.map-card{display:grid;gap:0;align-content:start;min-width:0;overflow:hidden;box-sizing:border-box;text-align:start;padding:0;border:1px solid var(--sg-line-1);border-radius:var(--sg-radius-md);background:var(--sg-surface-1);color:inherit;font:inherit;cursor:pointer}
+.map-card:hover{border-color:rgb(43 140 255 / .72)}
+.map-card[aria-pressed="true"]{border-color:rgb(43 140 255 / .9);box-shadow:inset 0 0 0 1px rgb(43 140 255 / .6)}
+.map-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#111}
+.map-body{display:grid;gap:.3rem;padding:var(--sg-space-3) var(--sg-space-4) var(--sg-space-4)}
+.map-name{font-weight:700;font-size:1rem}
+.map-seed{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;color:var(--sg-text-2);overflow-wrap:anywhere}
+.map-hl{color:var(--sg-text-2);font-size:var(--sg-text-small);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.map-chip{justify-self:start;padding:.08rem .55rem;border:1px solid rgb(43 140 255 / .55);border-radius:999px;font-size:.72rem;font-weight:700;color:var(--sg-text-1)}
+.map-detail{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sg-space-4);border:1px solid rgb(43 140 255 / .55);border-radius:var(--sg-radius-md);overflow:hidden;margin-top:var(--sg-space-4);background:var(--sg-surface-1)}
+.map-detail>img{width:100%;height:100%;min-height:13rem;object-fit:cover;display:block}
+.map-detail-body{display:grid;gap:.5rem;align-content:start;padding:var(--sg-space-4)}
+@media (max-width:720px){.map-detail{grid-template-columns:1fr}}
+#preview{font-size:1.05rem;font-weight:800;padding:.85rem 1.6rem}
 .mob-thumb{display:block;aspect-ratio:16/9;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:rgb(255 255 255/.04);overflow:hidden}
 .mob-thumb img{width:100%;height:100%;object-fit:contain;display:block;padding:.4rem;box-sizing:border-box}
 
@@ -5842,7 +5857,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.18. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.18</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.19. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.19</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5869,9 +5884,9 @@ body{background:#000}
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
-<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps and Catalog work standalone, no download needed.</div>
+<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps works standalone, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds"></span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" tabindex="-1" data-tab="catalog"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="tag" data-count="catalog"></span></span><span class="lbl">Catalog</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds"></span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
 
 <section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
@@ -5885,6 +5900,18 @@ body{background:#000}
 <div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
 <div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div>
 </div>
+<div class="group" data-requires-world><div class="section-head"><h2>Attach a pack</h2><p>Addon / texture / skin pack (.mcpack/.mcaddon). Packs disable achievements. Backup is already made; preview first, then the Send back page.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Pack type</span><div class="inputs"><select id="pack_kind"><option value="custom_pack">Addon / texture pack</option><option value="skin_pack">Skin pack</option></select></div></div>
+<div class="field"><span class="name">Pack file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
+</div>
+<div class="row"><button class="btn" id="packPreview" type="button">Preview pack attach</button></div>
+<ul class="changes" id="packAttachChanges"></ul></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items, entities or skins go missing — backup is already made, preview first, then use the Send back page.</p></div>
+<div class="row"><button class="btn" id="listPacks" type="button">List attached packs</button></div>
+<div id="packList"></div><ul class="changes" id="packChanges"></ul>
+</div>
+
 </section>
 
 <section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world" hidden>
@@ -6013,36 +6040,19 @@ body{background:#000}
 <div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></section>
 
 <section class="tab-panel" id="panel-seeds" role="tabpanel" aria-labelledby="tab-seeds" hidden>
-<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Standalone — no download needed. Real Bedrock seeds, sourced and categorized: copy one, or <b>Add seeded world to Xbox</b> to create a fresh world from it [experimental] (sign in + choose Minecraft first; it always makes a new world, never replaces a downloaded one). Apply puts a seed in a downloaded world’s seed field [experimental — only newly generated chunks change]. Seeds can shift between game versions; the version each source listed is shown.</p></div>
+<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Standalone — no download needed. Pick a map from the menu — every one has a picture (original biome preview art, not a screenshot), name, seed and what is in it. Real Bedrock seeds, sourced and categorized: copy one, or <b>Add seeded world to Xbox</b> to create a fresh world from it [experimental] (sign in + choose Minecraft first; it always makes a new world, never replaces a downloaded one). Apply puts a seed in a downloaded world’s seed field [experimental — only newly generated chunks change]. Seeds can shift between game versions; the version each source listed is shown.</p></div>
 <div class="fields">
 <div class="field"><span class="name">New seeded world name</span><div class="inputs"><input type="text" id="seededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="seededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></div></div>
 <div class="field"><span class="name">Custom seed</span><div class="inputs"><input type="text" id="customSeed" placeholder="Any whole-number seed"><button class="btn primary" id="addCustomSeed" type="button">Add seeded world to Xbox [experimental]</button></div></div>
 </div><p class="detail" id="seededInfo"></p>
 <div class="fields"><div class="field"><span class="name">Search seeds</span><div class="inputs"><input type="text" id="seedSearch" placeholder="Search highlights, e.g. mansion, cherry, village"><select id="seedCat"><option value="">All categories</option></select><span class="detail" id="seedCount"></span></div></div></div>
-<div id="seedList"></div>
-<div class="section-head"><h2>Maps</h2><p id="mapsInfo"></p></div>
+<div id="seedDetail"></div>
+<div class="map-grid" id="seedList"></div>
+<div class="section-head"><h2>Seed-map tools</h2><p id="mapsInfo"></p></div>
 <div id="mapList"></div>
 </section>
 
-<section class="tab-panel" id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
-<div class="section-head"><h2>World catalog</h2><p id="catalogGuidance"></p></div>
-<div class="fields"><div class="field"><span class="name">Category</span><div class="inputs"><select id="catalogCat"><option value="">All</option></select></div></div></div>
-<div id="catalogList"></div>
-<div class="section-head"><h2>Addon catalog</h2><p id="addonGuidance"></p></div>
-<div class="fields"><div class="field"><span class="name">Category</span><div class="inputs"><select id="addonCat"><option value="">All</option></select></div></div></div>
-<div id="addonList"></div>
-<div class="group" data-requires-world><div class="section-head"><h2>Attach a pack</h2><p>Addon / texture / skin pack (.mcpack/.mcaddon). Packs disable achievements. Backup is already made; preview first, then the Send back page.</p></div>
-<div class="fields">
-<div class="field"><span class="name">Pack type</span><div class="inputs"><select id="pack_kind"><option value="custom_pack">Addon / texture pack</option><option value="skin_pack">Skin pack</option></select></div></div>
-<div class="field"><span class="name">Pack file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
-</div>
-<div class="row"><button class="btn" id="packPreview" type="button">Preview pack attach</button></div>
-<ul class="changes" id="packAttachChanges"></ul></div>
-<div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items, entities or skins go missing — backup is already made, preview first, then use the Send back page.</p></div>
-<div class="row"><button class="btn" id="listPacks" type="button">List attached packs</button></div>
-<div id="packList"></div><ul class="changes" id="packChanges"></ul>
-</div>
-</section>
+
 
 <section class="tab-panel" id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden>
 <div class="section-head"><h2>World rescue + seed</h2></div>
@@ -6062,7 +6072,7 @@ body{background:#000}
 
 <div class="editor-foot">
 <p class="callout"><b>Survival worlds:</b> achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
-<div class="row"><button class="btn primary" id="preview" disabled>Preview edits (recompile save)</button></div>
+<div class="row"><button class="btn primary" id="preview" type="button" disabled>Preview edits — recompile save</button><span class="detail">Or just press Send to Xbox: it recompiles your current edits automatically.</span></div>
 <ul class="changes" id="changes"></ul>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="row"><button class="btn primary" id="editorSend" type="button">Go to Send back</button></div></div>
@@ -6074,7 +6084,6 @@ body{background:#000}
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="panel"><p class="sgxb-status" id="sendStatus" role="status">Nothing sent yet.</p>
 <div class="row"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
-<div class="row"><a class="btn" id="proofCard" href="/api/proof-card.svg" download="wockcraft-proof.svg">Download proof card (SVG)</a><span class="detail">World name, thumbnail if cached, changes list and date — after preview or send.</span></div>
 <p class="ok" id="done"></p>
 <div class="group" id="backupsGroup">
 <div class="section-head"><h2>Backups</h2><p>Need to go back after uploading? Restore a dated backup from here.</p><p id="backupNote"></p></div>
@@ -6089,7 +6098,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.18</span></span>
+      <span class="foot-actions"><span id="version">v1.0.19</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6132,7 +6141,7 @@ async function runBusy(btn,label,fn,statusEl){
   if(statusEl)statusEl.textContent='Failed: '+msg;
   return null}
  finally{busyEnd();clearBtnBusy(btn)}}
-/* Background loads with no button (catalog / seeds / items): same
+/* Background loads with no button (seeds / items): same
    busy bar + error toast, just no button to disable. */
 async function runTask(label,fn,statusEl){busyStart(label);
  try{return await fn()}
@@ -6142,7 +6151,7 @@ async function runTask(label,fn,statusEl){busyStart(label);
   return null}
  finally{busyEnd()}}
 async function confirmSend(path,btn,statusEl){if(!window.confirm(UPLOAD_WARNING+'\n\n'+CONFIRM_EXTRA))return null;
- return runBusy(btn,'Sending to Xbox…',()=>api(path,{confirmed:true}),statusEl)}
+ return runBusy(btn,'Sending to Xbox…',()=>api(path,{confirmed:true,options:(typeof worldLoaded!=='undefined'&&worldLoaded)?collectEditOptions():undefined}),statusEl)}
 async function api(path,body){let r;
  try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
  catch(e){const msg='Could not reach Wockcraft. Is it still running?';
@@ -6153,7 +6162,8 @@ async function api(path,body){let r;
   $('error').textContent=msg;showToast(msg,'error');
   const err=new Error(msg);err._surfaced=true;throw err}
  $('error').textContent='';return j}
-function showState(s){if(!s)return;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
+let pendingSendLabel=null;
+function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
  const isNew=s.update&&s.update.latest&&s.update.latest!==s.version&&s.update.latest!==s.update.skip;
  $('updateBtn').classList.toggle('is-new',!!isNew);
  $('updateBtn').querySelector('.mast-pill-label').textContent=isNew?'Update available':'v'+s.version;
@@ -6199,7 +6209,7 @@ $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>
   '<div class="world-row game-row'+(g.minecraft?' is-minecraft':'')+'"><img class="world-thumb" loading="lazy" alt="" src="'+esc(g.icon||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(g.name)+(g.minecraft?' · Minecraft':'')+'</span>'+(g.id?'<span class="detail">Title '+esc(g.id)+'</span>':'')+'</span><button class="btn'+(g.minecraft?' primary':'')+'" data-game="'+g.index+'"'+(g.minecraft&&g.ready?'':' disabled')+'>'+(g.minecraft?'Choose Minecraft':'Not Minecraft')+'</button></div>').join('')
   :'<p class="detail">No titles found on this account. Play Minecraft on the Xbox while online, save once, then check again.</p>';
  document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>runBusy(b,'Loading worlds…',async()=>{const r=await api('/api/choose-game',{index:Number(b.dataset.game)});showState(r.state);goStep('download');renderWorlds(r.worlds)}))});
-$('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
+function collectEditOptions(){
  const o={experimental_ack:true,achievements_reenable:$('achievements_reenable').checked};
  const diff=(id,key)=>{if(changed($(id),id))o[key||id]=$('gamemode')&&typeof $(id).value==='string'&&isNaN(Number($(id).value))?$(id).value:Number($(id).value)};
  if(changed($('gamemode'),'gamemode'))o.gamemode=$('gamemode').value;
@@ -6236,33 +6246,34 @@ $('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
  if($('ps_effect').value)ps.effects=[{name:$('ps_effect').value,amplifier:Number($('ps_effect_amp').value)||0,duration:Number($('ps_effect_dur').value)||12000}];
  if(Object.keys(ps).length)o.player_stats=ps;
  if(queuedItems.length)o.inventory_items=queuedItems.map(({label,...rest})=>rest);
- const j=await api('/api/edit',{options:o});markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');readyToSend('World edit');showState(j.state);goStep('send')});
+ return o}
+async function previewEdits(){const j=await api('/api/edit',{options:collectEditOptions()});
+ markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');
+ readyToSend('World edit');showState(j.state);return j}
+$('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
+ await previewEdits();goStep('send',{force:true})});
 $('importPreview').onclick=()=>runBusy($('importPreview'),'Checking import file…',async()=>{const f=$('importFile').files[0];if(!f){showToast('Choose a world file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
  $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below — it will be sent as a new world on Xbox.';readyToSend('Imported world')});
 function readyToSend(label){$('sendCard').hidden=false;$('sendStatus').textContent='Preview ready: '+label+'. Press Send to Xbox here when you are ready — nothing is sent until then.'}
-$('send').onclick=e=>{confirmSend('/api/send-pending',e.currentTarget,$('sendStatus')).then(j=>{if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent=j.backup?('Backup kept at '+j.backup):(j.note||'');showState(j.state)})};
-async function loadCatalog(){return runTask('Loading catalog…',async()=>{const cr=await fetch('/api/catalog');if(!cr.ok)throw new Error('Could not load the world catalog.');const j=await cr.json();
- $('catalogGuidance').textContent=j.guidance;document.querySelector('[data-count="catalog"]').textContent=j.entries.length;
- const cats=[...new Set(j.entries.map(e=>e.category))];
- $('catalogCat').innerHTML='<option value="">All</option>'+cats.map(c=>'<option>'+c+'</option>').join('');
- const render=()=>{const cat=$('catalogCat').value;
-  $('catalogList').innerHTML=j.entries.filter(e=>!cat||e.category===cat).map(e=>
-   '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.creator+' · '+e.category+'<br>'+e.detail+' · '+e.terms+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Official creator page</a></span></div>').join('')};
- $('catalogCat').onchange=render;render();
- const ar=await fetch('/api/addon-catalog');if(!ar.ok)throw new Error('Could not load the addon catalog.');const a=await ar.json();
- $('addonGuidance').textContent=a.guidance;
- const acats=[...new Set(a.entries.map(e=>e.category))];
- $('addonCat').innerHTML='<option value="">All</option>'+acats.map(c=>'<option>'+c+'</option>').join('');
- const arender=()=>{const cat=$('addonCat').value;
-  $('addonList').innerHTML=a.entries.filter(e=>!cat||e.category===cat).map(e=>
-   '<div class="list-row"><span class="nm">'+e.name+'</span><span class="detail">'+e.category+'<br>'+e.detail+'</span><span><a href="'+e.url+'" target="_blank" rel="noopener">Download addon</a></span></div>').join('')};
- $('addonCat').onchange=arender;arender()})}
-let catalogLoaded=false;
+async function sendToXbox(btn){
+ /* 1.0.19: no dead end -- if a world is downloaded and nothing is
+    pending (or the form changed since the last preview), Send
+    previews/recompiles the current edits itself first. The server
+    does the same if anything still slips through. */
+ if(worldLoaded&&(hasUnsavedEdits()||!pendingSendLabel)){
+  const ok=await runBusy(btn,'Recompiling current edits…',()=>previewEdits(),$('sendStatus'));
+  if(!ok)return;
+  $('sendStatus').textContent='Current edits recompiled — confirm to send them to Xbox.'}
+ const j=await confirmSend('/api/send-pending',btn,$('sendStatus'));
+ if(!j){$('sendStatus').textContent='Nothing sent yet.';return}
+ $('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';
+ $('done').textContent=j.backup?('Backup kept at '+j.backup):(j.note||'');showState(j.state)}
+$('send').onclick=e=>sendToXbox(e.currentTarget);
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);
- if(name==='catalog'&&!catalogLoaded){catalogLoaded=true;loadCatalog()}if(name==='seeds')loadSeeds();if(name==='inventory'||name==='player')loadItems()}
+ if(name==='seeds')loadSeeds();if(name==='inventory'||name==='player')loadItems()}
 document.querySelectorAll('.round[data-tab]').forEach(t=>t.onclick=()=>selectTab(t.dataset.tab));
 $('rescueReport').onclick=()=>runBusy($('rescueReport'),'Running rescue checks…',async()=>{const j=await api('/api/rescue',{action:'report'});
  $('rescueOut').innerHTML=j.report.checks.map(c=>'<div class="list-row"><span class="detail">'+(c.ok?'✓':'✗')+' '+c.name+': '+c.detail+'</span></div>').join('')
@@ -6540,17 +6551,36 @@ async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'
  const j=await api('/api/seeds/add-preview',{seed:String(seed),name:$('seededName').value.trim(),mode:$('seededMode').value});
  $('seededInfo').textContent=j.changes.join(' ')+' Ready on the Send back page — sign in and choose Minecraft if you have not yet, then the one Send to Xbox button creates it.';
  readyToSend('Seeded world');showState(j.state)})}
-function renderSeeds(){const q=$('seedSearch').value.trim().toLowerCase(),cat=$('seedCat').value;
- const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.highlights+' '+e.category+' '+e.seed).toLowerCase().includes(q)));
- $('seedCount').textContent=hits.length+' of '+SEEDS.entries.length+' seeds';
- $('seedList').innerHTML=hits.map((e,i)=>'<div class="list-row seed-card"><span class="nm">'+esc(e.seed)+'</span><span class="detail">'+esc(e.category)+' · '+esc(e.version)+'<br>'+esc(e.highlights)+'<br>Source: '+esc(e.source)+'</span><span class="row"><button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button><button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'"'+(worldLoaded?'':' disabled title="Download a world first"')+'>Apply to world [experimental]</button><a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div>').join('');
- document.querySelectorAll('[data-copy-seed]').forEach(b=>b.onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.copySeed);b.textContent='Copied'});
- document.querySelectorAll('[data-add-seed]').forEach(b=>b.onclick=()=>addSeededWorld(b,b.dataset.addSeed));
- document.querySelectorAll('[data-apply-seed]').forEach(b=>b.onclick=()=>{$('seed').value=b.dataset.applySeed;
-  $('error').textContent='Seed '+b.dataset.applySeed+' put in the World tab seed field [experimental — new chunks only]. Then Preview edits.';selectTab('world')})}
+let chosenSeed=null;
+function seedCard(e){return '<button type="button" class="map-card" data-map="'+esc(e.seed)+'" aria-pressed="'+String(chosenSeed===e.seed)+'">'
+ +'<img loading="lazy" alt="'+esc(e.name)+' biome preview art" src="'+esc(e.image)+'">'
+ +'<span class="map-body"><span class="map-chip">'+esc(e.category)+'</span>'
+ +'<span class="map-name">'+esc(e.name)+'</span><span class="map-seed">'+esc(e.seed)+'</span>'
+ +'<span class="map-hl">'+esc(e.highlights)+'</span></span></button>'}
+function showSeedDetail(e){chosenSeed=e.seed;
+ $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' biome preview art" src="'+esc(e.image)+'">'
+ +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2>'
+ +'<span class="map-seed">Seed '+esc(e.seed)+'</span><p>'+esc(e.highlights)+'</p>'
+ +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+esc(e.source)+'<br>Picture: original biome preview art, not a screenshot of this seed.</p>'
+ +'<span class="row"><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button>'
+ +'<button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button>'
+ +'<button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'"'+(worldLoaded?'':' disabled title="Download a world first"')+'>Apply to downloaded world [experimental]</button>'
+ +'<a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div></div>';
+ document.querySelectorAll('#seedDetail [data-copy-seed]').forEach(b=>b.onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.copySeed);b.textContent='Copied'});
+ document.querySelectorAll('#seedDetail [data-add-seed]').forEach(b=>b.onclick=()=>addSeededWorld(b,b.dataset.addSeed));
+ document.querySelectorAll('#seedDetail [data-apply-seed]').forEach(b=>b.onclick=()=>{$('seed').value=b.dataset.applySeed;
+  $('error').textContent='Seed '+b.dataset.applySeed+' put in the World tab seed field [experimental — new chunks only]. Then Preview edits.';selectTab('world')});
+ document.querySelectorAll('[data-map]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.map===chosenSeed)));
+ $('seedDetail').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function renderSeeds(){if(!SEEDS)return;const q=$('seedSearch').value.trim().toLowerCase(),cat=$('seedCat').value;
+ const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.name+' '+e.highlights+' '+e.category+' '+e.seed+' '+(e.features||[]).join(' ')).toLowerCase().includes(q)));
+ $('seedCount').textContent=hits.length+' of '+SEEDS.entries.length+' maps';
+ $('seedList').innerHTML=hits.length?hits.map(seedCard).join(''):'<p class="detail">No maps match that search.</p>';
+ document.querySelectorAll('[data-map]').forEach(c=>c.onclick=()=>{
+  const e=SEEDS.entries.find(x=>x.seed===c.dataset.map);if(e)showSeedDetail(e)})}
 $('seedSearch').addEventListener('input',renderSeeds);$('seedCat').addEventListener('change',renderSeeds);
 $('addCustomSeed').onclick=e=>{const v=$('customSeed').value.trim();if(!v){showToast('Type a seed first.','error');return}addSeededWorld(e.currentTarget,v)};
-// Pack attach (Catalog tab)
+// Pack attach (Worlds tab)
 $('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/moblab/preview',{preset:$('pack_kind').value,pack_data:btoa(bin),experimental_ack:true});
@@ -6571,7 +6601,7 @@ document.addEventListener('input',checkExperimentalToast);
 
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
-const STANDALONE_TABS=['worlds','seeds','catalog'];
+const STANDALONE_TABS=['worlds','seeds'];
 function gateEditor(loaded){worldLoaded=!!loaded;
  $('downloadFirst').hidden=worldLoaded;
  document.querySelectorAll('.round[data-tab]').forEach(t=>{

@@ -113,10 +113,10 @@ class V1011(unittest.TestCase):
         self.assertIn("toastExperimental", html)
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
-        self.assertIn("Preview edits (recompile save)", html)
-        self.assertIn('v1.0.18', html)
+        self.assertIn("Preview edits — recompile save", html)
+        self.assertIn('v1.0.19', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.18")
+        self.assertEqual(app.VERSION, "1.0.19")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

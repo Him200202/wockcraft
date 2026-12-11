@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.18'
+VERSION = '1.0.19'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -67,14 +67,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import minecraft, moblab, proof, updater, worldtools
+    from . import minecraft, moblab, seed_maps, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import minecraft, moblab, proof, updater, worldtools
+    from engine import minecraft, moblab, seed_maps, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -988,14 +988,6 @@ def preview_entity_experimental(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
 
-def addon_catalog():
-    path = ROOT / 'ADDON-CATALOG.md'
-    entries = moblab.parse_addon_catalog(path.read_text()) if path.exists() else []
-    return {'entries': entries,
-            'guidance': 'Download the .mcaddon/.mcpack from the source link, '
-                        'then Catalog tab -> Attach a pack -> '
-                        'Preview -> Send to Xbox. Backup is made first.'}
-
 def items_catalog():
     icons = set()
     art = ROOT / 'ui' / 'art' / 'items'
@@ -1009,50 +1001,16 @@ def items_catalog():
             'effects': sorted(minecraft.EFFECT_IDS.keys())}
 
 def seeds_catalog():
-    import re as _re
     path = ROOT / 'SEEDS.md'
-    entries, maps, category = [], [], None
-    if path.exists():
-        for line in path.read_text().splitlines():
-            if line.startswith('## '):
-                category = _re.sub(r'\s*\(\d+\)\s*$', '', line[3:]).strip()
-                continue
-            if category and category.startswith('Maps'):
-                m = _re.match(r'- \*\*(.+?)\*\* — (https://\S+) — (.+)', line)
-                if m:
-                    maps.append({'name': m.group(1), 'url': m.group(2),
-                                 'detail': m.group(3)})
-                continue
-            if category and not category.startswith('Sources'):
-                cells = [c.strip() for c in line.strip().strip('|').split('|')]
-                if len(cells) == 4 and _re.fullmatch(r'`-?\d+`', cells[0]):
-                    entries.append({'seed': cells[0].strip('`'),
-                                    'version': cells[1],
-                                    'highlights': cells[2],
-                                    'source': cells[3],
-                                    'category': category})
+    entries, maps = seed_maps.parse_seeds(
+        path.read_text() if path.exists() else '')
     return {'entries': entries, 'maps': maps,
-            'guidance': 'Standalone: browse and copy seeds with no download. '
-                        'Add seeded world to Xbox creates a fresh world from '
-                        'a seed [experimental], gated only on sign-in + '
-                        'Minecraft. Apply puts a seed in a downloaded '
-                        'world seed field [experimental - only newly '
-                        'generated chunks change].'}
-
-def catalog():
-    path = ROOT / 'WORLD-CATALOG.md'
-    entries = moblab.parse_catalog(path.read_text()) if path.exists() else []
-    return {'entries': entries,
-            'guidance': 'Download fresh from the official creator page per job, '
-                        'credit the creator, charge for the import service only. '
-                        'Wockcraft does not bundle or host .mcworld files. '
-                        'Check terms before a paid job; non-commercial worlds '
-                        'need creator permission. Browsing needs no download: '
-                        'download the .mcworld from the creator page, then '
-                        'Worlds -> Import sends it to Xbox as a new world, '
-                        'gated only on sign-in + Minecraft. Catalog worlds '
-                        'are not auto-added -- Wockcraft does not bundle or '
-                        'rehost creator files.'}
+            'guidance': 'Standalone: pick any map with no download. '
+                        'Real sourced Bedrock seeds; the pictures are '
+                        'original biome preview art, not screenshots. '
+                        'Add seeded world to Xbox creates a fresh world '
+                        'from a seed [experimental], gated only on '
+                        'sign-in + Minecraft.'}
 
 def rescue(body):
     if False:
@@ -1222,12 +1180,22 @@ def preview_structure(body):
     STATE.update(stage='send', changes=changes)
     return {'changes': changes}
 
-def send_pending(confirmed):
+def send_pending(confirmed, options=None):
     """The single Send to Xbox button: sends the last previewed edit,
-    whichever page previewed it. Confirmation still gates the send."""
+    whichever page previewed it. Confirmation still gates the send.
+
+    1.0.19: no dead end. Professor hit "Nothing to send yet: preview
+    an edit first" because Go to Send back / the top tabs reach this
+    page without Preview ever running (preview_edit itself queues
+    pending correctly when it runs). So when nothing is pending and
+    a world is downloaded, Send first previews/recompiles the
+    current edits the UI sent along, then sends that."""
     if confirmed is not True:
         raise ToolError('xbox_confirm_needed')
     kind = SESSION.get('pending_kind')
+    if kind not in ('edit', 'files', 'seeded') and SESSION.get('level_data'):
+        preview_edit(options or {})
+        kind = SESSION.get('pending_kind')
     if kind == 'edit':
         result = send_back(True)
     elif kind == 'files':
@@ -1235,19 +1203,11 @@ def send_pending(confirmed):
     elif kind == 'seeded':
         result = send_seeded(True)
     else:
-        raise ToolError('Nothing to send yet: preview an edit first, '
-                        'then use Send to Xbox here.')
+        raise ToolError('Nothing to send yet: download a world, '
+                        'import one, or pick a map in Seeds & Maps '
+                        'first. Nothing was uploaded.')
     clear_pending_send()
     return result
-
-def proof_card():
-    selected = STATE.get('selected') or {}
-    cached = (SESSION.get('previews') or {}).get(SESSION.get('container'))
-    thumb, ctype = cached if cached else (None, None)
-    return proof.proof_card_svg(
-        selected.get('levelName') or selected.get('container') or 'Minecraft world',
-        STATE.get('changes') or [], thumbnail=thumb, thumbnail_type=ctype,
-        version=VERSION).encode()
 
 # Scheduled backup: in-app timer only, while Wockcraft is running.
 SCHEDULE = {'minutes': 0, 'timer': None, 'gen': 0, 'last': None, 'error': None}
@@ -1336,6 +1296,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read_bytes(), 'image/png',
                                       [('Cache-Control', 'private, max-age=86400')])
             return self._send(404, {'error': 'not found'})
+        if path.startswith('/art/maps/') and path.endswith('.jpg'):
+            name = path[len('/art/maps/'):-4]
+            if re.fullmatch(r'map-[0-9a-f]{12}', name):
+                f = ROOT / 'ui' / 'art' / 'maps' / (name + '.jpg')
+                if f.is_file():
+                    return self._send(200, f.read_bytes(), 'image/jpeg',
+                                      [('Cache-Control', 'private, max-age=86400')])
+            return self._send(404, {'error': 'not found'})
         if path == '/api/export':
             try:
                 data = export_world()
@@ -1366,10 +1334,6 @@ class Handler(BaseHTTPRequestHandler):
             data, ctype = cached
             return self._send(200, data, ctype,
                               [('Cache-Control', 'private, no-store')])
-        if path == '/api/catalog':
-            return self._send(200, catalog())
-        if path == '/api/addon-catalog':
-            return self._send(200, addon_catalog())
         if path == '/api/items':
             return self._send(200, items_catalog())
         if path == '/api/seeds':
@@ -1381,10 +1345,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, list_packs())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
-        if path == '/api/proof-card.svg':
-            return self._send(200, proof_card(), 'image/svg+xml',
-                              [('Content-Disposition',
-                                'attachment; filename="wockcraft-proof.svg"')])
         if path == '/api/state':
             return self._send(200, public_state())
         if path == '/api/progress':
@@ -1410,7 +1370,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
                 elif path == '/api/send': result = send_back(body.get('confirmed') is True)
-                elif path == '/api/send-pending': result = send_pending(body.get('confirmed') is True)
+                elif path == '/api/send-pending': result = send_pending(body.get('confirmed') is True, body.get('options'))
                 elif path == '/api/import/preview': result = preview_import(body.get('data', ''))
                 elif path == '/api/import/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/seeds/add-preview': result = preview_seeded_world(body)

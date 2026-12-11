@@ -2,7 +2,7 @@ import io, json, sys, time, unittest, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'engine'))
-from engine import minecraft, moblab, proof, worldtools
+from engine import minecraft, moblab, worldtools
 from engine.minecraft import Tag, INT, LONG, BYTE, STRING, COMPOUND, FLOAT, LIST, SHORT
 
 def synthetic(extra=None, player=True):
@@ -82,17 +82,6 @@ class PresetPackageTests(unittest.TestCase):
         with self.assertRaises(minecraft.MinecraftError):
             minecraft.apply_quick_options(synthetic(),
                                           {'preset_package': 'nope'})
-
-class ProofCardTests(unittest.TestCase):
-    def test_svg(self):
-        svg = proof.proof_card_svg('My <World>', ['Gamemode: creative'],
-                                   thumbnail=b'\xff\xd8\xffx',
-                                   thumbnail_type='image/jpeg', version='1.0.11')
-        self.assertIn('WOCKCRAFT', svg)
-        self.assertIn('My &lt;World&gt;', svg)
-        self.assertIn('data:image/jpeg;base64,', svg)
-        self.assertIn('#000000', svg)
-        self.assertIn('Gamemode: creative', svg)
 
 class SeedTests(unittest.TestCase):
     def test_seed_info(self):
@@ -190,13 +179,13 @@ class Ui107Tests(unittest.TestCase):
     def test_ui_hooks_and_version(self):
         root = Path(__file__).resolve().parent.parent
         html = (root / 'ui/index.html').read_text()
-        for hook in ('preset_package', 'packFile', 'listPacks', 'proofCard',
+        for hook in ('preset_package', 'packFile', 'listPacks',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'scoreboardBtn', 'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.18'):
+                     'backupSchedule', 'v1.0.19'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.18')
+        self.assertEqual(app.VERSION, '1.0.19')
 
 if __name__ == '__main__':
     unittest.main()

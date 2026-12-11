@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.18 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.19 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -83,8 +83,6 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Preset packages in the World tab: Survival Starter, Maxed Survival
   [experimental], Creative Builder, Horror Night, Peaceful Farm —
   combos of existing options, previewed before send.
-- Proof card: downloadable SVG from Send back (world name, cached
-  thumbnail, changes, date, blue-on-black branding; stdlib only, no PIL).
 - Seed shown with Copy seed + Chunkbase seed-map viewer link.
 - Enchant + armor editor (armor material, enchant levels capped at
   vanilla; over-cap [experimental] + acknowledgement) when player data
@@ -251,6 +249,28 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.19 additions
+
+- Catalog tab removed entirely (world/addon catalog UI and API);
+  pack attach + attached packs now live on the Worlds tab. Proof
+  cards removed entirely (UI, endpoint and engine/proof.py).
+- Seeds & Maps is a full visual map menu: 132 real sourced Bedrock
+  seeds (28 more Bedrock-marked seeds researched for 1.0.19), grid
+  cards with a picture, name, category, seed and highlights; click a
+  map for the big detail view with Add seeded world to Xbox
+  [experimental], Copy seed, Apply to downloaded world and a seed-map
+  link. Standalone, no download needed. Pictures are original
+  biome-themed preview art generated per seed
+  (scripts/generate_map_art.py -> ui/art/maps/), themed from the
+  sourced highlights -- NOT screenshots: guide screenshots belong to
+  their publishers and hotlinks break offline, and the UI says so.
+- Send to Xbox has no dead end: preview_edit always queued pending
+  correctly, but Go to Send back / the top tabs reached Send without
+  Preview ever running. Now Send first previews/recompiles the
+  current edits itself when nothing is pending or the form changed,
+  and the server does the same as a fallback. Preview button is big
+  and labelled "Preview edits — recompile save".
 
 ## 1.0.18 additions
 

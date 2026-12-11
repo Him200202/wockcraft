@@ -202,22 +202,21 @@ class SeededWorldTests(unittest.TestCase):
     def test_standalone_ui(self):
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("STANDALONE_TABS=['worlds','seeds','catalog']", html)
+        self.assertIn("STANDALONE_TABS=['worlds','seeds']", html)
         self.assertIn("Add seeded world to Xbox [experimental]", html)
         self.assertIn("data-requires-world", html)
         self.assertIn("/api/seeds/add-preview", html)
         self.assertEqual(html.count(">Send to Xbox</button>"), 1)
-        # Catalog: standalone browse + import route, no auto-add claim.
-        self.assertIn("not auto-added", app.catalog()["guidance"])
+        self.assertNotIn("panel-catalog", html)  # removed in 1.0.19
         self.assertIn("Standalone", app.seeds_catalog()["guidance"])
 
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.18")
+        self.assertEqual(app.VERSION, "1.0.19")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.18", html)
+        self.assertIn("v1.0.19", html)
 
 
 if __name__ == "__main__":

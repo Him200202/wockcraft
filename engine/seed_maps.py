@@ -1,0 +1,134 @@
+# Wockcraft - GNU GPL v3; see LICENSE.
+"""Seeds & Maps menu data (1.0.19).
+
+The seeds themselves are real, sourced Bedrock seeds parsed from
+SEEDS.md.  Each one gets a short display name, a biome theme and a
+bundled preview image.  The images are original biome-themed preview
+art generated for Wockcraft (scripts/generate_map_art.py), keyed to
+what the source says is actually in the world -- they are NOT
+screenshots of the seed, and the UI says so.  Guide screenshots were
+not bundled: they belong to the sites that published them, and
+hotlinks would break offline.
+"""
+import hashlib
+import re
+
+# (needles, theme, title words) -- first match wins for the theme, so
+# the rarest/most recognisable thing in the highlights leads.
+THEMES = [
+    (("pale garden", "pale-garden", "pale oak", "pale-oak"), "pale_garden"),
+    (("cherry",), "cherry"),
+    (("mushroom",), "mushroom"),
+    (("ice spike", "ice-spike", "jagged peaks", "frozen", "snowy",
+      "snow ", "tundra", "igloo"), "snow"),
+    (("badlands", "mesa", "hoodoo"), "badlands"),
+    (("desert",), "desert"),
+    (("mangrove", "swamp"), "swamp"),
+    (("bamboo", "jungle"), "jungle"),
+    (("coral", "ocean monument", "ocean", "shipwreck", "island",
+      "coastal", "beach", "seaside", "reef"), "ocean"),
+    (("ancient city", "ancient cities", "deep dark", "deep-dark"), "deep_dark"),
+    (("lush cave", "dripstone", "cave", "cavern", "ravine", "sinkhole"), "cave"),
+    (("dark forest", "dark-forest", "dark oak", "mansion"), "dark_forest"),
+    (("taiga", "pine", "spruce"), "taiga"),
+    (("savanna",), "savanna"),
+    (("birch",), "birch"),
+    (("mountain", "peaks", "cliff", "ridge", "stony", "windswept"), "mountains"),
+    (("sunflower", "meadow", "plains", "valley", "village"), "plains"),
+]
+
+FEATURES = [
+    (("woodland mansion", "mansion"), "Mansion"),
+    (("ancient cit",), "Ancient City"),
+    (("trial chamber",), "Trial Chambers"),
+    (("stronghold",), "Stronghold"),
+    (("ocean monument",), "Ocean Monument"),
+    (("desert pyramid", "desert temple"), "Desert Temple"),
+    (("jungle temple", "jungle pyramid"), "Jungle Temple"),
+    (("pillager outpost", "outpost"), "Outpost"),
+    (("igloo",), "Igloo"),
+    (("shipwreck",), "Shipwreck"),
+    (("trail ruins",), "Trail Ruins"),
+    (("ruined portal", "broken portal", "nether portal"), "Portal"),
+    (("village",), "Village"),
+    (("buried treasure", "treasure"), "Treasure"),
+    (("mineshaft",), "Mineshaft"),
+    (("diamonds", "diamond level"), "Diamonds"),
+    (("cave", "cavern"), "Caves"),
+    (("island",), "Island"),
+]
+
+THEME_NAMES = {
+    "pale_garden": "Pale Garden", "cherry": "Cherry Grove",
+    "mushroom": "Mushroom Fields", "snow": "Frozen Peaks",
+    "badlands": "Badlands", "desert": "Desert", "swamp": "Mangrove Swamp",
+    "jungle": "Jungle", "ocean": "Coast", "deep_dark": "Deep Dark",
+    "cave": "Lush Caves", "dark_forest": "Dark Forest", "taiga": "Taiga",
+    "savanna": "Savanna", "birch": "Birch Forest",
+    "mountains": "Highlands", "plains": "Plains", "forest": "Forest",
+}
+
+
+def theme_of(highlights):
+    text = (highlights or "").lower()
+    for needles, theme in THEMES:
+        if any(n in text for n in needles):
+            return theme
+    return "forest"
+
+
+def features_of(highlights):
+    text = (highlights or "").lower()
+    return [label for needles, label in FEATURES
+            if any(n in text for n in needles)]
+
+
+def image_name(seed):
+    return "map-%s.jpg" % hashlib.sha1(str(seed).encode()).hexdigest()[:12]
+
+
+def enrich(entries):
+    """Add name / theme / features / image to parsed seed entries.
+
+    Names are Wockcraft display names built from the world's own
+    highlights (biome + headline structure), made unique with a
+    numeral only when two maps would otherwise read the same.
+    """
+    seen = {}
+    for e in entries:
+        e["theme"] = theme_of(e.get("highlights"))
+        e["features"] = features_of(e.get("highlights"))[:4]
+        base = THEME_NAMES[e["theme"]]
+        head = next((f for f in e["features"]
+                     if f.lower() not in base.lower()), None)
+        name = "%s %s" % (base, head) if head else base
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            name = "%s %d" % (name, seen[name])
+        e["name"] = name
+        e["image"] = "/art/maps/" + image_name(e["seed"])
+        e["imageKind"] = "preview art"
+    return entries
+
+
+def parse_seeds(text):
+    entries, maps, category = [], [], None
+    for line in (text or "").splitlines():
+        if line.startswith("## "):
+            category = re.sub(r"\s*\(\d+\)\s*$", "", line[3:]).strip()
+            continue
+        if category and category.startswith("Maps"):
+            m = re.match(r"- \*\*(.+?)\*\* — (https://\S+) — (.+)", line)
+            if m:
+                maps.append({"name": m.group(1), "url": m.group(2),
+                             "detail": m.group(3)})
+            continue
+        if category and not category.startswith("Sources"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) == 4 and re.fullmatch(r"`-?\d+`", cells[0]):
+                entries.append({"seed": cells[0].strip("`"),
+                                "version": cells[1],
+                                "highlights": cells[2],
+                                "source": cells[3],
+                                "category": category})
+    return enrich(entries), maps

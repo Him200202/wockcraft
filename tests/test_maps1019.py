@@ -34,7 +34,7 @@ class MapMenuTests(unittest.TestCase):
             self.assertNotIn(gone, HTML)
         self.assertNotIn('/art/maps/', (ROOT / 'engine/app.py').read_text())
         self.assertIn('id="panel-import"', HTML)
-        self.assertIn("STANDALONE_TABS=['worlds','import']", HTML)
+        self.assertIn("STANDALONE_TABS=['import']", HTML)
 
     def test_catalog_and_proof_gone_pack_on_import(self):
         for gone in ('panel-catalog', 'tab-catalog', 'loadCatalog',
@@ -93,8 +93,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.29")
-        self.assertIn("v1.0.29", HTML)
+        self.assertEqual(app.VERSION, "1.0.30")
+        self.assertIn("v1.0.30", HTML)
 
 
 if __name__ == '__main__':

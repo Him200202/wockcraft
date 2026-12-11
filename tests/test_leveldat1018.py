@@ -183,7 +183,7 @@ class SeededWorldTests(unittest.TestCase):
     def test_standalone_ui(self):
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("STANDALONE_TABS=['worlds','import']", html)
+        self.assertIn("STANDALONE_TABS=['import']", html)
         self.assertIn("Seeded upload unavailable", html)
         self.assertIn("data-requires-world", html)
         self.assertIn('id="panel-import"', html)
@@ -194,10 +194,10 @@ class SeededWorldTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.29")
+        self.assertEqual(app.VERSION, "1.0.30")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.29", html)
+        self.assertIn("v1.0.30", html)
 
 
 if __name__ == "__main__":

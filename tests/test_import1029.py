@@ -57,12 +57,12 @@ class Import1029Tests(unittest.TestCase):
         # File inputs exist exactly once, only on Import.
         for i in ('importFile', 'packFile', 'structureFile', 'customSeed'):
             self.assertEqual(HTML.count('id="%s"' % i), 1, i)
-        worlds = HTML[HTML.index('id="panel-worlds"'):]
-        worlds = worlds[:worlds.index('</section>')]
+        worlds = HTML[HTML.index('id="downloadCard"'):]
+        worlds = worlds[:worlds.index('id="opsCard"')]  # 1.0.30: Download step
         for gone in ('importFile', 'packFile', 'listPacks'):
             self.assertNotIn(gone, worlds)
         self.assertIn('level.dat diagnostic', worlds)  # not an import
-        self.assertIn("STANDALONE_TABS=['worlds','import']", HTML)
+        self.assertIn("STANDALONE_TABS=['import']", HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
         # World-requiring imports stay gated.
         self.assertGreaterEqual(p.count('data-requires-world'), 3)
@@ -117,9 +117,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.29')
-        self.assertIn('v1.0.29', HTML)
-        self.assertIn('1.0.29', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
+        self.assertEqual(app.VERSION, '1.0.30')
+        self.assertIn('v1.0.30', HTML)
+        self.assertIn('1.0.30', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text())
 
 if __name__ == '__main__':

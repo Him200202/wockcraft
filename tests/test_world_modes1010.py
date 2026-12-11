@@ -97,13 +97,13 @@ class Ui1010Tests(unittest.TestCase):
                      'Last played: ', 'Cheats: ', 'Blockers in level.dat',
                      'Mode/details load when you download',
                      'gamemode-group', 'currentMode', 'Game mode (GameType)',
-                     'v1.0.29'):
+                     'v1.0.30'):
             self.assertIn(hook, html)
         # Every row selectable: world-row button is never disabled.
         self.assertIn('class="btn primary" data-c=', html)
         self.assertEqual(html.count('id="gamemode"'), 1)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.29')
+        self.assertEqual(app.VERSION, '1.0.30')
 
 class SingleSendButtonTests(unittest.TestCase):
     def test_exactly_one_send_to_xbox_button_on_send_back_page(self):

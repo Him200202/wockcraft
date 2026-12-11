@@ -5843,7 +5843,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.29. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.29</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.30. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.30</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5866,25 +5866,22 @@ body{background:#000}
 <div class="row"><button class="btn" id="openXboxApp2" type="button">Open Xbox app</button><button class="btn primary" id="continueBtn" type="button">Continue</button></div></div></div>
 <section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
 <div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p>All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
+<div class="panel" id="downloadCard" hidden>
+<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
+<div id="worlds"></div>
+<div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
+<div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div></div>
 <div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
 <div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory stay disabled until a world is loaded — Import works standalone for a .mcworld, no download needed.</div>
-<div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-import" aria-selected="false" aria-controls="panel-import" tabindex="-1" data-tab="import"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="import"></span></span><span class="lbl">Import</span></button></div></div>
+<div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">World</h1><span id="summary"></span></span></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world" tabindex="0" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-import" aria-selected="false" aria-controls="panel-import" tabindex="-1" data-tab="import"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="import"></span></span><span class="lbl">Import</span></button></div></div>
 
-<section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
-<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
-<div id="worlds"></div>
-<div class="group"><div class="section-head"><h2>Export</h2></div>
-<div class="row"><a href="/api/export"><button class="btn" type="button">Export world (.mcworld)</button></a></div></div>
-<div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
-<div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div>
 
-</section>
 
-<section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world" hidden>
+<section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
 <div class="section-head"><h2>World</h2><p>Every field shows this world’s actual current value. Change what you want; unchanged fields are not rewritten.</p></div>
 <div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited; change it here and Preview edits shows the change before anything is sent.</p></div>
 <div class="fields"><div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/grass_block.png">Game mode (GameType)</span><div class="inputs"><select id="gamemode"><option value="survival">Survival</option><option value="creative">Creative</option><option value="adventure">Adventure</option></select><span class="detail">Creative / cheats can disable achievements on this world.</span></div></div></div></div>
@@ -6079,7 +6076,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.29</span></span>
+      <span class="foot-actions"><span id="version">v1.0.30</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6177,7 +6174,6 @@ function worldDetails(w){const bits=[];
  return bits.join(' · ')}
 function renderWorlds(worlds){
  worldsLoaded=true;
- document.querySelector('[data-count="worlds"]').textContent=worlds.length;
  $('worlds').innerHTML=worlds.length?worlds.map(w=>{
   const name=w.levelName||w.displayName||w.container;
   return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button></div>'}).join('')
@@ -6310,10 +6306,10 @@ function showStepCards(name){
  show('signinCard',name==='signin');
  show('gamesCard',name==='signin'&&gamesAvailable);
  show('opsCard',name==='operations');
- show('editorCard',name==='download'||name==='edit');
+ show('downloadCard',name==='download');
+ show('editorCard',name==='edit');
  show('sendCard',name==='send');
  if(name==='download'){
-  selectTab('worlds');
   if(!worldsLoaded&&!$('worlds').innerHTML.trim())
    $('worlds').innerHTML='<p class="detail">Sign in first, choose Minecraft, then your worlds list shows here.</p>'}
 }
@@ -6558,7 +6554,7 @@ document.addEventListener('input',checkExperimentalToast);
 
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
-const STANDALONE_TABS=['worlds','import'];
+const STANDALONE_TABS=['import'];
 function gateEditor(loaded){worldLoaded=!!loaded;
  $('downloadFirst').hidden=worldLoaded;
  document.querySelectorAll('.round[data-tab]').forEach(t=>{
@@ -6572,7 +6568,7 @@ function gateEditor(loaded){worldLoaded=!!loaded;
    el.disabled=el.hasAttribute('data-unavailable')||(!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed')))});});
  $('preview').disabled=!worldLoaded;
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
- if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('worlds')}
+ if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('import')}
 const _showState3=showState;showState=function(s){_showState3(s);gateEditor(!!(s&&s.selected))};
 gateEditor(false);
 fetch('/api/state').then(r=>r.json()).then(showState);

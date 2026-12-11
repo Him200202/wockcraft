@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.29 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.30 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,13 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.30 additions
+- Worlds tab removed from the editor (Professor: no need for it there).
+  Editor tabs are World / Player / Inventory / Import. World choice
+  lives on the Download step, with the level.dat diagnostic under the
+  worlds list; the duplicate Export button is gone (Operations keeps
+  Export .mcworld). Import stays standalone.
 
 ## 1.0.29 additions
 

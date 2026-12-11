@@ -115,7 +115,8 @@ class Queue(Base):
         files = app.SESSION['pending_files']
         self.assertEqual(app.SESSION['pending_kind'], 'files')
         binds = json.loads(files['world_resource_packs.json'])
-        self.assertIn('cubec_clouds', [e.get('subpack') for e in binds])
+        self.assertNotIn('subpack', binds[0])  # 1.0.43 flattened, no binding field
+        self.assertFalse(any('/subpacks/' in n for n in files))
         self.assertTrue(any(n.endswith('textures/painting/baroque.png') for n in files))
         self.assertTrue(any(n.endswith('sounds/music/game/records/cat.ogg') for n in files))
         self.assertIn('structures/house.bin.mcstructure', files)
@@ -249,11 +250,11 @@ class Shape(unittest.TestCase):
             self.assertIn('data-tab="%s"' % t, HTML)
         self.assertNotIn('experimental acknowledgement', HTML)
         self.assertIn('toastExperimental()', HTML)
-        self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
+        self.assertEqual(app.VERSION, '1.0.43'); self.assertIn('v1.0.43', HTML)
         self.assertIn('## 1.0.42 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj'):
-            self.assertIn('1.0.42', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.43', (ROOT / p).read_text(encoding='utf-8'))
         for route in ('/api/import/detect', '/api/import/apply', '/api/give-items',
                       '/api/experiments', '/api/packs/reorder', '/api/packs/conflicts',
                       '/api/world/rename', '/api/world/icon', '/api/world/duplicate',

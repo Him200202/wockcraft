@@ -1597,7 +1597,94 @@ def inventory_summary(root):
                       % (len(used), 36 - len(used))}
 
 
+# 1.0.43: FULL survival presets (Professor): every one of 36 inventory
+# slots + 4 armor + offhand, replacing what is there (backup gates the
+# send). Ids validated at apply time against the verified catalog and
+# counts against max stack; enchantments vanilla caps only.
+def _full_tier(tools, armor, food, extras, ench=None, offhand="shield"):
+    e=ench or {}
+    hot=[(tools+"_sword",1,e.get("sword")),(tools+"_pickaxe",1,e.get("pick")),
+         (tools+"_axe",1,e.get("tool")),(tools+"_shovel",1,e.get("tool")),
+         ("bow",1,e.get("bow")),(food,64,None),("torch",64,None),
+         ("cobblestone",64,None),("water_bucket",1,None)]
+    assert len(hot+extras)==36, (tools,len(hot+extras))
+    return {"inventory":hot+extras,
+            "armor":[(armor+"_"+x,1,e.get(x) or e.get("armor")) for x in
+                     ("helmet","chestplate","leggings","boots")],
+            "offhand":(offhand,1,None)}
+def _stacks(*pairs): return [(i,c,None) for i,c in pairs]
+_MAX={"sword":[("sharpness",5),("looting",3),("unbreaking",3),("mending",1)],
+ "pick":[("efficiency",5),("fortune",3),("unbreaking",3),("mending",1)],
+ "tool":[("efficiency",5),("unbreaking",3),("mending",1)],
+ "bow":[("power",5),("infinity",1),("unbreaking",3)],
+ "armor":[("protection",4),("unbreaking",3),("mending",1)],
+ "helmet":[("protection",4),("respiration",3),("aqua_affinity",1),("unbreaking",3),("mending",1)],
+ "boots":[("protection",4),("feather_falling",4),("depth_strider",3),("unbreaking",3),("mending",1)]}
+_MID={"sword":[("sharpness",3),("unbreaking",2)],"pick":[("efficiency",3),("unbreaking",2)],
+ "tool":[("efficiency",2)],"bow":[("power",3)],"armor":[("protection",2)]}
+FULL_INVENTORY_PRESETS={
+ "full_starter":_full_tier("stone","leather","bread",_stacks(
+  ("arrow",64),("oak_planks",64),("oak_log",64),("dirt",64),("gravel",64),
+  ("sand",64),("coal",64),("stick",64),("chest",8),("crafting_table",1),
+  ("furnace",4),("bed",1),("bucket",4),("flint_and_steel",1),("shears",1),
+  ("fishing_rod",1),("oak_boat",1),("ladder",64),("oak_fence",64),
+  ("oak_door",8),("white_wool",64),("glass",64),("string",32),("bone",32),
+  ("baked_potato",64),("cooked_chicken",64),("campfire",2))),
+ "full_iron":_full_tier("iron","iron","cooked_beef",_stacks(
+  ("arrow",64),("iron_ingot",64),("coal",64),("oak_planks",64),("cobblestone",64),
+  ("glass",64),("torch",64),("chest",16),("furnace",8),("blast_furnace",2),
+  ("smoker",2),("anvil",1),("bed",1),("lava_bucket",1),("milk_bucket",1),
+  ("flint_and_steel",1),("shears",1),("fishing_rod",1),("compass",1),
+  ("clock",1),("oak_boat",1),("ladder",64),("rail",64),("minecart",4),
+  ("redstone",64),("lapis_lazuli",64),("gold_ingot",32))),
+ "full_diamond":_full_tier("diamond","diamond","cooked_beef",_stacks(
+  ("arrow",64),("diamond",64),("iron_ingot",64),("gold_ingot",64),
+  ("emerald",64),("redstone",64),("lapis_lazuli",64),("obsidian",64),
+  ("ender_pearl",16),("ender_chest",2),("enchanting_table",1),("bookshelf",15),
+  ("anvil",2),("experience_bottle",64),("golden_apple",16),("tnt",64),
+  ("chest",16),("bed",1),("lava_bucket",1),("flint_and_steel",1),
+  ("spyglass",1),("compass",1),("blaze_rod",32),("ender_eye",16),
+  ("glowstone",64),("sea_lantern",64),("golden_carrot",64)),_MID),
+ "full_netherite_max":_full_tier("netherite","netherite","golden_carrot",
+  [("elytra",1,[("unbreaking",3),("mending",1)]),("trident",1,None),
+   ("crossbow",1,[("unbreaking",3),("mending",1)])]+_stacks(
+  ("arrow",64),("firework_rocket",64),("totem_of_undying",1),
+  ("enchanted_golden_apple",16),("golden_apple",64),("netherite_ingot",64),
+  ("diamond",64),("emerald",64),("iron_ingot",64),("obsidian",64),
+  ("ender_pearl",16),("ender_chest",4),("undyed_shulker_box",1),
+  ("experience_bottle",64),("tnt",64),("anvil",4),("enchanting_table",1),
+  ("bookshelf",15),("beacon",1),("conduit",1),("bed",1),("lava_bucket",1),
+  ("spyglass",1),("name_tag",16)),_MAX,offhand="totem_of_undying"),
+}
+# beacon/conduit counts checked against catalog at apply time.
+
+def _apply_full_preset(root, preset):
+    spec=FULL_INVENTORY_PRESETS[preset]
+    catalog={e["id"]:e for e in item_catalog()}
+    if not catalog: raise MinecraftError("Item catalog unavailable; nothing was changed")
+    allitems=spec["inventory"]+spec["armor"]+[spec["offhand"]]
+    for iid,count,ench in allitems:
+        if iid not in catalog: raise MinecraftError("Preset item not in verified catalog: %s; nothing was changed"%iid)
+        if not 1<=count<=catalog[iid]["maxStack"]: raise MinecraftError("Preset count over max stack: %s; nothing was changed"%iid)
+        for n,l in ench or []:
+            if l>ENCHANT_CAPS.get(n,0): raise MinecraftError("Preset enchant over vanilla cap: %s"%n)
+    player=root.get("Player")
+    if player is None or player.type!=COMPOUND:
+        return ["Inventory skipped: player data is not in level.dat on this world (LevelDB)"]
+    p=player.value
+    def put(name,items):
+        lst=p.get(name)
+        if lst is None: lst=Tag(LIST,(COMPOUND,[])); p[name]=lst
+        if lst.type!=LIST: raise MinecraftError("Player %s has an unexpected type; nothing was changed"%name)
+        lst.value=(COMPOUND,[_item("minecraft:"+i,c,slot,e) for slot,(i,c,e) in enumerate(items)])
+    put("Inventory",spec["inventory"]); put("Armor",spec["armor"]); put("Offhand",[spec["offhand"]])
+    return ["Full inventory preset: %s — all 36 slots + armor + offhand replaced. "
+            "WARNING: inventory edits are an achievement grey area"%preset]
+
+
 def apply_inventory_preset(root, preset):
+    if preset in FULL_INVENTORY_PRESETS:
+        return _apply_full_preset(root, preset)
     if preset not in INVENTORY_PRESETS:
         raise MinecraftError("Unknown inventory preset: " + str(preset))
     player = root.get("Player")

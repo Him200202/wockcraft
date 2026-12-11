@@ -112,6 +112,52 @@ def _bedrock_json(data):
         i += 1
     return json.loads(''.join(out), strict=False), True
 
+def _repair_extra_closers(files):
+    """1.0.43: CBS Better Skies shipped biomes_client.json and its fog
+    file with extra trailing } after a complete JSON document.
+    Deterministic repair only: if strict JSON parses one complete
+    document, keep the
+    document verbatim. Comments etc are untouched (Bedrock accepts
+    them); anything else is left exactly as shipped."""
+    notes=[]
+    for name,data in list(files.items()):
+        if not name.lower().endswith('.json'): continue
+        try: text=data.decode('utf-8-sig')
+        except Exception: continue
+        try: json.loads(text); continue
+        except Exception: pass
+        try: _obj,end=json.JSONDecoder().raw_decode(text.lstrip())
+        except Exception: continue
+        lead=len(text)-len(text.lstrip()); rest=text[lead+end:]
+        if rest.strip():
+            files[name]=text[:lead+end].encode()
+            notes.append('%s garbage after complete JSON removed'%name)
+    return notes
+
+def _flatten_subpack(pack):
+    """1.0.43: Xbox did not list CBS in Resource Packs at all. Its
+    manifest used non-official memory_tier (Microsoft: memory_
+    performance_tier), almost all textures lived under subpacks/*,
+    and the world-binding subpack field is BDS-documented only.
+    So never ask Xbox to honour any of it: selected (or first
+    declared) subpack files go to the pack root, other subpacks and
+    manifest subpacks[] are dropped, no binding field is written.
+    Uuid/version/name unchanged."""
+    if not pack.get('subpacks'): return None
+    chosen=pack.get('subpack') or pack['subpacks'][0]['folder_name']
+    pack['subpack']=chosen
+    pre='subpacks/'+chosen+'/'
+    files={n:v for n,v in pack['files'].items() if not n.startswith('subpacks/')}
+    moved=0
+    for n,v in pack['files'].items():
+        if n.startswith(pre): files[n[len(pre):]]=v; moved+=1
+    try:
+        man=_bedrock_json(files['manifest.json'])[0]; man.pop('subpacks',None)
+        files['manifest.json']=json.dumps(man,indent=2,ensure_ascii=False).encode()
+    except Exception: pass
+    pack['files']=files
+    return 'subpack %s flattened into the pack root (%d files; no subpack binding for Xbox to reject)'%(chosen,moved)
+
 def _collect_archives(data, depth, budget, label=None):
     """Zip bytes -> list of ({path: bytes}, repairs), one per (nested)
     archive. Nested .mcpack/.mcaddon/.zip outside a claimed pack
@@ -567,6 +613,9 @@ def attach_packs(world_files, packs, creator_notes=True):
         if pack.get('kind') not in ('behavior', 'resource'):
             raise MinecraftError(SKIN_REFUSAL if pack.get('kind') == 'skin'
                                  else 'Unknown pack kind. Nothing was changed.')
+        note=_flatten_subpack(pack)
+        if note: pack.setdefault('repairs',[]).append(note)
+        pack.setdefault('repairs',[]).extend(_repair_extra_closers(pack['files']))
     files = dict(world_files)
     bindings = {bind: _read_bindings(files, bind)
                 for _k, bind, _f in _PACK_BINDINGS}
@@ -623,14 +672,7 @@ def attach_packs(world_files, packs, creator_notes=True):
                 else 'world_resource_packs.json')
         entry = {'pack_id': pack.get('uuid_text') or pack['uuid'],
                  'version': pack['version']}
-        if pack.get('subpack'):
-            # World binding field: "subpack": "<folder_name>" in
-            # world_resource_packs.json, as on BDS (documented at
-            # basalt-bds.com/docs/server/resource-packs/, "Name its
-            # folder_name as subpack in the world's list, as on BDS";
-            # Microsoft documents the manifest half only). Xbox
-            # honouring it is unproven until the world opens there.
-            entry['subpack'] = pack['subpack']
+        # 1.0.43: no subpack binding field (flattened above).
         bindings[bind].append(entry)
         _upsert_history(histories, pack)
         label = ('%s %s pack: %s v%s — %d files in %s (folder name %d '
@@ -647,10 +689,9 @@ def attach_packs(world_files, packs, creator_notes=True):
         if pack.get('pack_scope') == 'global':
             label += '; WARNING: pack_scope is global, so Minecraft may not list it in a world'
         if pack.get('subpack'):
-            label += '; subpack %s selected in the world binding [experimental]' % pack['subpack']
+            label += '; subpack %s flattened to pack root' % pack['subpack']
         elif pack.get('subpacks'):
-            label += ('; %d subpacks in the pack, none selected (the game '
-                      'picks its default)' % len(pack['subpacks']))
+            label += ('; %d subpacks flattened' % len(pack['subpacks']))
         if pack.get('repairs'):
             label += '; repaired: ' + '; '.join(pack['repairs'])
         changes.append(label)

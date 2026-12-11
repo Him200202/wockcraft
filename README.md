@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.42 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.43 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -828,3 +828,9 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Real player editing through Mojang LevelDB (~local_player, leveldb-mcpe built in CI, ctypes): download reads the real player/inventory, Player/Inventory edits (preset packages included) write only that key with the full db/ delta, other keys verified unchanged. No DLL says so plainly; no fake fallback. Mobs/chunks are not edited.
 - Give me items (vanilla + addon items, once per player, survival OK), experiments toggles for keys the world already carries, pack order up/down with overlap report (no winner claimed), duplicate world as a new container (never a replace; the copy becomes the open world), rename sync (level.dat + levelname.txt + cloud display name), custom world icon (JPEG from the UI canvas).
 - Unproven live until Professor opens a world on Xbox: the CI Windows LevelDB DLL compile, game acceptance of player edits, give pack, experiments, duplicate, subpack choice, reorder and icon.
+
+## 1.0.43 additions
+
+- Texture packs with subpacks: selected (or first) subpack flattened into the pack root, manifest subpacks and world-binding subpack field dropped (CBS used non-official memory_tier and was not listed on Xbox at all); extra trailing JSON closers repaired deterministically. Unsaved Player/LevelDB edits at Send now chain onto pending packs instead of being skipped.
+- Full survival presets (Starter/Iron/Diamond/Netherite max): all 36 inventory slots + armor + offhand via LevelDB, verified ids/max stacks, vanilla enchant caps.
+- LevelDB proven live by Professor 2026-12-11; flattened texture and full presets unproven live until his Xbox test.

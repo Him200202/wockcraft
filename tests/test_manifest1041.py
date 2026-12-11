@@ -87,8 +87,8 @@ class T(unittest.TestCase):
   self.assertIn('history backfill skipped',(ROOT/'engine/app.py').read_text(encoding='utf-8'))
  def test_ui_sends_pack_name_and_version(self):
   self.assertIn('{name:f.name,data:',HTML)  # 1.0.42 queue sends the name
-  self.assertEqual(app.VERSION,'1.0.42');self.assertIn('v1.0.42',HTML)
+  self.assertEqual(app.VERSION,'1.0.43');self.assertIn('v1.0.43',HTML)
   self.assertIn('## 1.0.41 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
   for p in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.42',(ROOT/p).read_text(encoding='utf-8'))
+   self.assertIn('1.0.43',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

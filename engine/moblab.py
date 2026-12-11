@@ -24,7 +24,6 @@ import json
 import re
 import uuid
 import zipfile
-import zlib
 
 from . import minecraft
 from .minecraft import MinecraftError, Tag, COMPOUND, STRING, FLOAT, LIST
@@ -240,20 +239,18 @@ def _collect_archives(data, depth, budget, label=None):
             '%s > %s' % (label, name) if label else name))
     return out
 
-def _manifest_roots(raw, source=None):
-    """[(manifest path, folder prefix, manifest, repaired)] for every
-    pack root in one archive. 1.0.41: shallowest root first, so a
-    pack's own inner manifest.json (e.g. dialogue/manifest.json,
-    which sorts before manifest.json) is that pack's file, never a
-    second "pack"."""
+def _packs_in(raw, repairs=(), source=None):
     manifests = [n for n in raw if n == 'manifest.json' or n.endswith('/manifest.json')]
-    roots = []
+    packs = []
+    # 1.0.41: shallowest root first, so a pack's own inner
+    # manifest.json (e.g. dialogue/manifest.json, which sorts before
+    # manifest.json) is that pack's file, never a second "pack".
     for mpath in sorted(manifests, key=lambda m: (m.count('/'), m)):
         prefix = mpath[:-len('manifest.json')]
-        if any(prefix.startswith(p) and prefix != p for _m, p, _d, _r in roots):
+        if any(prefix.startswith(p['_prefix']) and prefix != p['_prefix'] for p in packs):
             continue
         try:
-            manifest, repaired = _bedrock_json(raw[mpath])
+            manifest, manifest_repaired = _bedrock_json(raw[mpath])
         except Exception as e:
             detail = ('line %d column %d: %s' % (e.lineno, e.colno, e.msg)
                       if isinstance(e, json.JSONDecodeError) else str(e))
@@ -262,12 +259,6 @@ def _manifest_roots(raw, source=None):
                 % ((source + ': ') if source else '', mpath, detail))
         if not isinstance(manifest, dict):
             raise MinecraftError('Pack manifest.json is not an object. Nothing was uploaded.')
-        roots.append((mpath, prefix, manifest, repaired))
-    return roots
-
-def _packs_in(raw, repairs=(), source=None):
-    packs = []
-    for mpath, prefix, manifest, manifest_repaired in _manifest_roots(raw, source):
         header = manifest.get('header') or {}
         puuid, version = header.get('uuid'), header.get('version')
         uuid_text = str(puuid)
@@ -870,19 +861,16 @@ PAINTING_MAX_BYTES = 1024 * 1024
 DISC_MAX_BYTES = 50 * 1024 * 1024
 _PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
 
-def _custom_resource_pack(name, files, description=None):
+def _custom_resource_pack(name, files):
     """One real resource pack: the manifest shape the existing pack
     fixtures and Microsoft's pack docs use (format_version 2, header
     name/uuid/version, one resources module), fresh uuids every time.
     No min_engine_version: nothing here proves one is needed, and a
     guessed one could lock the pack out of a real game version."""
     header_uuid, module_uuid = str(uuid.uuid4()), str(uuid.uuid4())
-    header = {'name': name}
-    if description:
-        header['description'] = description
-    header.update(uuid=header_uuid, version=[1, 0, 0])
     manifest = {'format_version': 2,
-                'header': header,
+                'header': {'name': name, 'uuid': header_uuid,
+                           'version': [1, 0, 0]},
                 'modules': [{'type': 'resources', 'uuid': module_uuid,
                              'version': [1, 0, 0]}]}
     return {'kind': 'resource', 'name': name, 'header_name': name, 'uuid': header_uuid,
@@ -980,393 +968,6 @@ def attach_custom_disc(world_files, slot, data):
         'game\'s built-in music is not proven until you open the world '
         'there and play the %s disc. Backup is kept; nothing is sent '
         'until Send to Xbox.' % slot]
-
-# ----------------------------------------------------------- world skin
-# 1.0.47. There is no evidence the Xbox cloud installs a Dressing Room
-# skin pack, so this never claims to: one picked skin-pack character
-# ships as an ordinary world resource pack replacing the vanilla
-# player default texture, textures/entity/steve.png (Steve is
-# geometry.humanoid.custom; Microsoft Learn gives skin textures as
-# 64x64 / 128x128, legacy 64x32, and geometry.humanoid.customSlim as
-# Alex). Whether Xbox shows it is unproven until a world is opened
-# there wearing Steve/default. read_pack() still refuses a skin pack
-# as a direct pack attach, and no SETTINGS long-shot is attempted.
-WORLD_SKIN_MARKER = 'Wockcraft world skin v1'
-_SKIN_SIZES = {(64, 64): None, (128, 128): None,
-               (64, 32): ('Legacy 64x32 skin layout, sent exactly as '
-                          'shipped; it may not map like a modern 64x64 '
-                          'skin, and that is unproven on Xbox.'),
-               (256, 256): ('HD 256x256 skin, above Microsoft\'s '
-                            'documented 64x64/128x128 skin sizes; sent '
-                            'exactly as shipped with no downscale, so '
-                            'Xbox may ignore or downscale it. '
-                            'Experimental.')}
-
-def _png_dimensions(data):
-    """(width, height) of a REAL PNG, else ValueError with the plain
-    reason. Stdlib only, and a header is not enough: every chunk's
-    bounds and CRC, a valid IHDR first, IDAT that really inflates to
-    exactly the scanlines the IHDR promises (Adam7 included), and
-    IEND last with nothing after it."""
-    data = bytes(data or b'')
-    if not data.startswith(_PNG_SIGNATURE):
-        raise ValueError('no PNG signature')
-    pos, ihdr, idat, palette, ended = 8, None, [], False, False
-    while pos < len(data):
-        if ended:
-            raise ValueError('bytes after IEND')
-        if len(data) - pos < 8:
-            raise ValueError('truncated chunk header')
-        length = int.from_bytes(data[pos:pos + 4], 'big')
-        kind = data[pos + 4:pos + 8]
-        if not all(65 <= c <= 90 or 97 <= c <= 122 for c in kind):
-            raise ValueError('bad chunk type')
-        if length > len(data) - pos - 12:
-            raise ValueError('truncated %s chunk' % kind.decode())
-        body = data[pos + 8:pos + 8 + length]
-        if zlib.crc32(kind + body) & 0xffffffff != \
-                int.from_bytes(data[pos + 8 + length:pos + 12 + length], 'big'):
-            raise ValueError('%s chunk CRC mismatch' % kind.decode())
-        pos += 12 + length
-        if ihdr is None and kind != b'IHDR':
-            raise ValueError('first chunk is not IHDR')
-        if kind == b'IHDR':
-            if ihdr is not None or length != 13:
-                raise ValueError('bad IHDR chunk')
-            ihdr = body
-        elif kind == b'PLTE':
-            palette = True
-        elif kind == b'IDAT':
-            idat.append(body)
-        elif kind == b'IEND':
-            if length:
-                raise ValueError('IEND chunk is not empty')
-            ended = True
-    if ihdr is None:
-        raise ValueError('no IHDR chunk')
-    if not idat:
-        raise ValueError('no IDAT image data')
-    if not ended:
-        raise ValueError('no IEND chunk')
-    width = int.from_bytes(ihdr[0:4], 'big')
-    height = int.from_bytes(ihdr[4:8], 'big')
-    depth, colour, compression, filtering, interlace = ihdr[8:13]
-    depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8),
-              4: (8, 16), 6: (8, 16)}
-    if not 1 <= width <= 4096 or not 1 <= height <= 4096:
-        raise ValueError('%dx%d is not a usable image size' % (width, height))
-    if depth not in depths.get(colour, ()) or compression or filtering \
-            or interlace not in (0, 1):
-        raise ValueError('IHDR bit depth/colour type/method is not valid PNG')
-    if colour == 3 and not palette:
-        raise ValueError('palette image with no PLTE chunk')
-    bits = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour] * depth
-    passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
-              (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if interlace \
-        else ((0, 0, 1, 1),)
-    rows = []
-    for x0, y0, xstep, ystep in passes:
-        pw = (width - x0 + xstep - 1) // xstep if width > x0 else 0
-        ph = (height - y0 + ystep - 1) // ystep if height > y0 else 0
-        if pw and ph:
-            rows += [1 + (pw * bits + 7) // 8] * ph
-    expected = sum(rows)
-    stream = zlib.decompressobj()
-    try:
-        raw = stream.decompress(b''.join(idat), expected + 1)
-    except Exception:
-        raise ValueError('IDAT image data does not inflate')
-    if len(raw) != expected or not stream.eof or stream.unused_data:
-        raise ValueError('IDAT image data is not the %dx%d pixels the '
-                         'header promises' % (width, height))
-    at = 0
-    for row in rows:
-        if raw[at] > 4:
-            raise ValueError('bad PNG scanline filter')
-        at += row
-    return width, height
-
-def _lang_entries(files):
-    """texts/en_US.lang key -> value ({} when absent/unreadable: a
-    broken lang file never blocks skins whose names skins.json has)."""
-    name = 'texts/en_US.lang' if 'texts/en_US.lang' in files else next(
-        (n for n in sorted(files) if n.lower() == 'texts/en_us.lang'), None)
-    if name is None:
-        return {}
-    try:
-        text = files[name].decode('utf-8-sig')
-    except Exception:
-        return {}
-    out = {}
-    for line in text.splitlines():
-        if '=' not in line or line.lstrip().startswith('#'):
-            continue
-        key, value = (part.strip() for part in line.split('=', 1))
-        if key and value:
-            out.setdefault(key, value)
-    return out
-
-def read_skin_pack(data, source=None):
-    """Skin .mcpack bytes -> {'name', 'skins', 'files', ...}, or None
-    when the archive holds no skin_pack at all. Content decides, a
-    wrapper folder is fine, and every skin is judged on its own: one
-    slim/broken/odd-sized skin is unusable with its reason, never a
-    whole-pack refusal. A skin pack mixed with other packs (or a
-    second skin pack) is refused plainly, because exactly one skin
-    from one pack gets picked. The original header uuid/version are
-    not needed and not reused: the world pack gets fresh uuids."""
-    if len(data) > 200 * 1024 * 1024:
-        raise MinecraftError('Pack file is over 200 MB. Nothing was uploaded.')
-    roots = []
-    for raw, _repairs, label in _collect_archives(
-            bytes(data), 0, {'files': 0, 'bytes': 0}, source):
-        for _mpath, prefix, manifest, _repaired in _manifest_roots(raw, label):
-            types = {m.get('type') for m in manifest.get('modules') or []
-                     if isinstance(m, dict)}
-            roots.append((types, manifest,
-                          {n[len(prefix):]: v for n, v in raw.items()
-                           if n.startswith(prefix) and n != prefix}))
-    skin_roots = [r for r in roots if 'skin_pack' in r[0]]
-    if not skin_roots:
-        return None
-    if len(skin_roots) > 1:
-        raise MinecraftError('That file holds %d skin packs. Import one '
-                             'skin pack at a time so one skin can be '
-                             'picked. Nothing was uploaded.' % len(skin_roots))
-    types, manifest, files = skin_roots[0]
-    if len(roots) > 1 or types != {'skin_pack'}:
-        raise MinecraftError('That file mixes a skin pack with other '
-                             'packs. Import the skin pack separately so '
-                             'one skin can be picked. Nothing was uploaded.')
-    where = (source + ': ') if source else ''
-    if 'skins.json' not in files:
-        raise MinecraftError(where + 'that skin pack has no skins.json, '
-                             'so its skins cannot be listed. Nothing was uploaded.')
-    try:
-        doc = _bedrock_json(files['skins.json'])[0]
-    except Exception as e:
-        detail = ('line %d column %d: %s' % (e.lineno, e.colno, e.msg)
-                  if isinstance(e, json.JSONDecodeError) else str(e))
-        raise MinecraftError('%sskins.json is not valid JSON (%s). '
-                             'Nothing was uploaded.' % (where, detail))
-    if not isinstance(doc, dict) or not isinstance(doc.get('skins'), list):
-        raise MinecraftError(where + 'skins.json has no skins list. '
-                             'Nothing was uploaded.')
-    lang = _lang_entries(files)
-    header = manifest.get('header') or {}
-    # Lang keys are skinpack.<serialize_name> / skin.<serialize_name>.
-    # <localization_name> in the real pack; localization_name is tried
-    # too, serialize first, so neither spelling is guessed at.
-    keys = []
-    for key in (doc.get('serialize_name'), doc.get('localization_name')):
-        if isinstance(key, str) and key.strip() and key.strip() not in keys:
-            keys.append(key.strip())
-    head_name = header.get('name') if isinstance(header.get('name'), str) else ''
-    name = next((lang['skinpack.' + k] for k in keys
-                 if 'skinpack.' + k in lang), None) \
-        or (lang.get('pack.name') if head_name == 'pack.name' else None) \
-        or (head_name if head_name and head_name != 'pack.name' else None) \
-        or (keys[-1] if keys else None) or 'Skin pack'
-    skins = []
-    for index, entry in enumerate(doc['skins']):
-        skin = {'id': str(index), 'name': 'Skin %d' % (index + 1),
-                'usable': False, 'reason': None, 'warning': None,
-                'width': None, 'height': None, 'texture': None,
-                'geometry': None}
-        skins.append(skin)
-        if not isinstance(entry, dict):
-            skin['reason'] = 'its skins.json entry is not an object'
-            continue
-        local = entry.get('localization_name')
-        local = local.strip() if isinstance(local, str) else ''
-        texture = entry.get('texture')
-        texture = texture.replace('\\', '/').strip() \
-            if isinstance(texture, str) else ''
-        while texture.startswith('./'):
-            texture = texture[2:]
-        skin['texture'] = texture or None
-        geometry = entry.get('geometry')
-        geometry = geometry.strip() if isinstance(geometry, str) else ''
-        skin['geometry'] = geometry or None
-        # Real names only, lang first: skin.<pack>.<localization_name>.
-        skin['name'] = next((lang['skin.%s.%s' % (k, local)] for k in keys
-                             if local and 'skin.%s.%s' % (k, local) in lang),
-                            None) or local or (
-            texture.rsplit('/', 1)[-1].rsplit('.', 1)[0] if texture
-            else skin['name'])
-        reasons = []
-        if geometry == 'geometry.humanoid.customSlim':
-            reasons.append('slim (Alex) geometry '
-                           'geometry.humanoid.customSlim; a world skin '
-                           'replaces Steve, who is classic '
-                           'geometry.humanoid.custom')
-        elif geometry != 'geometry.humanoid.custom':
-            reasons.append('geometry %s is not classic '
-                           'geometry.humanoid.custom (Steve)' % geometry
-                           if geometry else
-                           'skins.json lists no geometry, and only '
-                           'classic geometry.humanoid.custom (Steve) '
-                           'can be a world skin')
-        if not texture:
-            reasons.append('skins.json lists no texture for it')
-        elif _unsafe_pack_path(texture):
-            reasons.append('its texture path %r is unsafe' % texture)
-        elif texture not in files:
-            reasons.append('its texture %s is not in the pack' % texture)
-        else:
-            try:
-                skin['width'], skin['height'] = _png_dimensions(files[texture])
-            except ValueError as e:
-                reasons.append('its texture %s is not a valid PNG (%s)'
-                               % (texture, e))
-            else:
-                size = (skin['width'], skin['height'])
-                if size not in _SKIN_SIZES:
-                    reasons.append('%dx%d is not a usable skin size '
-                                   '(64x64, 128x128, legacy 64x32, or '
-                                   'HD 256x256)' % size)
-        skin['reason'] = reasons[0] if reasons else None
-        skin['usable'] = not reasons
-        if skin['usable']:
-            skin['warning'] = _SKIN_SIZES[(skin['width'], skin['height'])]
-    return {'name': name, 'skins': skins, 'files': files,
-            'manifest': manifest,
-            'serialize_name': keys[0] if keys else None}
-
-def _world_skin_folders(files):
-    """Earlier Wockcraft world skins, identified deterministically:
-    our manifest description marker AND textures/entity/steve.png in
-    that folder. A creator pack that merely ships steve.png is never
-    ours, and a bound pack whose folder is gone carries no steve.png
-    to conflict with (and no manifest to identify it by)."""
-    out = []
-    for fname, data in sorted(files.items()):
-        parts = fname.split('/')
-        if len(parts) != 3 or parts[0] not in ('behavior_packs',
-                                               'resource_packs') \
-                or parts[2] != 'manifest.json':
-            continue
-        folder = '/'.join(parts[:2]) + '/'
-        if folder + 'textures/entity/steve.png' not in files:
-            continue
-        unwrapped = minecraft.unwrap_xbox_atom(data)
-        try:
-            header = (_bedrock_json(unwrapped[1] if unwrapped else data)[0]
-                      .get('header') or {})
-        except Exception:
-            continue
-        description = header.get('description')
-        if isinstance(description, str) \
-                and description.startswith(WORLD_SKIN_MARKER):
-            out.append({'folder': folder,
-                        'uuid': str(header.get('uuid') or ''),
-                        'name': str(header.get('name') or parts[1])})
-    return out
-
-def _drop_world_skins(files):
-    """(files without earlier Wockcraft world skins, what went). The
-    folder goes bound or not; its binding and history entries go by
-    uuid. Nothing else is rewritten."""
-    old = _world_skin_folders(files)
-    if not old:
-        return files, old
-    files, ids = dict(files), {o['uuid'].lower() for o in old if o['uuid']}
-    for folder in [o['folder'] for o in old]:
-        for fname in [n for n in files if n.startswith(folder)]:
-            del files[fname]
-    if ids:
-        for _kind, bind, _folder in _PACK_BINDINGS:
-            if bind in files:
-                entries = _read_bindings(files, bind)
-                kept = [e for e in entries if not (
-                    isinstance(e, dict)
-                    and str(e.get('pack_id')).lower() in ids)]
-                if len(kept) != len(entries):
-                    files[bind] = json.dumps(kept, indent=2).encode()
-        histories, _bad = _histories_best_effort(files)
-        for kind, obj in histories.items():
-            if obj:
-                kept = [e for e in obj['packs'] if not (
-                    isinstance(e, dict)
-                    and str(e.get('uuid')).lower() in ids)]
-                if len(kept) != len(obj['packs']):
-                    obj['packs'] = kept
-                    _write_histories(files, {kind: obj})
-    return files, old
-
-def attach_world_skin(world_files, data, pick, source=None):
-    """One picked skin (by read_skin_pack id) as a normal world
-    resource pack through attach_packs, so bindings, pack history,
-    the attached-pack preview and Remove all work as they do for any
-    pack. The PNG is the skin pack's exact bytes -- never resized,
-    downscaled or re-encoded -- and an earlier Wockcraft world skin
-    is replaced rather than stacked. Creator packs are untouched."""
-    minecraft.validate_world_files(world_files)
-    pack = read_skin_pack(data, source)
-    if pack is None:
-        raise MinecraftError('That file is not a skin pack (no skin_pack '
-                             'module). Nothing was changed.')
-    if pick is None or str(pick).strip() == '':
-        raise MinecraftError('Pick one skin from %s first. Nothing was '
-                             'changed.' % pack['name'])
-    skin = next((s for s in pack['skins'] if s['id'] == str(pick)), None)
-    if skin is None:
-        raise MinecraftError('That skin is not in %s; pick one from the '
-                             'list again. Nothing was changed.' % pack['name'])
-    if not skin['usable']:
-        raise MinecraftError('%s cannot be a world skin: %s. Nothing was '
-                             'changed.' % (skin['name'], skin['reason']))
-    shipped = {'textures/entity/steve.png':
-               bytes(pack['files'][skin['texture']])}
-    notes = []
-    icon = pack['files'].get('pack_icon.png')
-    if icon is not None:
-        try:
-            _png_dimensions(icon)
-        except ValueError as e:
-            notes.append('The skin pack\'s pack_icon.png is not a valid '
-                         'PNG (%s), so it was left out; the skin itself '
-                         'still attaches.' % e)
-        else:
-            shipped['pack_icon.png'] = bytes(icon)
-    files, old = _drop_world_skins(dict(world_files))
-    names = {folder: name for folder, name in _pack_folder_names(files).values()}
-    rivals = sorted({names.get('/'.join(n.split('/')[:2]) + '/',
-                                n.split('/')[1])
-                     for n in files
-                     if len(n.split('/')) == 5
-                     and n.startswith('resource_packs/')
-                     and n.endswith('/textures/entity/steve.png')})
-    files, changes = attach_packs(
-        files,
-        [_custom_resource_pack(
-            'Wockcraft world skin: ' + skin['name'], shipped,
-            description=WORLD_SKIN_MARKER + ': one skin-pack character '
-                        'as textures/entity/steve.png. Not a Dressing '
-                        'Room skin pack.')],
-        creator_notes=False)
-    changes += [
-        'World skin: %s from %s (%dx%d) replaces '
-        'textures/entity/steve.png with the skin pack\'s exact PNG bytes.'
-        % (skin['name'], pack['name'], skin['width'], skin['height']),
-        'World skin — one character. Equip Steve/default skin. '
-        'Custom/Marketplace skins may override it. Not Dressing Room.',
-        'Experimental and unproven on Xbox until you open this world '
-        'there wearing Steve/default and see it; no evidence says the '
-        'Xbox cloud installs Dressing Room skin packs, so this is the '
-        'world resource pack route only. Nothing is sent until Send '
-        'to Xbox.']
-    if old:
-        changes.append('Replaced the earlier Wockcraft world skin (%s) '
-                       'instead of stacking two steve.png packs.'
-                       % ', '.join(o['name'] for o in old))
-    if rivals:
-        changes.append('WARNING: %s also ships textures/entity/steve.png '
-                       'and was left exactly as it was; pack order may '
-                       'decide which Steve shows.' % ', '.join(rivals))
-    if skin['warning']:
-        changes.append('WARNING: ' + skin['warning'])
-    return files, changes + notes
 
 # ---------------------------------------------------------------- presets
 # 1.0.26: the generated buffed-boss pack is REMOVED. It replaced the

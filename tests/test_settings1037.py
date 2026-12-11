@@ -24,7 +24,7 @@ class T(unittest.TestCase):
         data=minecraft.wrap_xbox_atom('options.txt',
             b'mp_username:SECRET\nlast_skin_id:SECRET2\ngfx_gamma:1\n')
         f=Fake(data); r=app.settings_diagnostic(f)['report']
-        self.assertTrue(r.startswith('Wockcraft 1.0.47 SETTINGS diagnostic'), r)
+        self.assertTrue(r.startswith('Wockcraft 1.0.46 SETTINGS diagnostic'), r)
         self.assertEqual(f.calls,[U])
         for x in ('Container: SETTINGS,savedgame','Atoms: 1',ATOM,
                   'size not in manifest','downloaded %d bytes'%len(data),
@@ -34,7 +34,7 @@ class T(unittest.TestCase):
             self.assertNotIn(x,r)
     def test_broker_download_failure_is_plain_in_report(self):
         r=app.settings_diagnostic(Fake(error=RuntimeError('broker pipe closed')))['report']
-        self.assertTrue(r.startswith('Wockcraft 1.0.47'))
+        self.assertTrue(r.startswith('Wockcraft 1.0.46'))
         self.assertIn('download failed',r)
     def test_settings_is_not_a_world(self):
         self.assertTrue(app.is_settings_container('SETTINGS,savedgame'))
@@ -58,10 +58,10 @@ class T(unittest.TestCase):
         self.assertIn("self.send_header('Cache-Control', 'no-store')",src)
         self.assertIn('world.update(settings=True',src)
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.47'); self.assertIn('v1.0.47',HTML)
+        self.assertEqual(app.VERSION,'1.0.46'); self.assertIn('v1.0.46',HTML)
         self.assertIn('## 1.0.37 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.47',(ROOT/p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.46',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

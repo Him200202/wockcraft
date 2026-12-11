@@ -21,8 +21,11 @@ for %%F in (SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_
     exit /b 1
   )
 )
-if not exist "%ROOT%\build_out\dist\Wockcraft\_internal\ui\art\maps\*.jpg" (
-  echo BUILD FAILED: bundled data missing: _internal\ui\art\maps
+rem 1.0.22: exactly the 46 curated map pictures, no more, no less.
+set /a MAPS=0
+for %%F in ("%ROOT%\build_out\dist\Wockcraft\_internal\ui\art\maps\*.jpg") do set /a MAPS+=1
+if not "%MAPS%"=="46" (
+  echo BUILD FAILED: %MAPS% map pictures bundled, expected 46 curated maps
   exit /b 1
 )
 echo Bundled data checked: SEEDS.md, ui, map art, Xbox broker.

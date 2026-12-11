@@ -225,6 +225,6 @@ class WorldPreviewTests(unittest.TestCase):
         html = (root / 'ui/index.html').read_text()
         self.assertIn('world-thumb', html)
         self.assertIn('previewUrl', html)
-        self.assertIn('v1.0.21', html)
+        self.assertIn('v1.0.22', html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.21')
+        self.assertEqual(app.VERSION, '1.0.22')

@@ -2,8 +2,10 @@
 """Seeds & Maps menu data (1.0.19).
 
 The seeds themselves are real, sourced Bedrock seeds parsed from
-SEEDS.md.  Each one gets a short display name, a biome theme and a
-bundled picture.  1.0.21: the picture is the REAL biome map of
+SEEDS.md.  1.0.22: curated to 46 cool maps only, each with its own
+proper name in SEEDS.md (no generated "Biome Structure 2" labels),
+a biome theme and a bundled picture.  1.0.21: the picture is the
+REAL biome map of
 that seed, computed with cubiomes (scripts/render_seed_maps.py) --
 2560x1440 blocks around spawn.  Guide screenshots were not
 bundled: they belong to the sites that published them (no reuse
@@ -102,24 +104,24 @@ def image_name(seed):
 
 
 def enrich(entries):
-    """Add name / theme / features / image to parsed seed entries.
+    """Add theme / features / image to parsed seed entries.
 
-    Names are Wockcraft display names built from the world's own
-    highlights (biome + headline structure), made unique with a
-    numeral only when two maps would otherwise read the same.
+    1.0.22: the name is the curated proper name from SEEDS.md.
+    Only a legacy row with no name column gets a generated label.
     """
     seen = {}
     for e in entries:
         e["theme"] = theme_of(e.get("highlights"))
         e["features"] = features_of(e.get("highlights"))[:4]
-        base = THEME_NAMES[e["theme"]]
-        head = next((f for f in e["features"]
-                     if f.lower() not in base.lower()), None)
-        name = "%s %s" % (base, head) if head else base
-        seen[name] = seen.get(name, 0) + 1
-        if seen[name] > 1:
-            name = "%s %d" % (name, seen[name])
-        e["name"] = name
+        if not e.get("name"):
+            base = THEME_NAMES[e["theme"]]
+            head = next((f for f in e["features"]
+                         if f.lower() not in base.lower()), None)
+            name = "%s %s" % (base, head) if head else base
+            seen[name] = seen.get(name, 0) + 1
+            if seen[name] > 1:
+                name = "%s %d" % (name, seen[name])
+            e["name"] = name
         e["image"] = "/art/maps/" + image_name(e["seed"])
         e["imageKind"] = "real biome map"
         e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
@@ -140,7 +142,16 @@ def parse_seeds(text):
             continue
         if category and not category.startswith("Sources"):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) == 4 and re.fullmatch(r"`-?\d+`", cells[0]):
+            # 1.0.22: Name | Seed | Version | Why it's cool | Source
+            # (legacy 4-cell rows without a name still parse)
+            if len(cells) == 5 and re.fullmatch(r"`-?\d+`", cells[1]):
+                entries.append({"name": cells[0],
+                                "seed": cells[1].strip("`"),
+                                "version": cells[2],
+                                "highlights": cells[3],
+                                "source": cells[4],
+                                "category": category})
+            elif len(cells) == 4 and re.fullmatch(r"`-?\d+`", cells[0]):
                 entries.append({"seed": cells[0].strip("`"),
                                 "version": cells[1],
                                 "highlights": cells[2],

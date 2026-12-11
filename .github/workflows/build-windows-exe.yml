@@ -18,8 +18,8 @@
 #      background (random port + one-time token, 127.0.0.1 only); see
 #      desktop/WockcraftShell/README.md. The older engine-only folder is
 #      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
-#   5. Release: tag v1.0.21 (matching engine/app.py VERSION). The workflow
-#      also makes build_out/release/Wockcraft-1.0.21-windows-x64-app.zip
+#   5. Release: tag v1.0.22 (matching engine/app.py VERSION). The workflow
+#      also makes build_out/release/Wockcraft-1.0.22-windows-x64-app.zip
 #      (top folder Wockcraft/: shell + engine + _internal + build.json with
 #      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub
 #      Release. Installed Wockcraft builds self-update from THIS fork's
@@ -89,7 +89,7 @@ jobs:
           $maps = (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count
           $items = (Get-ChildItem "$i/ui/art/items" -Filter *.png).Count
           Write-Host "bundled: SEEDS.md, $maps map pictures, $items item icons"
-          if ($maps -lt 132) { throw "Only $maps map pictures bundled, expected 132" }
+          if ($maps -ne 46) { throw "Only $maps map pictures bundled, expected 46 curated maps" }
           if ($items -lt 1) { throw "No item icons bundled" }
 
       # Keep the engine-only folder aside first: package_windows_app.bat

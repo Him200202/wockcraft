@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.21 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.22 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,20 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.22 additions
+
+- Seeds & Maps curated: 132 seeds cut to 46 cool maps only
+  (Spawn starts 11, Structures 12, Biomes 13, Loot 10) -- no filler,
+  no ton of extra seeds. Every map has a proper name (The Buried
+  Mansion, Shipwreck in the Outpost, Five Pale Gardens, A Dozen
+  Ancient Cities...), a short why-it's-cool line from its sourced
+  highlights, its real cubiomes biome map, category, seed, version
+  and source credit. Names live in SEEDS.md itself (Name column);
+  the old generated "Biome Structure 2" labels are gone. Uncurated
+  map pictures deleted (32 MB of renders down to about 11 MB);
+  the workflow bundle check now expects exactly 46 map pictures.
+  Custom seed stays at the bottom of the tab.
 
 ## 1.0.21 additions
 

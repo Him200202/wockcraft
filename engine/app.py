@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.21'
+VERSION = '1.0.22'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1019,7 +1019,7 @@ def seeds_catalog():
             'Reinstall Wockcraft; if it happens again, report this '
             'exact message.' % path)
     return {'entries': entries, 'maps': maps,
-            'guidance': 'Standalone: pick any map with no download. '
+            'guidance': 'Standalone: 46 hand-picked maps, pick any with no download. '
                         'Real sourced Bedrock seeds; each picture is that '
                         'seed\'s real biome map around spawn, rendered '
                         'with cubiomes, not screenshots. '

@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.16'
+VERSION = '1.0.17'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -552,6 +552,33 @@ def find_level_atom(manifest, raw_files=None):
     raise ToolError('This world layout is not recognised (level.dat atoms: %s). '
                     'Nothing was uploaded.' % (', '.join(names[:12]) or 'none'))
 
+def save_level_diagnostic(data):
+    """Save the raw level.dat atom bytes for diagnosis (1.0.17): the
+    file goes next to wockcraft.log (DATA/diagnostics/), so the user
+    can send it to us when the parser refuses their world. Returns
+    the path as a string, or None if the save itself failed."""
+    try:
+        folder = DATA / 'diagnostics'
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / ('level-%s.bin' % stamp())
+        path.write_bytes(bytes(data))
+        log('level.dat diagnostic copy saved: %s (%d bytes)' % (path, len(data)))
+        return str(path)
+    except Exception:
+        return None
+
+
+def level_diagnostic_bytes():
+    """Raw level.dat bytes for the diagnostic download: the downloaded
+    world, or the raw atom stashed when its parse failed."""
+    if SESSION.get('level_data'):
+        return SESSION['level_data']
+    if SESSION.get('level_data_raw'):
+        return SESSION['level_data_raw']
+    files = SESSION.get('files') or {}
+    return files.get('level.dat')
+
+
 def download_world(container_name):
     # Wockstar Controller.download: verified backup of the CHOSEN
     # container only (backup.backup) + editable workspace, under
@@ -584,7 +611,19 @@ def download_world(container_name):
     if 'level.dat' not in files:
         raise ToolError('This world layout is not recognised. Nothing was uploaded.')
     level_data = files['level.dat']
-    summary = minecraft.world_summary(level_data)
+    try:
+        summary = minecraft.world_summary(level_data)
+    except Exception:
+        # 1.0.17: keep the raw atom so the user can send it to us --
+        # stash it in the session, save a diagnostic copy next to
+        # wockcraft.log, and record both on STATE before re-raising
+        # the (now diagnostic-rich) parse error.
+        diag_path = save_level_diagnostic(level_data)
+        SESSION['level_data_raw'] = level_data
+        STATE['levelDiagnostic'] = {
+            'file': diag_path, 'size': len(level_data),
+            'diagnostic': minecraft.diagnostic_text(level_data)}
+        raise
     summary['sizeBytes'] = sum(len(v) for v in files.values())
     for fname, fdata in files.items():
         if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
@@ -700,18 +739,51 @@ def preview_import(data_b64):
     summary = minecraft.world_summary(files['level.dat'])
     return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
 
+def _upload_import_atoms(storage, encoded):
+    """Upload every encoded atom; returns the intended manifest."""
+    atoms = []
+    for fname in sorted(encoded):
+        new_atom = str(uuid.uuid4()).upper() + ',binary'
+        storage.upload_atom(new_atom.split(',')[0], encoded[fname], lambda *a, **k: None)
+        atoms.append({'name': fname, 'atom': new_atom, 'size': len(encoded[fname])})
+    return {'atoms': atoms}
+
+
+def _verify_imported(storage, name, encoded, intended):
+    """Read the container back and check every atom byte-for-byte."""
+    returned, _ = storage.manifest(name)
+    if reference_fingerprint(returned) != reference_fingerprint(intended):
+        raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
+    for atom in atoms_of(returned):
+        raw = storage.download(atom['atom'])
+        if atom['name'] not in encoded or len(raw) != len(encoded[atom['name']]) \
+                or sha(raw) != sha(encoded[atom['name']]):
+            raise ToolError('Read-back differs from imported world; backup kept.')
+
+
 def send_import(confirmed):
-    """Replace the downloaded world's atoms with the imported world.
-    New-container creation in Connected Storage is unproven, so import
-    targets an existing world container, with its backup already made."""
+    """Send a previewed .mcworld to Xbox.
+
+    1.0.17: import is standalone -- it does NOT require downloading
+    an existing world first. It is gated only on sign-in + chosen
+    game (require_connection: storage must be set). Two paths:
+      * a world was downloaded: replace that container's atoms, with
+        its backup already made (the old behaviour);
+      * no download: create a NEW container (fresh UUID + ',savedgame',
+        display name = the imported world's LevelName) via
+        Storage.create (If-Match: *). That create step is unproven
+        against the live service -- if it refuses, the error surfaces
+        plain-words and nothing is half-created: atoms upload first,
+        the index create is the single commit point, and no existing
+        world is touched (there is no backup because nothing was
+        replaced)."""
     if confirmed is not True:
         raise ToolError('xbox_confirm_needed')
     require_connection()
-    storage, manifest, files = SESSION['storage'], SESSION['manifest'], SESSION.get('pending_files') or SESSION.get('import_files')
-    if not storage or not files or not SESSION.get('container'):
-        raise ToolError('Download a world and choose an import file first. Nothing was uploaded.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; import refused.')
+    storage = SESSION.get('storage')
+    files = SESSION.get('pending_files') or SESSION.get('import_files')
+    if not storage or not files:
+        raise ToolError('Sign in and choose Minecraft, then choose an import file first. Nothing was uploaded.')
     # Pending files are logical-keyed; atoms go back under their
     # original EMBEDDED_<sha1> names (new files get EMBEDDED_<sha1(path)>
     # in an embedded container), same atom set for world-derived edits.
@@ -730,6 +802,16 @@ def send_import(confirmed):
     if len(encoded) != len(files):
         raise ToolError('World file names collide in this container; '
                         'nothing was uploaded.')
+    if SESSION.get('container') and SESSION.get('manifest'):
+        return _send_import_replace(storage, files, encoded)
+    return _send_import_new(storage, files, encoded)
+
+
+def _send_import_replace(storage, files, encoded):
+    """Replace the downloaded world's container (backup already made)."""
+    manifest = SESSION['manifest']
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; import refused.')
     name = SESSION['container']
     locked = updated = update_attempted = False
     try:
@@ -741,13 +823,8 @@ def send_import(confirmed):
             raise ToolError('The server returned no version; upload refused. Nothing was uploaded.')
         if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
-        atoms = []
         set_progress('Sending to Xbox…', 40)
-        for fname in sorted(encoded):
-            new_atom = str(uuid.uuid4()).upper() + ',binary'
-            storage.upload_atom(new_atom.split(',')[0], encoded[fname], lambda *a, **k: None)
-            atoms.append({'name': fname, 'atom': new_atom, 'size': len(encoded[fname])})
-        intended = {'atoms': atoms}
+        intended = _upload_import_atoms(storage, encoded)
         again, rr = storage.manifest(name)
         if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
             raise ToolError('Cloud changed while preparing; no index update performed.')
@@ -755,20 +832,57 @@ def send_import(confirmed):
         update_attempted = True
         storage.update(container, intended, etag); updated = True
         set_progress('Checking the cloud copy…', 80)
-        returned, _ = storage.manifest(name)
-        if reference_fingerprint(returned) != reference_fingerprint(intended):
-            raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
-        for atom in atoms_of(returned):
-            raw = storage.download(atom['atom'])
-            if atom['name'] not in encoded or len(raw) != len(encoded[atom['name']]) \
-                    or sha(raw) != sha(encoded[atom['name']]):
-                raise ToolError('Read-back differs from imported world; backup kept.')
+        _verify_imported(storage, name, encoded, intended)
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
         return {'verified': True, 'imported': len(files), 'backup': STATE['backup']}
     finally:
         if locked:
             try: storage.release_lock(uploaded=updated or update_attempted)
+            except Exception: pass
+
+
+def _send_import_new(storage, files, encoded):
+    """Create a brand-new container for the imported world (1.0.17).
+
+    No download, no backup, no existing container is touched. The
+    new container name is a fresh UUID + ',savedgame'; its display
+    name is the imported world's LevelName. After a successful
+    create + read-back verify, the session adopts the new container
+    so it can be downloaded/edited/sent again like any other world."""
+    summary = {}
+    try:
+        summary = minecraft.world_summary(files['level.dat'])
+        display = summary.get('levelName') or 'Imported World'
+    except Exception:
+        display = 'Imported World'
+    name = str(uuid.uuid4()) + ',savedgame'
+    container = {'fileName': name, 'displayName': display}
+    locked = created = False
+    try:
+        set_progress('Sending to Xbox…', 40)
+        storage.acquire_lock(); locked = True
+        intended = _upload_import_atoms(storage, encoded)
+        set_progress('Creating new world on Xbox…', 70)
+        storage.create(container, intended); created = True
+        set_progress('Checking the cloud copy…', 80)
+        _verify_imported(storage, name, encoded, intended)
+        returned, response = storage.manifest(name)
+        SESSION.update(container=name, container_record=container,
+                       manifest=returned,
+                       etag=response.headers.get('etag'),
+                       files=dict(files), level_data=files['level.dat'],
+                       atom_names={}, embedded=False, unknown_atoms=[],
+                       edited=None, sent=True)
+        STATE.update(stage='done', error=None,
+                     selected={'container': name, 'levelName': display, **summary})
+        finish_progress('Sent and checked')
+        return {'verified': True, 'imported': len(files), 'backup': None,
+                'container': name, 'created': True,
+                'note': 'New world created on Xbox -- nothing was replaced, so there is no backup to restore.'}
+    finally:
+        if locked:
+            try: storage.release_lock(uploaded=created)
             except Exception: pass
 
 def preview_moblab(body):
@@ -1158,6 +1272,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="wockcraft-world.mcworld"')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers(); self.wfile.write(data); return
+        if path == '/api/level-diagnostic':
+            # 1.0.17: download the raw level.dat atom bytes (the
+            # downloaded world, or the raw atom stashed when its parse
+            # failed) so the user can send the file to us.
+            data = level_diagnostic_bytes()
+            if not data:
+                return self._send(404, {'error': 'No level.dat downloaded yet. Download a world first -- if its level.dat will not parse, this download appears.'})
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Disposition', 'attachment; filename="level.dat-diagnostic.bin"')
             self.send_header('Content-Length', str(len(data)))
             self.end_headers(); self.wfile.write(data); return
         if path == '/api/world-preview':

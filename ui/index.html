@@ -5842,7 +5842,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.16. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.16</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.17. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.17</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5878,10 +5878,12 @@ body{background:#000}
 <div id="worlds"></div>
 <div class="group"><div class="section-head"><h2>Export</h2></div>
 <div class="row"><a href="/api/export"><button class="btn" type="button">Export world (.mcworld)</button></a></div></div>
-<div class="group"><div class="section-head"><h2>Import</h2><p>Import replaces the downloaded world (backup already made). New-world creation in Xbox cloud is unproven, so import targets an existing world.</p></div>
+<div class="group"><div class="section-head"><h2>Import</h2><p>Import is standalone: sign in, choose Minecraft, pick a .mcworld file and send it to Xbox as a <b>new</b> world — no download needed. If you already downloaded a world, import replaces that world instead (backup already made).</p></div>
 <div class="fields">
 <div class="field"><span class="name">World file</span><div class="inputs"><input type="file" id="importFile" accept=".mcworld,.zip"><button class="btn" id="importPreview">Check import file</button></div></div>
 </div><p class="detail" id="importInfo"></p>
+<div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
+<div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div>
 </div>
 </section>
 
@@ -6083,7 +6085,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.16</span></span>
+      <span class="foot-actions"><span id="version">v1.0.17</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6234,9 +6236,9 @@ $('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
 $('importPreview').onclick=()=>runBusy($('importPreview'),'Checking import file…',async()=>{const f=$('importFile').files[0];if(!f){showToast('Choose a world file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
- $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below.';readyToSend('Imported world')});
+ $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below — it will be sent as a new world on Xbox.';readyToSend('Imported world')});
 function readyToSend(label){$('sendCard').hidden=false;$('sendStatus').textContent='Preview ready: '+label+'. Press Send to Xbox here when you are ready — nothing is sent until then.'}
-$('send').onclick=e=>{confirmSend('/api/send-pending',e.currentTarget,$('sendStatus')).then(j=>{if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent='Backup kept at '+j.backup;showState(j.state)})};
+$('send').onclick=e=>{confirmSend('/api/send-pending',e.currentTarget,$('sendStatus')).then(j=>{if(!j){$('sendStatus').textContent='Nothing sent yet.';return}$('sendStatus').textContent='Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';$('done').textContent=j.backup?('Backup kept at '+j.backup):(j.note||'');showState(j.state)})};
 async function loadCatalog(){return runTask('Loading catalog…',async()=>{const cr=await fetch('/api/catalog');if(!cr.ok)throw new Error('Could not load the world catalog.');const j=await cr.json();
  $('catalogGuidance').textContent=j.guidance;document.querySelector('[data-count="catalog"]').textContent=j.entries.length;
  const cats=[...new Set(j.entries.map(e=>e.category))];

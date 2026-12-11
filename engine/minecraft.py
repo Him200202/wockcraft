@@ -13,8 +13,32 @@ raw NBT at offset 0, and a scan for the root compound in the first 16
 bytes are all tried; the original header bytes are preserved verbatim
 on write when the NBT length is unchanged (see parse_level_dat_detailed
 and build_level_dat).
+1.0.17: Professor's live atom (EMBEDDED_<sha1("level.dat")>, 3076 bytes
+total, header ``00 02 00 00 00 00 01 00``) has NO NBT root at offset 0,
+8, or in the first 16 bytes -- so the NBT is not sitting in the file
+in plain form at all. The wiki spec says level.dat is uncompressed
+NBT after an 8-byte header whose version is 2 or 3, so an Xbox
+titlestorage atom that does not match that must be wrapped by the
+storage layer. The parser therefore also tries, in order, stripping
+the 8-byte titlestorage wrapper and then zlib / gzip / raw-deflate /
+LZ4-frame / zstd / bzip2 / LZMA decompression at offsets 0 and 8,
+single-byte and repeating-key XOR (key derived from the known NBT
+prefix 0x0A 0x00 0x00), and 16/32-bit word-swap transforms -- and only
+accepts a candidate when it yields NBT carrying at least two
+characteristic world keys. Whichever wrap wins is recorded on the
+parse result (``.codec``) and build_level_dat re-applies exactly that
+same wrap on write, so download -> decrypt -> edit -> rebuild -> send
+round-trips in the same format the cloud gave us. A parse failure now
+also reports a diagnostic (first 64 bytes hex, size, entropy, magic
+guesses) instead of a bare refusal.
 """
+import bz2
+import gzip
+import io
+import lzma
+import math
 import struct
+import zlib
 try:
     from . import items_data as _items_data
 except Exception:
@@ -135,6 +159,388 @@ def _try_payload(payload, need_world_keys=False):
         return root, payload[consumed:], consumed
     return None
 
+def _entropy(data):
+    """Shannon entropy in bits per byte; ~8.0 means random/encrypted."""
+    if not data:
+        return 0.0
+    counts = [0] * 256
+    for b in data:
+        counts[b] += 1
+    n = len(data)
+    return -sum((c / n) * math.log2(c / n) for c in counts if c)
+
+
+_MAGIC_GUESSES = (
+    ("zlib (0x78)", b"\x78"), ("gzip (1f 8b)", b"\x1f\x8b"),
+    ("zip (PK)", b"PK\x03\x04"), ("LZ4 frame (04 22 4d 18)",
+     bytes.fromhex("04224d18")),
+    ("zstd (28 b5 2f fd)", bytes.fromhex("28b52ffd")),
+    ("bzip2 (BZh)", b"BZh"), ("xz (fd 37 7a 58 5a 00)",
+     bytes.fromhex("fd377a585a00")),
+    ("PNG", b"\x89PNG\r\n\x1a\n"), ("JPEG", b"\xff\xd8\xff"),
+    ("NBT root compound (0x0a)", b"\x0a"),
+)
+
+
+def level_dat_diagnostic(data):
+    """Diagnosable facts about an unparsable level.dat atom, for the
+    error message and the diagnostic dump: size, first 64 bytes hex,
+    entropy, and magic-byte guesses at offsets 0 and 8. Never raises."""
+    data = bytes(data or b"")
+    guesses = []
+    for off in (0, 8):
+        for name, magic in _MAGIC_GUESSES:
+            if len(data) >= off + len(magic) and data[off:off + len(magic)] == magic:
+                guesses.append("%s at offset %d" % (name, off))
+    return {"size": len(data), "first64_hex": data[:64].hex(),
+            "entropy_bits_per_byte": round(_entropy(data), 2),
+            "guesses": guesses}
+
+
+def diagnostic_text(data):
+    """One-line diagnostic for the parse-failure error message."""
+    d = level_dat_diagnostic(data)
+    return ("diagnostic: %d bytes, first 64 bytes hex %s, entropy %.2f "
+            "bits/byte, magic guesses: %s"
+            % (d["size"], d["first64_hex"], d["entropy_bits_per_byte"],
+               ", ".join(d["guesses"]) or "none"))
+
+
+# ---- 1.0.17: wrapped level.dat -- decompression / XOR / transforms ----
+# The NBT may be wrapped by the Xbox storage layer. Every candidate
+# below is only accepted when it yields NBT with >= 2 characteristic
+# world keys (via _try_payload(need_world_keys=True)), so a lucky
+# decompression of random bytes can never be mistaken for a world.
+
+def _lz4_block_decompress(block):
+    """Decompress one raw LZ4 block (no size header). Returns bytes."""
+    out = bytearray()
+    i = 0
+    while i < len(block):
+        token = block[i]
+        i += 1
+        lit_len = token >> 4
+        if lit_len == 15:
+            while True:
+                b = block[i]
+                i += 1
+                lit_len += b
+                if b != 255:
+                    break
+        if i + lit_len > len(block):
+            raise ValueError("LZ4 block overruns literals")
+        out += block[i:i + lit_len]
+        i += lit_len
+        if i >= len(block):
+            break
+        offset = block[i] | (block[i + 1] << 8)
+        i += 2
+        if offset == 0 or offset > len(out):
+            raise ValueError("LZ4 block bad match offset")
+        match_len = token & 0x0F
+        if match_len == 15:
+            while True:
+                b = block[i]
+                i += 1
+                match_len += b
+                if b != 255:
+                    break
+        match_len += 4
+        start = len(out) - offset
+        for _ in range(match_len):
+            out.append(out[start])
+            start += 1
+    return bytes(out)
+
+
+def _xxhash32(data, seed=0):
+    """xxHash32 (used for the LZ4 frame header checksum), pure Python."""
+    PRIME32_1, PRIME32_2, PRIME32_3, PRIME32_4, PRIME32_5 = (
+        2654435761, 2246822519, 3266489917, 668265263, 374761393)
+    M = 0xFFFFFFFF
+
+    def rol(x, r):
+        return ((x << r) | (x >> (32 - r))) & M
+    n = len(data)
+    i = 0
+    if n >= 16:
+        v1 = (seed + PRIME32_1 + PRIME32_2) & M
+        v2 = (seed + PRIME32_2) & M
+        v3 = seed & M
+        v4 = (seed - PRIME32_1) & M
+        while i + 16 <= n:
+            v1 = (rol((v1 + struct.unpack_from("<I", data, i)[0] * PRIME32_2) & M, 13) * PRIME32_1) & M
+            v2 = (rol((v2 + struct.unpack_from("<I", data, i + 4)[0] * PRIME32_2) & M, 13) * PRIME32_1) & M
+            v3 = (rol((v3 + struct.unpack_from("<I", data, i + 8)[0] * PRIME32_2) & M, 13) * PRIME32_1) & M
+            v4 = (rol((v4 + struct.unpack_from("<I", data, i + 12)[0] * PRIME32_2) & M, 13) * PRIME32_1) & M
+            i += 16
+        h = (rol(v1, 1) + rol(v2, 7) + rol(v3, 12) + rol(v4, 18)) & M
+    else:
+        h = (seed + PRIME32_5) & M
+    h = (h + n) & M
+    while i + 4 <= n:
+        h = (rol((h + struct.unpack_from("<I", data, i)[0] * PRIME32_3) & M, 17) * PRIME32_4) & M
+        i += 4
+    while i < n:
+        h = (rol((h + data[i] * PRIME32_5) & M, 11) * PRIME32_1) & M
+        i += 1
+    h ^= h >> 15
+    h = (h * PRIME32_2) & M
+    h ^= h >> 13
+    h = (h * PRIME32_3) & M
+    h ^= h >> 16
+    return h
+
+
+def _lz4_frame_decompress(data):
+    """Decompress an LZ4 frame. Returns (bytes, bytes_consumed).
+
+    Pure Python, so it works in the PyInstaller build with no extra
+    dependency; the `lz4` package is tried first by the caller when
+    it happens to be installed."""
+    if len(data) < 7 or data[:4] != bytes.fromhex("04224d18"):
+        raise ValueError("not an LZ4 frame")
+    flg, bd = data[4], data[5]
+    if flg >> 6 != 1:
+        raise ValueError("unsupported LZ4 frame version")
+    i = 6
+    if flg & 0x08:  # content size present
+        i += 8
+    if flg & 0x01:  # dictID present
+        i += 4
+    i += 1  # header checksum (not verified: xxhash low byte)
+    out = bytearray()
+    while True:
+        if i + 4 > len(data):
+            raise ValueError("truncated LZ4 frame")
+        size = struct.unpack_from("<I", data, i)[0]
+        i += 4
+        if size == 0:
+            break
+        block_len = size & 0x7FFFFFFF
+        if i + block_len > len(data):
+            raise ValueError("truncated LZ4 block")
+        block = data[i:i + block_len]
+        i += block_len
+        if size & 0x80000000:
+            out += block  # stored uncompressed
+        else:
+            out += _lz4_block_decompress(block)
+    if flg & 0x04:  # content checksum present
+        i += 4
+    return bytes(out), i
+
+
+def _lz4_frame_compress(data):
+    """Compress as an LZ4 frame with uncompressed blocks (always valid,
+    no ratio, but byte-for-byte the same *format*). Pure Python."""
+    header = bytearray(bytes.fromhex("04224d18"))
+    header.append(0x40)  # FLG: version 01, block independence
+    header.append(0x70)  # BD: max block 64 KiB
+    header.append((_xxhash32(bytes(header[4:])) >> 8) & 0xFF)
+    out = bytearray(header)
+    for start in range(0, len(data), 65536):
+        chunk = data[start:start + 65536]
+        out += struct.pack("<I", len(chunk) | 0x80000000) + chunk
+    out += struct.pack("<I", 0)
+    return bytes(out)
+
+
+def _decompress_blob(blob):
+    """Try every decompressor on blob. Yields (codec, plain, consumed)
+    where consumed is how many blob bytes the codec used (the rest is
+    stored trailing data after the wrapped payload)."""
+    # zlib stream (wbits 15) -- decompressobj so trailing bytes survive.
+    for codec, make in (("zlib", lambda: zlib.decompressobj(15)),
+                        ("gzip", lambda: zlib.decompressobj(31)),
+                        ("raw-deflate", lambda: zlib.decompressobj(-15)),
+                        ("bz2", lambda: bz2.BZ2Decompressor()),
+                        ("lzma", lambda: lzma.LZMADecompressor())):
+        try:
+            dec = make()
+            plain = dec.decompress(blob)
+            if not plain:
+                continue
+            yield codec, plain, len(blob) - len(dec.unused_data)
+        except Exception:
+            continue
+    # LZ4 frame: installed library first, pure-Python fallback.
+    try:
+        import lz4.frame as _lz4f
+        try:
+            plain = _lz4f.decompress(blob)
+            if plain:
+                yield "lz4-frame", plain, len(blob)
+        except Exception:
+            pass
+    except Exception:
+        pass
+    try:
+        plain, consumed = _lz4_frame_decompress(blob)
+        if plain:
+            yield "lz4-frame", plain, consumed
+    except Exception:
+        pass
+    # zstd: only when the `zstandard` package is installed (it is not a
+    # stdlib module and is not bundled, so on most machines this codec
+    # is simply unavailable -- recorded, never faked).
+    try:
+        import zstandard as _zstd
+        try:
+            plain = _zstd.ZstdDecompressor().stream_reader(io.BytesIO(blob)).read()
+            if plain:
+                yield "zstd", plain, len(blob)
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def _xor_candidates(blob):
+    """XOR-wrapped NBT. The NBT root always starts 0x0A 0x00 0x00
+    (compound tag, empty root name), which pins the key: single-byte
+    keys are brute-forced (256), 2-byte keys are derived from the
+    first two plaintext bytes, 4-byte keys from the first three plus
+    a brute-forced fourth byte. Yields (codec, plain)."""
+    if len(blob) < 3:
+        return
+    for key in range(256):
+        plain = bytes(b ^ key for b in blob)
+        yield "xor1:key=%02x" % key, plain
+    key2 = bytes((blob[0] ^ 0x0A, blob[1] ^ 0x00))
+    yield "xor2:key=%s" % key2.hex(), bytes(
+        b ^ key2[i % 2] for i, b in enumerate(blob))
+    key3 = bytes((blob[0] ^ 0x0A, blob[1] ^ 0x00, blob[2] ^ 0x00))
+    for k3 in range(256):
+        key4 = key3 + bytes([k3])
+        yield "xor4:key=%s" % key4.hex(), bytes(
+            b ^ key4[i % 4] for i, b in enumerate(blob))
+
+
+def _transform_candidates(blob):
+    """Byte-order transforms of the whole blob (a storage layer that
+    swaps 16/32-bit words, or stores the file reversed)."""
+    if len(blob) >= 2:
+        swapped = bytearray(blob)
+        for i in range(0, len(swapped) - 1, 2):
+            swapped[i], swapped[i + 1] = swapped[i + 1], swapped[i]
+        yield "swap16", bytes(swapped)
+    if len(blob) >= 4:
+        swapped = bytearray(blob)
+        for i in range(0, len(swapped) - 3, 4):
+            swapped[i:i + 4] = swapped[i:i + 4][::-1]
+        yield "swap32", bytes(swapped)
+    yield "reversed", blob[::-1]
+
+
+def _encode_codec(codec, plain):
+    """Re-apply a wrap codec to plain (NBT + decompressed trailing)
+    bytes, for build_level_dat. Raises MinecraftError when the codec
+    cannot be re-applied on this build (e.g. zstd with no library) --
+    the file is then refused rather than written in the wrong format."""
+    name = codec.split(":", 1)[0].split("@", 1)[0]
+    if name == "zlib":
+        return zlib.compress(plain, 6)
+    if name == "gzip":
+        buf = io.BytesIO()
+        with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as f:
+            f.write(plain)
+        return buf.getvalue()
+    if name == "raw-deflate":
+        comp = zlib.compressobj(6, zlib.DEFLATED, -15)
+        return comp.compress(plain) + comp.flush()
+    if name == "bz2":
+        return bz2.compress(plain)
+    if name == "lzma":
+        return lzma.compress(plain)
+    if name == "lz4-frame":
+        try:
+            import lz4.frame as _lz4f
+            return _lz4f.compress(plain)
+        except Exception:
+            return _lz4_frame_compress(plain)
+    if name == "zstd":
+        try:
+            import zstandard as _zstd
+            return _zstd.ZstdCompressor().compress(plain)
+        except Exception:
+            raise MinecraftError(
+                "This level.dat is zstd-wrapped and this build cannot "
+                "re-compress zstd, so it cannot be edited safely; "
+                "nothing was changed")
+    if name.startswith("xor"):
+        key = bytes.fromhex(codec.split("key=", 1)[1].split("@", 1)[0])
+        return bytes(b ^ key[i % len(key)] for i, b in enumerate(plain))
+    if name == "swap16":
+        out = bytearray(plain)
+        for i in range(0, len(out) - 1, 2):
+            out[i], out[i + 1] = out[i + 1], out[i]
+        return bytes(out)
+    if name == "swap32":
+        out = bytearray(plain)
+        for i in range(0, len(out) - 3, 4):
+            out[i:i + 4] = out[i:i + 4][::-1]
+        return bytes(out)
+    if name == "reversed":
+        return plain[::-1]
+    raise MinecraftError("Unknown level.dat wrap codec: " + codec)
+
+
+def _wrapped_candidates(data):
+    """Step 4 of the parse: the NBT is wrapped, not plain. Try, in
+    order, decompression, XOR and byte-order transforms at offsets 8
+    (strip the 8-byte titlestorage wrapper first -- the live file's
+    header is ``00 02 00 00 00 00 01 00``) and 0. Yields
+    (codec, root, decompressed_trailing, blob_offset, codec_trailing,
+    encoded_len) for the first candidate that yields NBT with world
+    keys; only world-keyed NBT is ever accepted."""
+    for offset in (8, 0):
+        blob = data[offset:]
+        if len(blob) < 3:
+            continue
+        for codec, plain, consumed in _decompress_blob(blob):
+            got = _try_payload(plain, need_world_keys=True)
+            if got is None:
+                continue
+            root, trailing, _nlen = got
+            yield ("%s@%d" % (codec, offset), root, trailing, offset,
+                   blob[consumed:], consumed)
+            return
+        for codec, plain in _xor_candidates(blob):
+            got = _try_payload(plain, need_world_keys=True)
+            if got is None:
+                continue
+            root, trailing, _nlen = got
+            yield ("%s@%d" % (codec, offset), root, trailing, offset,
+                   b"", len(blob))
+            return
+        for codec, plain in _transform_candidates(blob):
+            got = _try_payload(plain, need_world_keys=True)
+            if got is None:
+                continue
+            root, trailing, _nlen = got
+            yield ("%s@%d" % (codec, offset), root, trailing, offset,
+                   b"", len(blob))
+            return
+
+
+class _DetailedResult(tuple):
+    """parse_level_dat_detailed's 7-tuple, plus the wrap that was
+    found: .codec (e.g. 'zlib@8', None when the NBT was plain),
+    .codec_offset (offset of the wrapped blob), .codec_trailing
+    (bytes stored after the wrapped blob) and .encoded_len (length
+    of the wrapped blob as stored). Unpacks as a plain 7-tuple, so
+    existing callers keep working."""
+    def __new__(cls, values, codec=None, codec_offset=None,
+                codec_trailing=b"", encoded_len=None):
+        obj = super().__new__(cls, tuple(values))
+        obj.codec = codec
+        obj.codec_offset = codec_offset
+        obj.codec_trailing = bytes(codec_trailing or b"")
+        obj.encoded_len = encoded_len
+        return obj
+
+
 def parse_level_dat_detailed(data):
     """Full tolerant level.dat parse.
 
@@ -164,7 +570,12 @@ def parse_level_dat_detailed(data):
     (or any u32) is accepted if the NBT itself parses. Only genuinely
     unreadable NBT is refused, with an error that reports the header
     bytes tried so the next failure is diagnosable, not a bare
-    length-mismatch refusal."""
+    length-mismatch refusal.
+    1.0.17 step 4: if no plain candidate parses, the NBT may be
+    wrapped (see _wrapped_candidates) -- decompression, XOR or a
+    byte-order transform at offset 8 (titlestorage wrapper stripped)
+    or 0, accepted only with world keys, and recorded on the result
+    as .codec so build_level_dat can re-apply the same wrap."""
     if len(data) < 9:
         raise MinecraftError("level.dat too small; world format not recognised, nothing was changed")
     header_bytes = bytes(data[:8])
@@ -176,11 +587,13 @@ def parse_level_dat_detailed(data):
         if 0 <= length <= len(payload):
             root = _parse_nbt_exact(payload[:length])
             if root is not None:
-                return version_le, root, payload[length:], length, header_bytes, 8, length
+                return _DetailedResult(
+                    (version_le, root, payload[length:], length, header_bytes, 8, length))
     got = _try_payload(payload)
     if got is not None:
         root, trailing, nbt_len = got
-        return version_le, root, trailing, length_le, header_bytes, 8, nbt_len
+        return _DetailedResult(
+            (version_le, root, trailing, length_le, header_bytes, 8, nbt_len))
     # 2. No header: raw NBT at offset 0 (no header bytes to preserve).
     # Exact-only: a prefix parse here would accept a junk compound
     # (e.g. a header whose first byte happens to be 0x0A followed by
@@ -188,7 +601,7 @@ def parse_level_dat_detailed(data):
     # tolerated for the headerless form.
     root = _parse_nbt_exact(data)
     if root is not None:
-        return version_le, root, b"", length_le, b"", 0, len(data)
+        return _DetailedResult((version_le, root, b"", length_le, b"", 0, len(data)))
     # 3. Scan the first 16 bytes for the root-compound marker.
     for offset in range(1, 17):
         if offset >= len(data) or data[offset] != COMPOUND:
@@ -197,14 +610,24 @@ def parse_level_dat_detailed(data):
         if got is not None:
             root, trailing, nbt_len = got
             # Preserve everything before the NBT as the header/prefix.
-            return version_le, root, trailing, length_le, bytes(data[:offset]), offset, nbt_len
+            return _DetailedResult(
+                (version_le, root, trailing, length_le, bytes(data[:offset]), offset, nbt_len))
+    # 4. Wrapped: decompression / XOR / byte-order transform at
+    # offset 8 (titlestorage wrapper stripped) or 0.
+    for codec, root, trailing, offset, codec_trailing, encoded_len in _wrapped_candidates(data):
+        return _DetailedResult(
+            (version_le, root, trailing, length_le, bytes(data[:offset]), offset, len(data) - offset),
+            codec=codec, codec_offset=offset, codec_trailing=codec_trailing,
+            encoded_len=encoded_len)
     raise MinecraftError(
         "level.dat could not be parsed (header bytes %s: LE version %d / "
         "length %d, BE version %d / length %d, %d bytes after the 8-byte "
         "header; no NBT root compound found at offset 0, 8, or in the "
-        "first 16 bytes); world format not recognised, nothing was "
-        "changed" % (header_bytes.hex(), version_le, length_le,
-                     version_be, length_be, len(payload)))
+        "first 16 bytes; decompression / XOR / byte-swap candidates at "
+        "offsets 0 and 8 also found no NBT with world keys; %s); world "
+        "format not recognised, nothing was changed"
+        % (header_bytes.hex(), version_le, length_le,
+           version_be, length_be, len(payload), diagnostic_text(data)))
 
 def parse_level_dat_full(data):
     """Tolerant level.dat parse.
@@ -276,7 +699,8 @@ def _write_payload(out, t, v):
     return out
 
 def build_level_dat(version, root, trailing=b"", header_bytes=None,
-                    original_nbt_len=None):
+                    original_nbt_len=None, codec=None, codec_trailing=b"",
+                    original_encoded_len=None):
     """Rebuild level.dat: same header version, header length set to the
     (new) NBT payload length, and any trailing bytes from the original
     file preserved verbatim after the NBT, untouched.
@@ -292,10 +716,34 @@ def build_level_dat(version, root, trailing=b"", header_bytes=None,
     Only when the NBT length changed is the length field rewritten,
     as a little-endian u32, keeping the original version bytes
     (header_bytes[:4]) exactly as read. Without header_bytes the
-    standard LE header (version, new payload length) is written."""
+    standard LE header (version, new payload length) is written.
+
+    1.0.17: when codec is given (from parse_level_dat_detailed's
+    .codec, e.g. 'zlib@8'), the NBT + trailing bytes are re-wrapped
+    with exactly that same codec and the result is
+    header_bytes + encoded + codec_trailing -- the same format the
+    cloud gave us, byte-for-byte in structure. The length field in
+    an 8-byte header is the encoded length when it changed, and the
+    header is preserved verbatim when the encoded length is
+    unchanged (original_encoded_len)."""
     payload = bytearray(b"\x0a\x00\x00")
     payload = _write_payload(payload, COMPOUND, root)
     payload = bytes(payload)
+    if codec is not None:
+        plain = payload + bytes(trailing or b"")
+        encoded = _encode_codec(codec, plain)
+        prefix = bytes(header_bytes or b"")
+        if len(prefix) == 0:
+            return encoded + bytes(codec_trailing or b"")
+        if len(prefix) >= 8:
+            if (original_encoded_len is not None
+                    and len(encoded) == original_encoded_len):
+                header = prefix
+            else:
+                header = (prefix[:4] + struct.pack("<I", len(encoded))
+                          + prefix[8:])
+            return header + encoded + bytes(codec_trailing or b"")
+        return prefix + encoded + bytes(codec_trailing or b"")
     if header_bytes is not None:
         if len(header_bytes) == 0:
             # Raw NBT, no header: write it back headerless.
@@ -511,11 +959,16 @@ def apply_quick_options(data, options):
         options = merged
         package_label = "Preset package: " + pkg["label"] + \
             (" [experimental]" if pkg.get("experimental") else "")
-    version, root, trailing, _declared, _hb, _off, _nlen = \
-        parse_level_dat_detailed(data)
+    _detailed = parse_level_dat_detailed(data)
+    version, root, trailing, _declared, _hb, _off, _nlen = _detailed
+    _codec = getattr(_detailed, "codec", None)
+    _codec_trailing = getattr(_detailed, "codec_trailing", b"")
+    _encoded_len = getattr(_detailed, "encoded_len", None)
     changes = []
     if package_label:
         changes.append(package_label)
+    if _codec:
+        changes.append("level.dat wrap detected: %s (re-applied on send)" % _codec)
     if options.get("gamemode") in ("creative", "survival", "adventure"):
         mode = {"survival": 0, "creative": 1, "adventure": 2}[options["gamemode"]]
         _set(root, "GameType", INT, mode, changes, "Gamemode: " + options["gamemode"])
@@ -732,18 +1185,25 @@ def apply_quick_options(data, options):
         require_exp("World template unlock")
         changes.extend(unlock_world_template(root))
     new = build_level_dat(version, root, trailing, header_bytes=_hb,
-                          original_nbt_len=_nlen)
+                          original_nbt_len=_nlen, codec=_codec,
+                          codec_trailing=_codec_trailing,
+                          original_encoded_len=_encoded_len)
     # Round-trip verify before anything leaves this function, including
     # that the trailing bytes survive the repack byte-for-byte.
-    v2, root2, trailing2, _decl2, hb2, _off2, nlen2 = parse_level_dat_detailed(new)
+    _d2 = parse_level_dat_detailed(new)
+    v2, root2, trailing2, _decl2, hb2, _off2, nlen2 = _d2
     if trailing2 != trailing or build_level_dat(v2, root2, trailing2,
                                                 header_bytes=hb2,
-                                                original_nbt_len=nlen2) != new:
+                                                original_nbt_len=nlen2,
+                                                codec=getattr(_d2, "codec", None),
+                                                codec_trailing=getattr(_d2, "codec_trailing", b""),
+                                                original_encoded_len=getattr(_d2, "encoded_len", None)) != new:
         raise MinecraftError("level.dat repack verification failed; nothing was changed")
     return new, changes
 
 def world_summary(data):
-    _v, root = parse_level_dat(data)
+    _d = parse_level_dat_detailed(data)
+    _v, root = _d[0], _d[1]
     def val(name):
         t = root.get(name); return t.value if t else None
     mode, hardcore = game_mode(root)
@@ -781,7 +1241,8 @@ def world_summary(data):
             "commandsEnabled": val("commandsEnabled"),
             "cheatsEnabled": cheats,
             "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed"),
-            "achievements": achievement_status(root)}
+            "achievements": achievement_status(root),
+            "wrap": getattr(_d, "codec", None)}
 
 import io, zipfile
 

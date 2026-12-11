@@ -211,6 +211,29 @@ class Storage:
                   body={"blockIds": ids, "size": len(data)}, expected=(200, 201, 204))
         progress("CommitAtom", atom)
 
+    def create(self, container, manifest):
+        """Create a NEW saved-game container (1.0.17: standalone import).
+
+        Same PUT /savedgames/<name> endpoint as update(), but with
+        ``If-Match: *`` (create-if-absent) instead of an etag, since a
+        new container has no manifest or etag yet. The name must be a
+        fresh ``<uuid>,savedgame`` the account does not already have.
+        This is the one genuinely unproven step in standalone import:
+        no public prior art creates a Minecraft container this way --
+        if the service refuses it, the error surfaces plain-words and
+        nothing is half-created (atoms upload first, the index update
+        is the single commit point)."""
+        from .common import now
+        name = container["fileName"]
+        if not name.lower().endswith(",savedgame"):
+            raise ToolError("Unknown savedGame filename suffix; refuse to guess update path")
+        name = name[:-len(",savedGame")]
+        query = urlencode({"clientFileTime": now(), "displayName": container.get("displayName", name)})
+        wire = {"atoms": [{"name": a["name"], "atom": a["atom"].split(",")[0]} for a in atoms_of(manifest)]}
+        return self.call("PUT", "/savedgames/" + quote(name, safe="") + "?" + query,
+                         stage="CreateSavedGame", body=wire,
+                         extra={"If-Match": "*"}, expected=(200, 201, 204))
+
     def update(self, container, manifest, etag):
         from .common import now
         name = container["fileName"]

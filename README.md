@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.16 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.17 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -251,6 +251,47 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.17 additions
+
+- level.dat wrapped-file pipeline (Professor's live error: "level.dat
+  could not be parsed (header bytes 0002000000000100 ... no NBT root
+  compound found at offset 0, 8, or in the first 16 bytes)"). The wiki
+  spec says level.dat is uncompressed NBT after an 8-byte header
+  (version 2/3), so an Xbox titlestorage atom with no plain NBT must be
+  wrapped by the storage layer. `parse_level_dat_detailed` now also
+  tries, in order: zlib / gzip / raw-deflate / LZ4-frame / zstd / bzip2
+  / LZMA decompression at offsets 8 (titlestorage wrapper stripped)
+  and 0, single-byte and repeating-key XOR (key derived from the known
+  NBT prefix 0x0A 0x00 0x00), and 16/32-bit word-swap transforms --
+  accepting a candidate only when it yields NBT with >= 2 world keys.
+  The winning wrap is recorded on the parse result (`.codec`) and
+  `build_level_dat` re-applies exactly that same wrap on write, so
+  download -> decrypt -> edit -> rebuild -> send round-trips in the
+  format the cloud gave us (LZ4 frames are re-emitted pure-Python;
+  zstd needs the `zstandard` package to re-compress, otherwise the
+  edit is refused rather than written wrong). Parse failures now
+  report a diagnostic (first 64 bytes hex, size, entropy, magic
+  guesses) and the raw atom is saved next to wockcraft.log
+  (`diagnostics/level-<stamp>.bin`); the Worlds panel has a "Save
+  diagnostic copy of level.dat" button (`GET /api/level-diagnostic`)
+  so the file can be sent to us.
+- Standalone import: importing a .mcworld no longer requires
+  downloading an existing world first -- it is gated only on sign-in
+  + chosen game. Pick a file -> Check import file -> Send to Xbox
+  creates a NEW container (fresh UUID + ',savedgame', display name =
+  the imported world's LevelName) via `Storage.create`
+  (PUT /savedgames/<name>, `If-Match: *`). That create step is
+  unproven against the live service; if it refuses, the error
+  surfaces plain-words and nothing is half-created (atoms upload
+  first, the index create is the single commit point, no existing
+  world is touched, and there is no backup because nothing was
+  replaced). If a world WAS downloaded, import still replaces that
+  container with its backup, as before.
+  Tests: `tests/test_leveldat1017.py` (zlib/gzip/raw-deflate/LZ4/
+  XOR1/wrap round-trips, diagnostic text, corrupt still refused),
+  `tests/test_import1017.py` (standalone create with a fake storage,
+  replace path still requires a download+backup, no-storage gate).
 
 ## 1.0.16 additions
 

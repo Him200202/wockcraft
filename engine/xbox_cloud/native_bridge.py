@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
@@ -100,6 +101,11 @@ def broker_command(script, metadata, ready, pipe_name):
 # How long a starting broker may take to say ready or failed. The broker's own waits: the Xbox app's silent sign-in
 # (up to 30 s) and the profile check, which asks again for up to ~25 s when Xbox Live refuses or is busy (1.53.0, #160).
 STARTUP_SECONDS = 90
+# 1.0.33: one broker request may take this long, no longer. The broker's own waits are bounded (30 s native
+# authentication + 30 s HttpClient), but the pipe readline here was NOT: a broker that died or wedged mid-request
+# left Wockcraft on "Sending to Xbox..." forever with no error. On timeout the stream is poisoned (a late reply
+# could otherwise be read as the next request's answer) and the failure says so plainly.
+EXCHANGE_SECONDS = 75
 # A session folder (broker/<32 hex>) left by a Wockcraft that closed without cleaning up: it holds the account's XUID
 # and gamertag and is never used again. Nothing else is touched: the Xbox app's own sign-in and its tokens are the Xbox
 # app's, and Wockcraft keeps no sign-in of its own that could go stale.
@@ -350,20 +356,50 @@ class NativeBroker:
         raise CodedError('xbox_broker_timeout', 'Native broker startup timed out; no app login state inferred')
 
     def exchange(self, payload):
-        if self.stream is None:
-            raise ToolError('Native broker connection is closed')
-        raw = json.dumps(payload, ensure_ascii=True, separators=(',', ':')).encode() + b'\n'
-        self.stream.write(raw)
-        self.stream.flush()
-        line = self.stream.readline()
-        if not line:
-            raise ToolError('Native broker disconnected; inspect the upload journal before retrying')
-        result = json.loads(line)
-        if result.get('native_error'):
-            raise ToolError('Native request failed: ' + str(result.get('hresult')) + ' / ' +
-                            str(result.get('stage')) + ' / ' + str(result.get('native_error')) + ' / ' +
-                            str(result.get('diagnostic', '')))
-        return result
+        # 1.0.33: one pipe, so exchanges serialise on a lock -- parallel
+        # atom uploads may overlap their direct blob PUTs, but two
+        # broker requests must never interleave write/readline and take
+        # each other's replies. The wait is bounded (EXCHANGE_SECONDS).
+        lock = getattr(self, '_exchange_lock', None)
+        if lock is None:
+            lock = self._exchange_lock = threading.Lock()
+        with lock:
+            if self.stream is None:
+                raise ToolError('Native broker connection is closed')
+            stream = self.stream
+            box = {}
+            def run():
+                try:
+                    raw = json.dumps(payload, ensure_ascii=True, separators=(',', ':')).encode() + b'\n'
+                    stream.write(raw)
+                    stream.flush()
+                    box['line'] = stream.readline()
+                except BaseException as e:   # re-raised on the calling thread
+                    box['error'] = e
+            worker = threading.Thread(target=run, daemon=True)
+            worker.start()
+            worker.join(getattr(self, 'exchange_seconds', EXCHANGE_SECONDS))
+            if worker.is_alive():
+                # Poison the stream: whatever eventually arrives on it
+                # is this request's late reply, never the next one's.
+                self.stream = None
+                raise CodedError('xbox_broker_timeout',
+                                 'The Xbox app did not answer one cloud request in %d s; '
+                                 'the send was stopped instead of waiting forever. '
+                                 'Whether Xbox acted on it is unknown, so download '
+                                 'the world again and check it before retrying.'
+                                 % getattr(self, 'exchange_seconds', EXCHANGE_SECONDS))
+            if 'error' in box:
+                raise box['error']
+            line = box.get('line')
+            if not line:
+                raise ToolError('Native broker disconnected; inspect the upload journal before retrying')
+            result = json.loads(line)
+            if result.get('native_error'):
+                raise ToolError('Native request failed: ' + str(result.get('hresult')) + ' / ' +
+                                str(result.get('stage')) + ' / ' + str(result.get('native_error')) + ' / ' +
+                                str(result.get('diagnostic', '')))
+            return result
 
     def close(self):
         if self.stream:

@@ -15,13 +15,14 @@ import re
 import os
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import uuid
 from urllib.parse import parse_qs, quote, urlsplit
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.32'
+VERSION = '1.0.33'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -844,26 +845,103 @@ def preview_import(data_b64):
                        if replacing else 'sent as a new world on Xbox'),
             **summary}
 
-def _upload_import_atoms(storage, encoded):
-    """Upload every encoded atom; returns the intended manifest."""
+# 1.0.33: how many atoms may be in flight at once. Connected Storage
+# calls still serialise on the broker's one pipe (native_bridge locks
+# each exchange), but the direct blob uploads between them overlap
+# instead of queueing behind every other file.
+IMPORT_WORKERS = 6
+
+def _upload_import_atoms(storage, encoded, baseline=None, manifest=None):
+    """Upload only new/changed atoms; returns (intended, changed names).
+
+    1.0.33, the gun-addon hang: this uploaded EVERY atom every time,
+    one at a time, then _verify_imported downloaded every atom back.
+    A standalone world import felt fast because a world is a handful
+    of atoms (level.dat, a few db/ files, icon) and there is nothing
+    else in the container. A gun addon is hundreds of small pack
+    files, each costing GetBlobUri + blob PUT + commit + read-back,
+    AND the old code re-uploaded and re-read the whole downloaded
+    world underneath it, with no count shown -- "Sending to Xbox..."
+    forever, indistinguishable from a hang.
+
+    An atom is reused only on proof, never a guess: it must be in the
+    downloaded manifest (checked unchanged under the lock by the
+    caller), its manifest size (when carried) must match, and the
+    bytes about to be sent must be byte-for-byte the bytes that were
+    downloaded under that same atom name. Then the intended manifest
+    keeps the existing cloud reference, exactly like uploads.prepare
+    skipping unchanged files on the world-edit path. Everything else
+    -- new pack files, changed pack JSON, anything unproven -- is
+    uploaded fresh, up to IMPORT_WORKERS at a time, with the real
+    x/y file count in the progress label."""
+    existing = {}
+    if baseline and manifest:
+        for a in atoms_of(manifest):
+            name = a['name']
+            if (name in encoded and baseline.get(name) == encoded[name]
+                    and a.get('size', len(encoded[name])) == len(encoded[name])):
+                existing[name] = a
+    todo = [n for n in sorted(encoded) if n not in existing]
+    total = len(todo)
+    done = [0]
+    counter = threading.Lock()
+    def report():
+        set_progress('Sending to Xbox… %d of %d files' % (done[0], total),
+                     int(100 * done[0] / total) if total else 100)
+    report()
+    def one(fname):
+        new_atom = str(uuid.uuid4()).upper() + ',binary'
+        storage.upload_atom(new_atom.split(',')[0], encoded[fname],
+                            lambda *a, **k: None)
+        with counter:
+            done[0] += 1
+            report()
+        return fname, {'name': fname, 'atom': new_atom,
+                       'size': len(encoded[fname])}
+    fresh = {}
+    if todo:
+        with ThreadPoolExecutor(max_workers=min(IMPORT_WORKERS, total)) as pool:
+            futures = [pool.submit(one, n) for n in todo]
+            try:
+                for fut in as_completed(futures):
+                    fname, atom = fut.result()
+                    fresh[fname] = atom
+            except BaseException:
+                for fut in futures:
+                    fut.cancel()
+                raise
     atoms = []
     for fname in sorted(encoded):
-        new_atom = str(uuid.uuid4()).upper() + ',binary'
-        storage.upload_atom(new_atom.split(',')[0], encoded[fname], lambda *a, **k: None)
-        atoms.append({'name': fname, 'atom': new_atom, 'size': len(encoded[fname])})
-    return {'atoms': atoms}
+        if fname in existing:
+            atoms.append({'name': fname, 'atom': existing[fname]['atom'],
+                          'size': len(encoded[fname])})
+        else:
+            atoms.append(fresh[fname])
+    return {'atoms': atoms}, set(todo)
 
 
-def _verify_imported(storage, name, encoded, intended):
-    """Read the container back and check every atom byte-for-byte."""
+def _verify_imported(storage, name, encoded, intended, changed=None):
+    """Read the container back; check new/changed atoms byte-for-byte.
+
+    1.0.33: reused atoms are not downloaded again. Their proof is the
+    reference fingerprint: the returned manifest must carry exactly
+    the intended references, and a reused reference is the one the
+    downloaded, lock-checked manifest already had for bytes identical
+    to the download. changed=None (a new container) verifies all."""
     returned, _ = storage.manifest(name)
     if reference_fingerprint(returned) != reference_fingerprint(intended):
         raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
-    for atom in atoms_of(returned):
+    atoms = [a for a in atoms_of(returned)
+             if changed is None or a['name'] in changed]
+    total = len(atoms)
+    for i, atom in enumerate(atoms):
+        set_progress('Checking the cloud copy… %d of %d files' % (i, total),
+                     int(100 * i / total) if total else 100)
         raw = storage.download(atom['atom'])
         if atom['name'] not in encoded or len(raw) != len(encoded[atom['name']]) \
                 or sha(raw) != sha(encoded[atom['name']]):
             raise ToolError('Read-back differs from imported world; backup kept.')
+    set_progress('Checking the cloud copy… %d of %d files' % (total, total), 100)
 
 
 def send_import(confirmed):
@@ -938,18 +1016,38 @@ def send_import(confirmed):
                                 'container; nothing was uploaded.')
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
+    baseline = None
+    if replacing and original:
+        # 1.0.33: the downloaded atoms, encoded the same way the
+        # pending files were, so _upload_import_atoms can prove which
+        # atoms are byte-for-byte unchanged and reuse their cloud
+        # references. Any doubt (a layout that will not re-encode)
+        # means no baseline and a full upload, never a guess.
+        try:
+            if embedded:
+                _w, baseline, _n = prepare_xbox_world_files(
+                    original, ensure_levelname=False,
+                    atom_names=atom_names, canonical=False)
+            else:
+                baseline = {encode_atom_name(n, atom_names, embedded): d
+                            for n, d in original.items()}
+                if len(baseline) != len(original):
+                    baseline = None
+        except Exception:
+            baseline = None
     if replacing:
         display = None
         if is_import:
             display = (minecraft.world_summary(files['level.dat'])
                        .get('levelName') or None)
         return _send_import_replace(storage, files, encoded,
-                                    display_name=display)
+                                    display_name=display,
+                                    baseline=baseline)
     return _send_import_new(storage, files, encoded, embedded=True,
                             atom_names=sent_names)
 
 
-def _send_import_replace(storage, files, encoded, display_name=None):
+def _send_import_replace(storage, files, encoded, display_name=None, baseline=None):
     """Replace the downloaded world's container (backup already made)."""
     manifest = SESSION['manifest']
     if not STATE.get('backup'):
@@ -966,7 +1064,10 @@ def _send_import_replace(storage, files, encoded, display_name=None):
         if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
         set_progress('Sending to Xbox…')
-        intended = _upload_import_atoms(storage, encoded)
+        # current was just checked identical to the downloaded
+        # manifest under the lock, so its references are safe to reuse.
+        intended, changed = _upload_import_atoms(
+            storage, encoded, baseline=baseline, manifest=current)
         again, rr = storage.manifest(name)
         if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
             raise ToolError('Cloud changed while preparing; no index update performed.')
@@ -980,10 +1081,11 @@ def _send_import_replace(storage, files, encoded, display_name=None):
         update_attempted = True
         storage.update(container, intended, etag); updated = True
         set_progress('Checking the cloud copy…')
-        _verify_imported(storage, name, encoded, intended)
+        _verify_imported(storage, name, encoded, intended, changed)
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
-        return {'verified': True, 'imported': len(files), 'backup': STATE['backup']}
+        return {'verified': True, 'imported': len(files), 'backup': STATE['backup'],
+                'uploadedFiles': len(changed), 'totalFiles': len(encoded)}
     finally:
         if locked:
             try: storage.release_lock(uploaded=updated or update_attempted)
@@ -1061,7 +1163,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
     try:
         set_progress('Sending to Xbox…')
         storage.acquire_lock(); locked = True
-        intended = _upload_import_atoms(storage, encoded)
+        intended, _changed = _upload_import_atoms(storage, encoded)
         set_progress('Creating new world on Xbox…')
         storage.create(container, intended); created = True
         set_progress('Checking the cloud copy…')

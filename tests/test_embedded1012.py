@@ -155,7 +155,10 @@ class SendImportEmbeddedTests(unittest.TestCase):
         logical, raw = embedded_world()
         files, atom_names, embedded, unknown = app.decode_atom_files(raw)
         manifest = manifest_of(raw)
-        uploaded, state = {}, {'manifest': manifest}
+        # 1.0.33: the cloud already holds the downloaded atoms; an
+        # unchanged one keeps its reference instead of re-uploading.
+        uploaded = {a['atom'].split(',')[0]: raw[a['name']] for a in manifest['atoms']}
+        state = {'manifest': manifest}
         class Resp: headers = {'etag': 'e1'}
         class FakeStorage:
             class identity:
@@ -233,9 +236,9 @@ class SendImportEmbeddedTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1012(self):
-        self.assertEqual(app.VERSION, '1.0.32')
+        self.assertEqual(app.VERSION, '1.0.33')
         html = (Path(__file__).resolve().parent.parent / 'ui/index.html').read_text()
-        self.assertIn('v1.0.32', html)
+        self.assertIn('v1.0.33', html)
 
 if __name__ == '__main__':
     unittest.main()

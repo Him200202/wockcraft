@@ -13,6 +13,7 @@ import base64
 import json
 import re
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -104,10 +105,12 @@ class Audit:
     def __init__(self, *, environment="microsoft-live"):
         self.environment = environment
         self.events = []
+        self._lock = threading.Lock()   # 1.0.33: parallel atom uploads emit at once
 
     def emit(self, **fields):
-        self.events.append({"time_utc": now(), "environment": self.environment, **fields})
-        del self.events[:-200]
+        with self._lock:
+            self.events.append({"time_utc": now(), "environment": self.environment, **fields})
+            del self.events[:-200]
 
 
 def check_url(url):

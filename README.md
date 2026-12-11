@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.32 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.33 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,19 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.33 additions
+
+- Addon send no longer loads forever: only new/changed atoms are
+  uploaded (unchanged downloaded atoms keep their cloud references,
+  proven byte-for-byte against the lock-checked manifest), up to six
+  at a time, read-back checks only what changed, and the busy bar
+  shows the real x/y file count. A broker request that gets no
+  answer in 75 s stops with a plain error instead of waiting on the
+  pipe forever. Why a world import was fast and a gun addon was not:
+  a world is a handful of atoms; a pack is hundreds of small files,
+  and the old code re-uploaded and re-read the whole world under it,
+  serially, with no count shown.
 
 ## 1.0.32 additions
 

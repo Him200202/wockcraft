@@ -5436,10 +5436,9 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
    wordmark, the title and the icon, not on the GIF. */
 .wockcraft-banner { background: #000; }
 /* Wockcraft banner is now a still image, not the GIF: ui/art/wockcraft-banner.jpg
-   (2560x1600, hooded figure, red eyes, face on the right, pitch black). The
-   strip is 320px tall on desktop so the face reads: at cover scale the visible
-   band is ~570 of the image's 1600 rows, and object-position 42% centres that
-   band on the eyes/nose/mouth (rows ~430-1000). No distortion, no text over it. */
+   (1.0.46: approved 2352x1008 banner at full resolution, high-quality JPEG,
+   no downscale). The strip is 320px tall on desktop, cover-cropped by the
+   existing banner crop below. No distortion, no text over it. */
 .wockcraft-banner img { display: block; width: 100%; height: 320px; object-fit: cover; object-position: center 42%; }
 @media (max-width: 600px) { .wockcraft-banner img { height: 200px; object-position: center 40%; } }
 /* Banner lock (Professor: the banner NEVER changes). This image is one fixed
@@ -5868,7 +5867,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.45. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.45</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.46. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.46</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6112,7 +6111,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.45</span></span>
+      <span class="foot-actions"><span id="version">v1.0.46</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->

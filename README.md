@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.45 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.46 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -848,3 +848,7 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Other players: every real LevelDB player in the world (`~local_player` plus `player_*` keys read from the database, never constructed) in one picker; Player, Inventory and Ender chest edit the chosen player, and the other-key digest proves only that key changed. Names only where the NBT really carries one (Bedrock normally stores no gamertag), otherwise You / Player N with dimension and XP. Unreadable player records are listed disabled with the reason.
 - World icon audit (Professor's JPG did not show): send pipeline was correct (changed/new icon atom uploads and read-back verifies; wrapper/EMBEDDED name live-shaped; UI already re-encodes any decodable image to 800x450 baseline JPEG, so format/progressive was not the cause). Fixed the real holes: a chosen-but-not-applied icon is applied at Send, never silently skipped; transparent images get a white background instead of black; the app thumbnail cache unwraps Xbox atoms (it threw every real thumbnail away); send diagnostic names the icon atom/hash. Honest limitation: Minecraft retakes the thumbnail on save-and-quit, so a custom icon lasts until the world is next played; console thumbnail cache/sync is also unproven. No guessed custom-thumbnail flag is written.
 - Unproven live until Professor's Xbox test.
+
+## 1.0.46 additions
+
+- New approved banner at full 2352x1008 resolution (was 1600x900): no downscale, mild sharpening, high-quality 4:4:4 JPEG, `.b64` carrier regenerated exact. Same static banner strip and crop, no text over it. Not true 4K -- 2352 wide is the approved source.

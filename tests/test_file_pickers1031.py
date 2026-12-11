@@ -29,7 +29,7 @@ class T(unittest.TestCase):
   self.assertIn('hasUnsavedEdits()||!pendingSendLabel',HTML)
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.45'); self.assertIn('v1.0.45',HTML)
-  self.assertIn('1.0.45',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+  self.assertEqual(app.VERSION,'1.0.46'); self.assertIn('v1.0.46',HTML)
+  self.assertIn('1.0.46',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
   self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

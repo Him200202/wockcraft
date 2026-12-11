@@ -85,7 +85,7 @@ class SendAutoPreviewTests(unittest.TestCase):
         self.assertNotIn("preview an edit first", str(cm.exception))
 
     def test_ui_auto_preview_and_obvious_button(self):
-        self.assertIn("Preview edits — recompile save", HTML)
+        self.assertNotIn("Preview edits", HTML)  # 1.0.31
         self.assertIn("collectEditOptions", HTML)
         self.assertIn("Recompiling current edits…", HTML)
         self.assertIn("hasUnsavedEdits()||!pendingSendLabel", HTML)
@@ -93,8 +93,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.30")
-        self.assertIn("v1.0.30", HTML)
+        self.assertEqual(app.VERSION, "1.0.31")
+        self.assertIn("v1.0.31", HTML)
 
 
 if __name__ == '__main__':

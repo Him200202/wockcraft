@@ -650,6 +650,9 @@ input::placeholder { color: var(--sg-text-3); font-weight: 400; opacity: 1; }
 @media (hover: hover) and (pointer: fine) { input[type="number"]:hover:not(:disabled), input[type="search"]:hover, input.ip:hover { border-color: var(--sg-input-border-hover); } }
 input[type="number"]:focus-visible, input[type="search"]:focus-visible, input.ip:focus-visible { outline: none; border-color: var(--sg-input-border-focus); box-shadow: 0 0 0 3px rgb(53 200 255 / .3); }
 input:disabled { opacity: .42; cursor: not-allowed; }
+/* 1.0.31: file pickers are never dead -- native visible input, always clickable (WebView2) */
+input.wc-file { pointer-events: auto !important; opacity: 1 !important; cursor: pointer; min-height: var(--sg-control-h); color: var(--sg-text-1); font: 600 var(--sg-text-small)/1.2 var(--sg-font-text); }
+input.wc-file::file-selector-button { cursor: pointer; min-height: var(--sg-control-h-sm); padding: .35rem .9rem; margin-inline-end: .7rem; border-radius: var(--sg-radius-pill); border: 1px solid var(--sg-line-control); background: rgb(255 255 255 / .06); color: var(--sg-text-1); font: inherit; }
 .cell.wide input[type="number"] { width: 12rem; }
 .cell.narrow input[type="number"] { width: 7.5rem; }
 .cell.money input[type="number"] { color: var(--sg-cash); }
@@ -5843,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.30. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.30</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.31. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.31</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5875,7 +5878,7 @@ body{background:#000}
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
-<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory stay disabled until a world is loaded — Import works standalone for a .mcworld, no download needed.</div>
+<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Send back to Xbox (recompiles your edits automatically). World / Player / Inventory stay disabled until a world is loaded — Import works standalone for a .mcworld, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">World</h1><span id="summary"></span></span></div>
 <div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world" tabindex="0" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-import" aria-selected="false" aria-controls="panel-import" tabindex="-1" data-tab="import"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="import"></span></span><span class="lbl">Import</span></button></div></div>
 
@@ -5883,9 +5886,9 @@ body{background:#000}
 
 <section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
 <div class="section-head"><h2>World</h2><p>Every field shows this world’s actual current value. Change what you want; unchanged fields are not rewritten.</p></div>
-<div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited; change it here and Preview edits shows the change before anything is sent.</p></div>
+<div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.</p></div>
 <div class="fields"><div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/grass_block.png">Game mode (GameType)</span><div class="inputs"><select id="gamemode"><option value="survival">Survival</option><option value="creative">Creative</option><option value="adventure">Adventure</option></select><span class="detail">Creative / cheats can disable achievements on this world.</span></div></div></div></div>
-<div class="group"><div class="section-head"><h2>Preset packages</h2><p>One click applies a combo of existing options. Preview edits below shows every change before anything is sent.</p></div>
+<div class="group"><div class="section-head"><h2>Preset packages</h2><p>One click applies a combo of existing options. Send to Xbox recompiles your edits automatically.</p></div>
 <div class="fields"><div class="field"><span class="name">Preset package</span><div class="inputs"><select id="preset_package"><option value="">None</option><option value="survival_starter">Survival Starter</option><option value="maxed_survival">Maxed Survival [experimental]</option><option value="creative_builder">Creative Builder</option><option value="horror_night">Horror Night</option><option value="peaceful_farm">Peaceful Farm</option></select></div></div>
 <div class="field"><span class="name">World seed</span><div class="inputs"><span id="seedDisplay">Download a world to see its seed</span><button class="btn" id="copySeed" type="button">Copy seed</button><a class="btn" id="seedMapLink" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map viewer (Chunkbase)</a></div></div></div>
 <div class="row"><button class="btn" type="button" data-package="survival_starter">Survival Starter</button><button class="btn" type="button" data-package="maxed_survival">Maxed Survival [experimental]</button><button class="btn" type="button" data-package="creative_builder">Creative Builder</button><button class="btn" type="button" data-package="horror_night">Horror Night</button><button class="btn" type="button" data-package="peaceful_farm">Peaceful Farm</button></div></div>
@@ -5953,7 +5956,7 @@ body{background:#000}
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Full health (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health (if player data is in level.dat)</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/cooked_beef.png">Full hunger (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger (if player data is in level.dat)</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/experience_bottle.png">XP level</span><div class="inputs"><input type="number" id="xp_level" min="0" max="10000"></div></div>
-<div class="field"><span class="name">Preset stats [experimental]</span><div class="inputs"><button class="btn primary" id="maxStats" type="button">Fill preset stats</button><span class="detail">Chosen preset values, not game maximums: health/max 100, hunger/saturation 20, XP 100, fly+invulnerable+instant build, speed/damage/knockback/luck up. Only fields already in level.dat are written. Fills the fields below; Preview edits applies.</span></div></div>
+<div class="field"><span class="name">Preset stats [experimental]</span><div class="inputs"><button class="btn primary" id="maxStats" type="button">Fill preset stats</button><span class="detail">Chosen preset values, not game maximums: health/max 100, hunger/saturation 20, XP 100, fly+invulnerable+instant build, speed/damage/knockback/luck up. Only fields already in level.dat are written. Fills the fields below; Send to Xbox applies them.</span></div></div>
 <div class="field"><span class="name">Health [experimental]</span><div class="inputs"><input type="number" id="ps_health" min="0" max="1024" step="0.5" value="20"></div></div>
 <div class="field"><span class="name">Max health [experimental]</span><div class="inputs"><input type="number" id="ps_max_health" min="1" max="1024" step="0.5" value="20"></div></div>
 <div class="field"><span class="name">Hunger [experimental]</span><div class="inputs"><input type="number" id="ps_hunger" min="0" max="20" step="0.5" value="20"></div></div>
@@ -5987,7 +5990,7 @@ body{background:#000}
 </div></section>
 
 <section class="tab-panel" id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
-<div class="section-head"><h2>Inventory [experimental]</h2><p>Pick from the verified Bedrock item catalog (unverified pattern-filled ids were removed, so it is not claimed complete), count, slot and enchantments. Queued items apply on Preview edits. Written to the level.dat Player tag; if Xbox player data lives in LevelDB this is skipped plainly. Backup first, Send back page gates the send.</p></div>
+<div class="section-head"><h2>Inventory [experimental]</h2><p>Pick from the verified Bedrock item catalog (unverified pattern-filled ids were removed, so it is not claimed complete), count, slot and enchantments. Queued items apply when you send. Written to the level.dat Player tag; if Xbox player data lives in LevelDB this is skipped plainly. Backup first, Send back page gates the send.</p></div>
 <p class="callout" id="inventoryStatus">Download a world to read its real inventory.</p>
 <div class="fields">
 <div class="field"><span class="name">Search items</span><div class="inputs"><input type="text" id="itemSearch" placeholder="Search name or id, e.g. netherite, spawn egg, minecraft:diamond"><select id="itemCat"><option value="">All categories</option></select><span class="detail" id="itemCount"></span></div></div>
@@ -6011,7 +6014,7 @@ body{background:#000}
 <div class="section-head"><h2>Import</h2><p>All import options in one place. Nothing fake or generated: real files, real site links, and a seed you type yourself.</p></div>
 <div class="group"><div class="section-head"><h2>World import (.mcworld)</h2><p>Import is standalone: sign in, choose Minecraft, pick a .mcworld file and send it to Xbox as a <b>new</b> world — no download needed. If you already downloaded a world, import replaces that world instead (backup already made).</p></div>
 <div class="fields">
-<div class="field"><span class="name">World file</span><div class="inputs"><input type="file" id="importFile" accept=".mcworld,.zip"><button class="btn" id="importPreview">Check import file</button></div></div>
+<div class="field"><span class="name">World file</span><div class="inputs"><input type="file" class="wc-file" id="importFile"><button class="btn" id="importPreview">Check import file</button></div></div>
 </div><p class="detail" id="importInfo"></p>
 </div>
 <div class="section-head" id="mapSites"><h2>Worlds — site links</h2><p>Images are on the sites. Download a Bedrock .mcworld there, then use World import above.</p></div>
@@ -6022,7 +6025,7 @@ body{background:#000}
 <div class="list-row"><span class="nm"><a href="https://mcpedl.com/category/maps/" target="_blank" rel="noopener">MCPEDL maps</a></span><span class="detail">https://mcpedl.com/category/maps/ — Bedrock maps/worlds.</span></div>
 <div class="group" data-requires-world><div class="section-head"><h2>Crazy addons — guns, cars, mobs</h2><p>Download a free addon from its creator, then attach the .mcaddon/.mcpack/.zip here (nested behavior + resource packs work). Behavior packs disable achievements. Skin packs don't work on Xbox — a world pack can't change your profile skin. Backup is already made; preview first, then the Send back page. Test on a backup/burner world first.</p><p class="detail">Creator pages: <a href="https://www.curseforge.com/minecraft-bedrock/addons/arsenal-guns" target="_blank" rel="noopener">Arsenal 3D Guns</a> · <a href="https://mcpedl.com/mo-guns-modern-firearms/" target="_blank" rel="noopener">Mo Guns</a> · <a href="https://www.curseforge.com/minecraft-bedrock/addons/wasteland-motors" target="_blank" rel="noopener">Wasteland Motors</a> · <a href="https://www.curseforge.com/minecraft-bedrock/addons/the-henderson-files" target="_blank" rel="noopener">The Henderson Files</a></p></div>
 <div class="fields">
-<div class="field"><span class="name">Addon file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
+<div class="field"><span class="name">Addon file</span><div class="inputs"><input type="file" class="wc-file" id="packFile"></div></div>
 </div>
 <div class="row"><button class="btn" id="packPreview" type="button">Preview addon attach</button></div>
 <ul class="changes" id="packAttachChanges"></ul></div>
@@ -6038,7 +6041,7 @@ body{background:#000}
 <div class="list-row"><span class="nm"><a href="https://mcpedl.com/category/mods/" target="_blank" rel="noopener">MCPEDL mods &amp; addons</a></span><span class="detail">https://mcpedl.com/category/mods/ — Bedrock mods and addons.</span></div>
 <div class="list-row"><span class="nm"><a href="https://mcpedl.com/category/mods/addons/" target="_blank" rel="noopener">MCPEDL addons</a></span><span class="detail">https://mcpedl.com/category/mods/addons/ — Bedrock addons.</span></div>
 <div class="group" data-requires-world><div class="section-head"><h2>Structure import [experimental]</h2><p>Stores a validated .mcstructure into the world structures/ folder. Place it in-game with a structure block (Load, name = file name). Backup + preview + the Send back page still gate it.</p></div>
-<div class="fields"><div class="field"><span class="name">Structure file</span><div class="inputs"><input type="file" id="structureFile" accept=".mcstructure"><button class="btn" id="structurePreview" type="button">Preview structure import [experimental]</button></div></div></div>
+<div class="fields"><div class="field"><span class="name">Structure file</span><div class="inputs"><input type="file" class="wc-file" id="structureFile"><button class="btn" id="structurePreview" type="button">Preview structure import [experimental]</button></div></div></div>
 <ul class="changes" id="structureChanges"></ul>
 </div>
 <div class="group"><div class="section-head"><h2>Custom seed</h2><p>Type a real seed you already have. Copy it, or apply it to a downloaded world [experimental — new chunks only]. Seeded upload unavailable: Wockcraft will not invent a world template.</p></div>
@@ -6049,8 +6052,6 @@ body{background:#000}
 
 
 <div class="editor-foot">
-<p class="callout"><b>Survival worlds:</b> no edit here is proven achievement-safe. Cheats, creative, inventory presets and behavior packs can disable achievements.</p>
-<div class="row"><button class="btn primary" id="preview" type="button" disabled>Preview edits — recompile save</button><span class="detail">Or just press Send to Xbox: it recompiles your current edits automatically.</span></div>
 <ul class="changes" id="changes"></ul>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="row"><button class="btn primary" id="editorSend" type="button">Go to Send back</button></div></div>
@@ -6076,7 +6077,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.30</span></span>
+      <span class="foot-actions"><span id="version">v1.0.31</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6154,7 +6155,7 @@ function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;$('updat
     below, so a reload resumes on the same tab. */
  if(s.selected){const sel=s.selected,mode=sel.gameMode||'Mode unknown';
   $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup;
-  $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here and Preview edits shows the change before anything is sent.';
+  $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.';
   if(sel.achievements){const el=$('achievementStatus');if(!el.dataset.base)el.dataset.base=el.textContent;el.textContent=(!sel.achievements.blockers.length?'Achievements: no blockers found in level.dat (that is not a guarantee — packs/profile are not visible here). ':'Blockers in level.dat: '+sel.achievements.blockers.join(', ')+'. ')+el.dataset.base}
   $('editorTitle').textContent=(sel.levelName||sel.container)+' — '+mode;
   if(s.selected.seed!==undefined&&s.selected.seed!==null)$('seedDisplay').textContent=String(s.selected.seed)}}
@@ -6227,8 +6228,6 @@ function collectEditOptions(){
 async function previewEdits(){const j=await api('/api/edit',{options:collectEditOptions()});
  markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');
  readyToSend('World edit');showState(j.state);return j}
-$('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
- await previewEdits();goStep('send',{force:true})});
 $('importPreview').onclick=()=>runBusy($('importPreview'),'Checking import file…',async()=>{const f=$('importFile').files[0];if(!f){showToast('Choose a world file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
@@ -6357,8 +6356,6 @@ function markEditsSaved(){
 function goStep(name,opts){
  opts=opts||{};
  if(!STEPS.includes(name)||name===currentStep)return true;
- if(currentStep==='edit'&&hasUnsavedEdits()&&!opts.force){
-  if(!window.confirm('You have edits you have not previewed yet. They are not saved to the world until you Preview edits. Leave this page anyway? (Coming back keeps what you typed.)'))return false}
  currentStep=name;setStep(name);showStepCards(name);
  // Persist the tab server-side so a reload resumes here; a failed
  // persist never blocks the move.
@@ -6374,7 +6371,7 @@ $('inventory_preset').addEventListener('change',()=>syncCards('inventory_preset'
 syncCards('inventory_preset','data-kit');
 
 // 1.0.7: preset packages, seed copy, packs, structure, schedule
-document.querySelectorAll('[data-package]').forEach(b=>b.onclick=()=>{$('preset_package').value=b.dataset.package;$('preview').scrollIntoView({behavior:'smooth'})});
+document.querySelectorAll('[data-package]').forEach(b=>b.onclick=()=>{$('preset_package').value=b.dataset.package;$('editorSend').scrollIntoView({behavior:'smooth'})});
 $('copySeed').onclick=()=>{const t=$('seedDisplay').textContent;if(navigator.clipboard&&/^-?\d+$/.test(t))navigator.clipboard.writeText(t)};
 const escHtml=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',async()=>{const rp=await fetch('/api/packs');const j=await rp.json();
@@ -6385,7 +6382,7 @@ $('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',as
   runBusy(btn,'Removing pack…',async()=>{
   const r=await api('/api/packs/remove',{kind:btn.dataset.kind,pack_id:btn.dataset.removePack});
   $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})})});
-$('structurePreview').onclick=()=>runBusy($('structurePreview'),'Checking structure…',async()=>{toastExperimental(); const f=$('structureFile').files[0];if(!f){showToast('Choose a structure file first.','error');return}
+$('structurePreview').onclick=()=>runBusy($('structurePreview'),'Checking structure…',async()=>{toastExperimental(); const f=$('structureFile').files[0];if(!f){showToast('Choose a structure file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then check it here.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/structure/preview',{data:btoa(bin),filename:f.name,experimental_ack:true});
  $('structureChanges').innerHTML=j.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Structure import');showState(j.state)});
@@ -6485,7 +6482,7 @@ Object.entries(PRESETS).forEach(([id,list])=>{const el=$(id);if(!el)return;
 $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger:20,ps_saturation:20,xp_level:100,ps_xp_progress:0.99,ps_movement_speed:0.2,ps_attack_damage:20,ps_knockback_resistance:1,ps_luck:10};
  Object.entries(vals).forEach(([id,v])=>{if($(id))$(id).value=v});
  [['ab_mayfly','1'],['ab_invulnerable','1'],['ab_instabuild','1'],['ab_build','1'],['ab_mine','1']].forEach(([id,v])=>{if($(id))$(id).value=v});
- $('error').textContent='Preset stats filled in (chosen values, not game maximums). Then Preview edits.'};
+ $('error').textContent='Preset stats filled in (chosen values, not game maximums). Then Send to Xbox.'};
 // Item picker
 let ITEMS=[],chosenItem=null,queuedItems=[],pendingEnchants=[];
 async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;
@@ -6531,10 +6528,10 @@ $('copyCustomSeed').onclick=()=>{const v=customSeedValue();if(!v)return;
 $('applyCustomSeed').onclick=()=>{const v=customSeedValue();if(!v)return;
  if(!worldLoaded){showToast('Download a world first.','error');return}
  $('seed').value=v;
- $('error').textContent='Seed '+v+' put in the World tab seed field [experimental — new chunks only]. Then Preview edits.';
+ $('error').textContent='Seed '+v+' put in the World tab seed field [experimental — new chunks only]. Then Send to Xbox.';
  selectTab('world')};
 // Pack attach (Import tab)
-$('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}
+$('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
@@ -6552,6 +6549,8 @@ function checkExperimentalToast(){const exp=!!(changed($('seed'),'seed')||queued
 document.addEventListener('change',checkExperimentalToast);
 document.addEventListener('input',checkExperimentalToast);
 
+// 1.0.31: choosing a file visibly does something
+['importFile','packFile','structureFile'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',()=>{const f=el.files&&el.files[0];if(f)showToast('Chosen: '+f.name,'ok',3000)})});
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
 const STANDALONE_TABS=['import'];
@@ -6565,8 +6564,9 @@ function gateEditor(loaded){worldLoaded=!!loaded;
   const standalone=STANDALONE_TABS.includes(pn.id.replace('panel-',''));
   pn.style.opacity=(worldLoaded||standalone)?'':'0.4';
   pn.querySelectorAll('input,select,button,textarea').forEach(el=>{
+   /* 1.0.31: file pickers (and their check buttons) are NEVER disabled -- a greyed Choose File looks broken; the picker always opens, the file stays chosen, and checking without a world says so plainly. */
+   if(el.type==='file'||['importPreview','packPreview','structurePreview'].includes(el.id)){el.disabled=false;return}
    el.disabled=el.hasAttribute('data-unavailable')||(!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed')))});});
- $('preview').disabled=!worldLoaded;
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
  if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('import')}
 const _showState3=showState;showState=function(s){_showState3(s);gateEditor(!!(s&&s.selected))};

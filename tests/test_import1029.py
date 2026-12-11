@@ -41,10 +41,9 @@ class Import1029Tests(unittest.TestCase):
     def test_all_import_options_one_place(self):
         p = panel()
         for hook in ('World import (.mcworld)', 'id="importFile"',
-                     'accept=".mcworld,.zip"', 'id="importPreview"',
+                     'id="importPreview"',
                      'Worlds — site links',
                      'Crazy addons — guns, cars, mobs', 'id="packFile"',
-                     'accept=".mcpack,.mcaddon,.zip"',
                      'id="packPreview"', 'Attached packs',
                      'id="listPacks"',
                      'Texture / resource packs — site links',
@@ -117,9 +116,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.30')
-        self.assertIn('v1.0.30', HTML)
-        self.assertIn('1.0.30', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
+        self.assertEqual(app.VERSION, '1.0.31')
+        self.assertIn('v1.0.31', HTML)
+        self.assertIn('1.0.31', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text())
 
 if __name__ == '__main__':

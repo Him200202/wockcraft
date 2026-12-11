@@ -67,10 +67,11 @@ class UiFreeNavTests(unittest.TestCase):
             self.assertIn(hook, HTML)
 
     def test_only_unsaved_edits_prompt(self):
-        # One confirm, only when leaving Edit with un-previewed edits.
-        self.assertIn("have not previewed yet", HTML)
+        # 1.0.31: no Preview button, no leaving-Edit prompt; Send
+        # auto-recompiles unsaved edits.
+        self.assertNotIn("have not previewed yet", HTML)
         self.assertIn("hasUnsavedEdits()", HTML)
-        self.assertEqual(HTML.count("window.confirm('You have edits"), 1)
+        self.assertEqual(HTML.count("window.confirm('You have edits"), 0)
 
     def test_state_adoption_not_identity_forcing(self):
         # showState adopts the server-reported tab; it must not force
@@ -91,8 +92,8 @@ class UiFreeNavTests(unittest.TestCase):
         self.assertIn("savedOneShot", HTML)
 
     def test_version_1013(self):
-        self.assertEqual(app.VERSION, '1.0.30')
-        self.assertIn('v1.0.30', HTML)
+        self.assertEqual(app.VERSION, '1.0.31')
+        self.assertIn('v1.0.31', HTML)
 
 if __name__ == '__main__':
     unittest.main()

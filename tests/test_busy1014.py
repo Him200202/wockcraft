@@ -256,7 +256,7 @@ class UiBusyTests(unittest.TestCase):
         # action goes through runBusy / runTask / confirmSend.
         self.assertNotIn('.onclick=async', HTML)
         self.assertNotIn('.onchange=async', HTML)
-        for label in ('Downloading world…', 'Recompiling…',
+        for label in ('Downloading world…', 'Recompiling current edits…',
                       'Sending to Xbox…', 'Checking Xbox account…',
                       'Loading worlds…', 'Checking for updates…',
                       'Loading backups…', 'Restoring backup…',
@@ -301,8 +301,8 @@ class UiBusyTests(unittest.TestCase):
         self.assertIn("showToast(msg||'Experimental','info',2200)", HTML)
 
     def test_version_1014(self):
-        self.assertEqual(app.VERSION, '1.0.30')
-        self.assertIn('v1.0.30', HTML)
+        self.assertEqual(app.VERSION, '1.0.31')
+        self.assertIn('v1.0.31', HTML)
         self.assertNotIn('v1.0.13', HTML)
 
 

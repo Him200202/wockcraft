@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.30 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.31 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,19 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.31 additions
+- Choose File buttons fixed (Professor: none of them work). The editor
+  gate disabled the addon/structure pickers until a world was
+  downloaded, so they looked dead; file pickers and their check
+  buttons are now never disabled, no accept filter hides files in the
+  Windows dialog (the server validates), native visible inputs with
+  explicit clickable styling in WebView2, and choosing a file shows
+  its name. Checking a pack/structure without a world says download
+  a world first, plainly.
+- Preview edits button and text removed, survival worlds warning
+  removed (Professor). Send to Xbox recompiles current edits
+  automatically; leaving Edit no longer prompts.
 
 ## 1.0.30 additions
 - Worlds tab removed from the editor (Professor: no need for it there).

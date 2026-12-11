@@ -111,8 +111,8 @@ class LayoutTests(unittest.TestCase):
         self.assertIn('"%MAPS%"=="0"', BAT)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.30')
-        self.assertIn('v1.0.30', HTML)
+        self.assertEqual(app.VERSION, '1.0.31')
+        self.assertIn('v1.0.31', HTML)
 
 
 if __name__ == '__main__':

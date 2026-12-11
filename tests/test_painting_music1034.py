@@ -282,13 +282,13 @@ class UiVersionTests(unittest.TestCase):
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
         self.assertNotIn('player.entity.json', HTML)
     def test_version_and_readme(self):
-        self.assertEqual(app.VERSION, '1.0.43'); self.assertIn('v1.0.43', HTML)
+        self.assertEqual(app.VERSION, '1.0.44'); self.assertIn('v1.0.44', HTML)
         for path in ('desktop/WockcraftShell/Program.cs',
                      'desktop/WockcraftShell/WockcraftShell.csproj',
                      '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.43', (ROOT / path).read_text(encoding='utf-8'))
+            self.assertIn('1.0.44', (ROOT / path).read_text(encoding='utf-8'))
             self.assertNotIn('1.0.33', (ROOT / path).read_text(encoding='utf-8'))
-        self.assertIn('Tag v1.0.43', README)
+        self.assertIn('Tag v1.0.44', README)
         self.assertIn('## 1.0.34 additions', README)
         self.assertIn('## 1.0.33 additions', README)  # history kept
         for x in ('Pack\n  Unlocker is NOT done', 'does not bypass a',

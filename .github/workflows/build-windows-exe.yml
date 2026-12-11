@@ -18,7 +18,7 @@
 #      background (random port + one-time token, 127.0.0.1 only); see
 #      desktop/WockcraftShell/README.md. The older engine-only folder is
 #      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
-#   5. Release: tag v1.0.43 (matching engine/app.py VERSION). The workflow
+#   5. Release: tag v1.0.44 (matching engine/app.py VERSION). The workflow
 #      also makes build_out/release/Wockcraft-1.0.42-windows-x64-app.zip
 #      (top folder Wockcraft/: shell + engine + _internal + build.json with
 #      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub

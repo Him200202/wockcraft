@@ -73,6 +73,6 @@ class T(unittest.TestCase):
      self.assertLessEqual(i.value['Count'].value,cat[iid]['maxStack'])
   for x in ('full_starter','full_iron','full_diamond','full_netherite_max'): self.assertIn(x,HTML)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.43'); self.assertIn('v1.0.43',HTML)
-  self.assertIn('1.0.43',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+  self.assertEqual(app.VERSION,'1.0.44'); self.assertIn('v1.0.44',HTML)
+  self.assertIn('1.0.44',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

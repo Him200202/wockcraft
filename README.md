@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.43 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.44 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -834,3 +834,9 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Texture packs with subpacks: selected (or first) subpack flattened into the pack root, manifest subpacks and world-binding subpack field dropped (CBS used non-official memory_tier and was not listed on Xbox at all); extra trailing JSON closers repaired deterministically. Unsaved Player/LevelDB edits at Send now chain onto pending packs instead of being skipped.
 - Full survival presets (Starter/Iron/Diamond/Netherite max): all 36 inventory slots + armor + offhand via LevelDB, verified ids/max stacks, vanilla enchant caps.
 - LevelDB proven live by Professor 2026-12-11; flattened texture and full presets unproven live until his Xbox test.
+
+## 1.0.44 additions
+
+- Inventory is kit shortcuts plus a custom preset: the 1,000-plus item list is gone (catalog data is search-only, 24 results max while typing). Tap any of 36 slots + armor + offhand, search verified vanilla or this world's addon items, pick + count; filled slots replace what is there via LevelDB at Send, empty slots untouched. Named presets save on this PC and are re-validated at apply time. Enchant/armor and give-items folded below.
+- Spawn eggs kit also carries the gear to kill what it spawns: max netherite sword, power/infinity bow + arrows, shield, full protection netherite armor, totem, cooked beef and golden apples, all original eggs kept (19 free slots; adds to inventory, does not replace equipped gear).
+- Texture pack proven working in game by Professor 2026-12-11 (flattened Better Skies). Custom preset unproven live until his Xbox test.

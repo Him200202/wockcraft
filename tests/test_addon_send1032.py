@@ -19,7 +19,7 @@ class T(unittest.TestCase):
    si.assert_called_once(); pe.assert_not_called(); sb.assert_not_called()
   self.assertIsNone(app.STATE['pendingKind'])
  def test_ui_never_overwrites_files(self):
-  self.assertIn("hasUnsavedEdits()||!pendingSendLabel",HTML)  # 1.0.43 chains
+  self.assertIn("hasUnsavedEdits()||!pendingSendLabel",HTML)  # 1.0.44 chains
   self.assertIn('async function applyImportQueue()',HTML)
   self.assertIn("IMPORT_QUEUE.some(q=>q.kind!=='error')",HTML)  # 1.0.42: queued import chains, never skipped
   self.assertIn('pendingKind=s.pendingKind||null',HTML)
@@ -27,6 +27,6 @@ class T(unittest.TestCase):
   m=app.plain_error(ToolError('No local changes to upload'))
   self.assertIn('Nothing changed',m); self.assertNotIn('Xbox cloud step failed',m)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.43'); self.assertIn('v1.0.43',HTML)
+  self.assertEqual(app.VERSION,'1.0.44'); self.assertIn('v1.0.44',HTML)
   self.assertIn('## 1.0.32 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

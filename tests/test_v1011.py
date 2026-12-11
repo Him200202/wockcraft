@@ -108,7 +108,7 @@ class V1011(unittest.TestCase):
         self.assertIn("panel-import", html)
         self.assertNotIn("panel-seeds", html)
         self.assertIn("Preset stats", html)
-        self.assertIn("itemGrid", html)
+        self.assertIn("customGrid", html)  # 1.0.44: no giant list
         self.assertIn("Super Fast", html)
         self.assertIn("Insane", html)
         self.assertNotIn("edit_experimental_ack", html)
@@ -117,9 +117,9 @@ class V1011(unittest.TestCase):
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
         self.assertNotIn("Preview edits", html)  # 1.0.31
-        self.assertIn('v1.0.43', html)
+        self.assertIn('v1.0.44', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.43")
+        self.assertEqual(app.VERSION, "1.0.44")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

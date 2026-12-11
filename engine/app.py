@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.43'
+VERSION = '1.0.44'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1732,6 +1732,56 @@ def items_catalog():
     return {'items': items, 'enchants': ench,
             'effects': sorted(minecraft.EFFECT_IDS.keys())}
 
+# 1.0.44: named custom inventory presets, saved on this PC only.
+# Slots are re-validated on save against the verified catalog plus
+# addon ids the open world really declares, and again at apply time
+# in LevelDB -- a preset from another world refuses plainly there.
+def _custom_presets_path():
+    return DATA / 'custom-inventory-presets.json'
+
+def custom_presets():
+    f = _custom_presets_path()
+    if not f.exists():
+        return {'presets': []}
+    try:
+        data = json.loads(f.read_text(encoding='utf-8'))
+    except Exception as e:
+        raise ToolError('Saved custom presets file is unreadable (%s); '
+                        'nothing was changed.' % e)
+    rows = data.get('presets') if isinstance(data, dict) else None
+    return {'presets': rows if isinstance(rows, list) else []}
+
+def save_custom_preset(body):
+    name = str(body.get('name') or '').strip()
+    if not name or len(name) > 64:
+        raise ToolError('Name the preset first (64 characters max).')
+    try:
+        clean = minecraft.validate_inventory_picks(
+            body.get('slots') or [],
+            packtools1042.list_addon_items(_need_files()),
+            explicit_only=True)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    slots = [{k: q[k] for k in ('id', 'count', 'slot')} for q in clean]
+    rows = [r for r in custom_presets()['presets']
+            if not (isinstance(r, dict) and r.get('name') == name)]
+    rows.append({'name': name, 'slots': slots})
+    f = _custom_presets_path(); f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix('.tmp')
+    tmp.write_text(json.dumps({'presets': rows}, indent=1), encoding='utf-8')
+    tmp.replace(f)
+    return {'presets': rows}
+
+def delete_custom_preset(body):
+    name = str(body.get('name') or '')
+    rows = [r for r in custom_presets()['presets']
+            if not (isinstance(r, dict) and r.get('name') == name)]
+    f = _custom_presets_path(); f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix('.tmp')
+    tmp.write_text(json.dumps({'presets': rows}, indent=1), encoding='utf-8')
+    tmp.replace(f)
+    return {'presets': rows}
+
 def list_backups():
     # Wockstar downloads (xbox-cloud/downloads/<stamp>, verified backup +
     # workspace) plus Wockcraft snapshots (backups/<stamp>-snapshot-...).
@@ -2326,6 +2376,11 @@ class Handler(BaseHTTPRequestHandler):
                               [('Cache-Control', 'private, no-store')])
         if path == '/api/items':
             return self._send(200, items_catalog())
+        if path == '/api/custom-presets':
+            try:
+                return self._send(200, custom_presets())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/packs':
@@ -2387,6 +2442,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/import/detect': result = preview_import_queue(body)
                 elif path == '/api/import/apply': result = apply_import_queue(body)
                 elif path == '/api/give-items': result = preview_give_items(body)
+                elif path == '/api/custom-presets': result = save_custom_preset(body)
+                elif path == '/api/custom-presets/delete': result = delete_custom_preset(body)
                 elif path == '/api/experiments': result = preview_experiments(body)
                 elif path == '/api/packs/reorder': result = preview_reorder(body)
                 elif path == '/api/world/rename': result = preview_rename(body)

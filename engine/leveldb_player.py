@@ -684,7 +684,7 @@ def _apply_abilities(player, abilities):
             if labels else ["Abilities: nothing chosen"])
 
 
-def _apply_edits(player, edits):
+def _apply_edits(player, edits, addon_items=()):
     """Apply the existing Player/Inventory edit shapes to the real
     compound.  Everything is applied in memory first, so a refusal
     anywhere means the database is never written."""
@@ -694,14 +694,14 @@ def _apply_edits(player, edits):
             "Unknown LevelDB player edit(s): %s. Nothing was changed."
             % ", ".join(unknown))
     try:
-        return _apply_edits_inner(player, edits)
+        return _apply_edits_inner(player, edits, addon_items)
     except LevelDBPlayerError:
         raise
     except MinecraftError as e:  # minecraft.py labels say level.dat
         raise LevelDBPlayerError(_relabel(str(e)))
 
 
-def _apply_edits_inner(player, edits):
+def _apply_edits_inner(player, edits, addon_items=()):
     root = {"Player": Tag(minecraft.COMPOUND, player)}
     changes, stats = [], dict(edits.get("player_stats") or {})
     if edits.get("xp_level") is not None:
@@ -741,7 +741,7 @@ def _apply_edits_inner(player, edits):
             root, edits["inventory_preset"])]
     if edits.get("inventory_items"):
         changes += [_relabel(c) for c in minecraft.apply_inventory_items(
-            root, edits["inventory_items"])]
+            root, edits["inventory_items"], addon_items=addon_items)]
     if edits.get("armor_material") or edits.get("gear_enchants"):
         changes += [_relabel(c) for c in minecraft.apply_gear(
             root, edits.get("armor_material") or "diamond",
@@ -786,7 +786,14 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
         with _NativeDB(db_path) as db:
             original, root_name, player = _read_player_from(db)
             keys, digest = db.digest_except(LOCAL_PLAYER_KEY)
-            changes = _apply_edits(player, edits)
+            # 1.0.44: custom-preset addon ids only if a bound pack in
+            # this exact file set declares them.
+            try:
+                from . import packtools1042 as _pt
+            except Exception:
+                from engine import packtools1042 as _pt
+            changes = _apply_edits(player, edits,
+                                   _pt.list_addon_items(files))
             updated = build_player_nbt(root_name, player)
             if updated == original:
                 return {"files": dict(files), "changed": False,

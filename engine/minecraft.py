@@ -1519,7 +1519,21 @@ INVENTORY_PRESETS = {
                        ("minecraft:netherite_boots", 1, [("protection", 4), ("feather_falling", 4), ("unbreaking", 3), ("mending", 1)]),
                        ("minecraft:elytra", 1, [("unbreaking", 3), ("mending", 1)]),
                        ("minecraft:totem_of_undying", 3, None)],
-    "spawn_eggs": [("minecraft:zombie_spawn_egg", 16, None), ("minecraft:skeleton_spawn_egg", 16, None),
+    # Eggs plus the gear to kill what they spawn (Professor, 1.0.44).
+    # Combat first so it lands in the earliest free slots; like the
+    # other kits this adds to free inventory slots, it does not
+    # replace equipped armor/offhand. Vanilla enchant caps only.
+    "spawn_eggs": [("minecraft:netherite_sword", 1, [("sharpness", 5), ("fire_aspect", 2), ("looting", 3), ("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:bow", 1, [("power", 5), ("punch", 2), ("flame", 1), ("infinity", 1), ("unbreaking", 3)]),
+                   ("minecraft:arrow", 64, None),
+                   ("minecraft:shield", 1, [("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:netherite_helmet", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:netherite_chestplate", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:netherite_leggings", 1, [("protection", 4), ("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:netherite_boots", 1, [("protection", 4), ("feather_falling", 4), ("unbreaking", 3), ("mending", 1)]),
+                   ("minecraft:totem_of_undying", 1, None),
+                   ("minecraft:cooked_beef", 64, None), ("minecraft:golden_apple", 16, None),
+                   ("minecraft:zombie_spawn_egg", 16, None), ("minecraft:skeleton_spawn_egg", 16, None),
                    ("minecraft:creeper_spawn_egg", 16, None), ("minecraft:villager_spawn_egg", 16, None),
                    ("minecraft:cow_spawn_egg", 16, None), ("minecraft:pig_spawn_egg", 16, None),
                    ("minecraft:warden_spawn_egg", 4, None), ("minecraft:ender_dragon_spawn_egg", 1, None)],
@@ -1913,61 +1927,85 @@ def _enchant_map():
 _ARMOR_SLOTS = {"armor_helmet": 0, "armor_chestplate": 1,
                 "armor_leggings": 2, "armor_boots": 3}
 
-def apply_inventory_items(root, picks, experimental_ack=False):
-    """Add chosen items [experimental]. picks: [{id,count,slot,enchants}]
-    slot: "auto" | 0-35 (hotbar 0-8, main 9-35) | armor_* | "offhand".
-    A chosen slot replaces what is there. Writes level.dat Player tag only;
-    on Xbox player data often lives in LevelDB (~local_player), in which
-    case this reports skipped plainly and changes nothing."""
+def validate_inventory_picks(picks, addon_items=(), explicit_only=False):
+    """Clean inventory picks or a plain refusal (1.0.44). Vanilla ids
+    must be in the verified catalog; addon ids must be exact ids a
+    bound pack in THIS world declares (caller supplies them)."""
     if not isinstance(picks, list) or not picks:
         raise MinecraftError("No items chosen; nothing was changed")
-    if len(picks) > 64:
-        raise MinecraftError("Too many items at once (max 64); nothing was changed")
+    if len(picks) > (41 if explicit_only else 64):
+        raise MinecraftError("Too many items at once; nothing was changed")
     catalog = {e["id"]: e for e in item_catalog()}
     if not catalog:
         raise MinecraftError("Item catalog unavailable; nothing was changed")
-    ench_map = _enchant_map()
-    clean = []
+    addon = {}
+    for a in addon_items or ():
+        if isinstance(a, dict) and isinstance(a.get("id"), str):
+            addon.setdefault(a["id"], a.get("pack") or "addon pack")
+        elif isinstance(a, str):
+            addon.setdefault(a, "addon pack")
+    ench_map, clean, seen = _enchant_map(), [], set()
     for pick in picks:
         if not isinstance(pick, dict):
             raise MinecraftError("Bad item entry; nothing was changed")
-        iid = str(pick.get("id", "")).strip().lower()
-        if iid.startswith("minecraft:"):
-            iid = iid[len("minecraft:"):]
-        if iid not in catalog:
-            raise MinecraftError("Unknown Bedrock item: %s; nothing was changed" % iid)
-        count = int(pick.get("count", 1))
-        if not 1 <= count <= 64:
-            raise MinecraftError("Count for %s must be 1-64; nothing was changed" % iid)
+        raw = str(pick.get("id", "")).strip()
+        if raw in addon:
+            full, display, cap = raw, raw, 64
+        else:
+            iid = raw.lower()
+            iid = iid[10:] if iid.startswith("minecraft:") else iid
+            if iid not in catalog:
+                raise MinecraftError(
+                    "Item %r is not a verified vanilla id and no pack in "
+                    "this world declares it; nothing was changed" % raw)
+            full, display = "minecraft:" + iid, catalog[iid]["name"]
+            cap = catalog[iid]["maxStack"] if explicit_only else 64
+        count = pick.get("count", 1)
+        if isinstance(count, bool) or not isinstance(count, int) \
+                or not 1 <= count <= cap:
+            raise MinecraftError("Count for %s must be 1-%d; nothing was "
+                                 "changed" % (full, cap))
         slot = pick.get("slot", "auto")
+        if explicit_only and slot == "auto":
+            raise MinecraftError("Custom preset slots must be exact slots; "
+                                 "nothing was changed")
         if slot != "auto" and slot != "offhand" and slot not in _ARMOR_SLOTS:
-            slot = int(slot)
-            if not 0 <= slot <= 35:
-                raise MinecraftError("Slot must be auto, 0-35, armor or offhand; "
+            if isinstance(slot, bool) or not isinstance(slot, int) \
+                    or not 0 <= slot <= 35:
+                raise MinecraftError("Slot must be 0-35, armor or offhand; "
                                      "nothing was changed")
+        if slot != "auto":
+            if slot in seen:
+                raise MinecraftError("Slot %s was picked twice; nothing "
+                                     "was changed" % slot)
+            seen.add(slot)
         ench = []
         for e in (pick.get("enchants") or []):
             name = str(e.get("name", "")).strip().lower()
             if name not in ench_map:
                 raise MinecraftError("Unknown enchantment: %s; nothing was changed" % name)
             lvl = int(e.get("level", 1))
-            cap = ENCHANT_CAPS.get(name)
             if lvl < 1 or lvl > 10:
                 raise MinecraftError("%s level must be 1-10; nothing was changed" % name)
-            if False:
-                raise MinecraftError("%s %d is over the vanilla cap %d "
-                    "[experimental]; tick the experimental acknowledgement "
-                    "first. Nothing was changed" % (name, lvl, cap))
-            ench.append((name, lvl))
+            ench.append({"name": name, "level": lvl})
         damage = int(pick.get("damage", 0))
         if not 0 <= damage <= 32767:
             raise MinecraftError("Variant/data value out of range; nothing was changed")
-        clean.append((iid, count, slot, ench, damage))
+        clean.append({"id": full, "count": count, "slot": slot,
+                      "enchants": ench, "damage": damage, "_name": display})
+    return clean
+
+def apply_inventory_items(root, picks, experimental_ack=False, addon_items=()):
+    """Chosen items into exact/auto slots [experimental]. A chosen slot
+    replaces what is there; slots not picked are untouched. On Xbox
+    this runs on the LevelDB ~local_player (leveldb_player)."""
+    clean = validate_inventory_picks(picks, addon_items)
+    ench_map = _enchant_map()
     player = root.get("Player")
     if player is None or player.type != COMPOUND:
         return ["Inventory items skipped: player data is not in level.dat on "
-                "this world (it lives in LevelDB ~local_player; editing that "
-                "needs the native LevelDB route). Nothing was changed"]
+                "this world (it lives in LevelDB ~local_player). "
+                "Nothing was changed"]
     p = player.value
     def get_list(name):
         lst = p.get(name)
@@ -1979,40 +2017,37 @@ def apply_inventory_items(root, picks, experimental_ack=False):
         return lst.value[1]
     inv = get_list("Inventory")
     used = _occupied_slots(inv)
-    # validate auto capacity first so failure changes nothing
-    autos = sum(1 for _i, _c, s_, _e, _d in clean if s_ == "auto")
-    explicit = {s_ for _i, _c, s_, _e, _d in clean if isinstance(s_, int)}
-    free_after = [s_ for s_ in range(36) if s_ not in used and s_ not in explicit]
+    autos = sum(1 for q in clean if q["slot"] == "auto")
+    explicit = {q["slot"] for q in clean if isinstance(q["slot"], int)}
+    free_after = [x for x in range(36) if x not in used and x not in explicit]
     if autos > len(free_after):
         raise MinecraftError("Not enough free inventory slots (%d free, %d "
             "auto items); nothing was changed" % (len(free_after), autos))
-    def make(iid, count, slot, ench, damage=0):
-        item = {"Name": Tag(STRING, "minecraft:" + iid),
-                "Count": Tag(BYTE, count), "Damage": Tag(SHORT, damage),
+    def make(q, slot):
+        item = {"Name": Tag(STRING, q["id"]),
+                "Count": Tag(BYTE, q["count"]), "Damage": Tag(SHORT, q["damage"]),
                 "Slot": Tag(BYTE, slot), "WasPickedUp": Tag(BYTE, 0)}
-        if ench:
+        if q["enchants"]:
             item["tag"] = Tag(COMPOUND, {"ench": Tag(LIST, (COMPOUND, [
-                Tag(COMPOUND, {"id": Tag(SHORT, ench_map[n]),
-                               "lvl": Tag(SHORT, l)}) for n, l in ench]))})
+                Tag(COMPOUND, {"id": Tag(SHORT, ench_map[e["name"]]),
+                               "lvl": Tag(SHORT, e["level"])})
+                for e in q["enchants"]]))})
         return Tag(COMPOUND, item)
     labels = []
-    for iid, count, slot, ench, damage in clean:
-        name = catalog[iid]["name"]
-        suffix = (" [" + ", ".join("%s %d" % e for e in ench) + "]") if ench else ""
+    for q in clean:
+        slot = q["slot"]
+        suffix = (" [" + ", ".join("%s %d" % (e["name"], e["level"])
+                  for e in q["enchants"]) + "]") if q["enchants"] else ""
         if slot == "offhand" or slot in _ARMOR_SLOTS:
             lst = get_list("Offhand" if slot == "offhand" else "Armor")
             idx = 0 if slot == "offhand" else _ARMOR_SLOTS[slot]
-            lst[:] = [it for it in lst if not (it.type == COMPOUND and
-                        "Slot" in it.value and it.value["Slot"].value == idx)]
-            lst.append(make(iid, count, idx, ench, damage))
-            labels.append("%s x%d -> %s%s" % (name, count, slot, suffix))
+            _place_item(lst, idx, make(q, idx))
+            labels.append("%s x%d -> %s%s" % (q["_name"], q["count"], slot, suffix))
         else:
             if slot == "auto":
                 slot = free_after.pop(0)
-            inv[:] = [it for it in inv if not (it.type == COMPOUND and
-                        "Slot" in it.value and it.value["Slot"].value == slot)]
-            inv.append(make(iid, count, slot, ench, damage))
-            labels.append("%s x%d -> slot %d%s" % (name, count, slot, suffix))
+            _place_item(inv, slot, make(q, slot))
+            labels.append("%s x%d -> slot %d%s" % (q["_name"], q["count"], slot, suffix))
     return ["Inventory items added [experimental]: " + "; ".join(labels) +
             ". WARNING: inventory edits are an achievement grey area; "
             "backup + Send to Xbox confirmation still gate the send"]

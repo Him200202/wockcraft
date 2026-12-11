@@ -39,32 +39,27 @@ class Import1029Tests(unittest.TestCase):
         self.assertNotIn('| Name | Seed |', SEEDS)
 
     def test_all_import_options_one_place(self):
+        # 1.0.42: one description + one Import button + queue, link
+        # dropdown, custom seed, attached packs folded below.
         p = panel()
-        for hook in ('World import (.mcworld)', 'id="importFile"',
-                     'id="importPreview"',
-                     'Worlds — site links',
-                     'Crazy addons — guns, cars, mobs', 'id="packFile"',
-                     'id="packPreview"', 'Attached packs',
-                     'id="listPacks"',
-                     'Texture / resource packs — site links',
-                     'Addons / behavior packs — site links',
-                     'Structure import', 'id="structureFile"',
+        for hook in ('Worlds (.mcworld)', 'custom paintings', 'custom discs',
+                     'id="importBtn"', 'id="importFiles"', 'multiple',
+                     'id="importQueue"', 'id="importLinks"',
                      'Custom seed', 'id="customSeed"',
                      'id="copyCustomSeed"', 'id="applyCustomSeed"',
-                     'Seeded upload unavailable'):
+                     'Attached packs', 'id="attachedPacksFold"'):
             self.assertIn(hook, p, hook)
-        # File inputs exist exactly once, only on Import.
-        for i in ('importFile', 'packFile', 'structureFile', 'customSeed'):
+        self.assertEqual(p.count('<p>'), 1)   # one description only
+        for i in ('importFiles', 'customSeed'):
             self.assertEqual(HTML.count('id="%s"' % i), 1, i)
         worlds = HTML[HTML.index('id="downloadCard"'):]
-        worlds = worlds[:worlds.index('id="opsCard"')]  # 1.0.30: Download step
-        for gone in ('importFile', 'packFile', 'listPacks'):
+        worlds = worlds[:worlds.index('id="opsCard"')]
+        for gone in ('importFiles', 'attachedPacksFold'):
             self.assertNotIn(gone, worlds)
-        self.assertIn('level.dat diagnostic', worlds)  # not an import
+        self.assertIn('level.dat diagnostic', worlds)
         self.assertIn("STANDALONE_TABS=['import']", HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
-        # World-requiring imports stay gated.
-        self.assertGreaterEqual(p.count('data-requires-world'), 3)
+        self.assertIn('data-requires-world', p)
         self.assertIn('data-apply-seed', p)
 
     def test_verified_link_sections(self):
@@ -75,8 +70,6 @@ class Import1029Tests(unittest.TestCase):
                      'href="https://www.curseforge.com/minecraft/search?class=worlds&amp;page=2&amp;pageSize=20&amp;sortBy=relevancy"',
                      'href="https://www.curseforge.com/minecraft-bedrock/search?class=maps&amp;page=1&amp;pageSize=20&amp;sortBy=total+downloads"',
                      'href="https://mcpedl.com/category/maps/"',
-                     'plain Minecraft worlds section is Java',
-                     'only download listings labelled Bedrock Edition/.mcworld',
                      # Texture / resource packs (verified classes)
                      'href="https://www.curseforge.com/minecraft-bedrock/search?class=texture-packs&amp;page=1&amp;pageSize=50&amp;sortBy=latest+update"',
                      'href="https://mcpedl.com/category/texture-packs/"',
@@ -116,9 +109,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.41')
-        self.assertIn('v1.0.41', HTML)
-        self.assertIn('1.0.41', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
+        self.assertEqual(app.VERSION, '1.0.42')
+        self.assertIn('v1.0.42', HTML)
+        self.assertIn('1.0.42', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text())
 
 if __name__ == '__main__':

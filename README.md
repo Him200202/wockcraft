@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.41 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.42 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -820,3 +820,11 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 
 - "Pack manifest.json is not valid JSON" at Send: that message only came from parsing the uploaded archive (in-world manifests were already unwrapped and skipped on failure), and Professor's exact Arsenal file is strict-valid, so the live chosen file or a stray inner manifest was the trigger -- not proven which. Creator JSON Minecraft tolerates (comments, trailing commas, BOM/UTF-16, raw control characters) now parses and is normalised to strict JSON with the repair reported; a pack's inner manifest.json (e.g. dialogue/) is its file, not a second pack; genuinely broken JSON names the chosen file, the manifest inside it, and the line.
 - History/diagnostic parsing never blocks a valid attach or send: unreadable pack history is preserved untouched with a warning (superseding the 1.0.38 refusal), and send-time backfill is best-effort.
+
+## 1.0.42 additions
+
+- Import is one button: pick or drop worlds, addons/packs, structures, custom paintings (image) and custom discs (Ogg Vorbis) together; files are detected by content, queued as minimal rows (painting/disc slot, subpack, new vs replace only when needed), applied once, sent with the one Send to Xbox button. One description, links in a collapsed dropdown, custom seed and attached packs folded below.
+- Subpacks: manifest subpacks whose folder is really in the pack (Microsoft Learn, Building Sub-Packs) can be selected; the choice is written as "subpack": "<folder_name>" in the world binding, as on BDS (basalt-bds.com/docs/server/resource-packs/). Xbox honouring it is unproven until a world opens there.
+- Real player editing through Mojang LevelDB (~local_player, leveldb-mcpe built in CI, ctypes): download reads the real player/inventory, Player/Inventory edits (preset packages included) write only that key with the full db/ delta, other keys verified unchanged. No DLL says so plainly; no fake fallback. Mobs/chunks are not edited.
+- Give me items (vanilla + addon items, once per player, survival OK), experiments toggles for keys the world already carries, pack order up/down with overlap report (no winner claimed), duplicate world as a new container (never a replace; the copy becomes the open world), rename sync (level.dat + levelname.txt + cloud display name), custom world icon (JPEG from the UI canvas).
+- Unproven live until Professor opens a world on Xbox: the CI Windows LevelDB DLL compile, game acceptance of player edits, give pack, experiments, duplicate, subpack choice, reorder and icon.

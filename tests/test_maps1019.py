@@ -44,8 +44,8 @@ class MapMenuTests(unittest.TestCase):
         self.assertFalse(hasattr(app, 'catalog'))
         imp = HTML[HTML.index('id="panel-import"'):]
         imp = imp[:imp.index('</section>')]
-        self.assertIn('id="packFile"', imp)
-        self.assertIn('id="listPacks"', imp)
+        self.assertIn('id="importBtn"', imp)  # 1.0.42 one button
+        self.assertIn('id="attachedPacksFold"', imp)
         self.assertEqual(HTML.count(">Send to Xbox</button>"), 1)
 
 
@@ -93,8 +93,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.41")
-        self.assertIn("v1.0.41", HTML)
+        self.assertEqual(app.VERSION, "1.0.42")
+        self.assertIn("v1.0.42", HTML)
 
 
 if __name__ == '__main__':

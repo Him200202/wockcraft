@@ -45,12 +45,12 @@ class T(unittest.TestCase):
  def test_ui_clean_and_pack_never_skipped(self):
   self.assertIn('<details id="packDetails" hidden><summary>Details</summary>',HTML)
   self.assertIn('send-actions',HTML); self.assertIn('margin: 1rem 0 1.25rem',HTML)
-  self.assertIn("packFileKey()!==packAttachedKey",HTML)
-  self.assertNotIn("pendingKind!=='files'&&$('packFile')",HTML)
+  self.assertIn("IMPORT_QUEUE.some(q=>q.kind!=='error')",HTML)  # 1.0.42 queue
+  self.assertNotIn("pendingKind!=='files'&&IMPORT_QUEUE",HTML)
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.41'); self.assertIn('v1.0.41',HTML)
+  self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
   self.assertIn('## 1.0.40 additions',(ROOT/'README.md').read_text())
   for p in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.41',(ROOT/p).read_text())
+   self.assertIn('1.0.42',(ROOT/p).read_text())
 if __name__=='__main__': unittest.main()

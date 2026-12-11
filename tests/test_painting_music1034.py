@@ -179,11 +179,11 @@ class LibraryTests(unittest.TestCase):
         gone = moblab.list_attached_packs(bound_only)[0]
         self.assertNotIn('files', gone); self.assertNotIn('bytes', gone)
     def test_search_sort_hooks(self):
-        for x in ('id="packSearch"', 'id="packSort"', '<option value="name">Name</option>',
-                  '<option value="type">Type</option>', 'function renderPacks()',
-                  "addEventListener('input',renderPacks)",
-                  "addEventListener('change',renderPacks)",
-                  "typeof pk.files==='number'", 'No attached pack matches'):
+        # 1.0.42: binding order with up/down replaces search/sort.
+        for x in ('id="attachedPacksFold"', 'function renderPacks()',
+                  'data-pack-move', "typeof pk.files==='number'",
+                  '/api/packs/reorder', '/api/packs/conflicts',
+                  'Which pack wins is not verified'):
             self.assertIn(x, HTML)
 
 class ApiTests(unittest.TestCase):
@@ -216,7 +216,11 @@ class ApiTests(unittest.TestCase):
         src = (ROOT / 'engine/app.py').read_text()
         for route in ('/api/painting/preview', '/api/disc/preview',
                       '/api/settings-diagnostic'):
-            self.assertIn(route, src); self.assertIn(route, HTML)
+            self.assertIn(route, src)
+        # 1.0.42: the UI sends paintings/discs through the one queue.
+        for route in ('/api/import/detect', '/api/import/apply',
+                      '/api/settings-diagnostic'):
+            self.assertIn(route, HTML)
 
 class FakeStorage:
     """GET-only fake: any lock/upload/write attempt fails the test."""
@@ -266,26 +270,25 @@ class DiagnosticTests(unittest.TestCase):
 
 class UiVersionTests(unittest.TestCase):
     def test_ui(self):
-        for x in ('Custom painting', 'Custom disc music', 'Your own image only',
-                  'centre-cropped', 'at random', 'convert to Ogg Vorbis first',
-                  'Unproven on Xbox', "c.toBlob(ok,'image/png')",
-                  'img.naturalWidth-sw)/2', 'id="settingsDiagnostic"',
-                  'id="settingsReport"', 'id="copySettingsDiagnostic"',
-                  "['importFile','packFile','structureFile','paintingFile','discFile']",
-                  "['importPreview','packPreview','structurePreview','paintingPreview','discPreview']",
-                  'Download a world first, then attach it here',
-                  "pendingKind!=='files'"):  # pending send guard kept
+        # 1.0.42: paintings/discs live in the one Import queue, slot
+        # picker per row, one description, no per-type text blocks.
+        for x in ('custom paintings (an image)', 'custom discs (Ogg Vorbis .ogg)',
+                  "c.toBlob(ok,'image/png')", 'img.naturalWidth-sw)/2',
+                  'id="settingsDiagnostic"', 'id="settingsReport"',
+                  'id="copySettingsDiagnostic"', "q.kind==='painting'",
+                  "q.kind==='disc'", 'data-q-slot',
+                  "['importBtn','importApply']", "pendingKind!=='files'"):
             self.assertIn(x, HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
         self.assertNotIn('player.entity.json', HTML)
     def test_version_and_readme(self):
-        self.assertEqual(app.VERSION, '1.0.41'); self.assertIn('v1.0.41', HTML)
+        self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
         for path in ('desktop/WockcraftShell/Program.cs',
                      'desktop/WockcraftShell/WockcraftShell.csproj',
                      '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.41', (ROOT / path).read_text())
+            self.assertIn('1.0.42', (ROOT / path).read_text())
             self.assertNotIn('1.0.33', (ROOT / path).read_text())
-        self.assertIn('Tag v1.0.41', README)
+        self.assertIn('Tag v1.0.42', README)
         self.assertIn('## 1.0.34 additions', README)
         self.assertIn('## 1.0.33 additions', README)  # history kept
         for x in ('Pack\n  Unlocker is NOT done', 'does not bypass a',

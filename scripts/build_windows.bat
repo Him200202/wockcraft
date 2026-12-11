@@ -2,19 +2,27 @@
 rem Builds build_out\dist\Wockcraft\Wockcraft.exe (engine). Needs: pip install pyinstaller
 cd /d "%~dp0.."
 set ROOT=%CD%
+rem 1.0.42: native Mojang LevelDB for ~local_player. CI builds it first
+rem (scripts\build_leveldb_mcpe.bat); a local build without it builds it
+rem here rather than shipping an engine whose Player tab refuses.
+if not exist "%ROOT%\build_out\leveldb\leveldb_mcpe.dll" (
+  call "%ROOT%\scripts\build_leveldb_mcpe.bat" || exit /b 1
+)
 python -m PyInstaller "%ROOT%\engine\main.py" --name Wockcraft --noconsole --onedir --noconfirm --clean ^
   --icon "%ROOT%\assets\icon.ico" ^
   --distpath "%ROOT%\build_out\dist" --workpath "%ROOT%\build_out\work" --specpath "%ROOT%\build_out" ^
   --paths "%ROOT%\engine" --paths "%ROOT%" ^
   --add-data "%ROOT%\ui;ui" ^
+  --add-binary "%ROOT%\build_out\leveldb\leveldb_mcpe.dll;." ^
+  --add-data "%ROOT%\licenses\LEVELDB-MCPE-LICENSE.txt;." --add-data "%ROOT%\licenses\ZLIB-LICENSE.txt;." ^
   --add-data "%ROOT%\engine\xbox_cloud\windows;engine/xbox_cloud/windows" --add-data "%ROOT%\NOTICE;." --add-data "%ROOT%\LICENSE;." --add-data "%ROOT%\CREDITS.md;." --add-data "%ROOT%\README.md;." --add-data "%ROOT%\WORLD-CATALOG.md;." --add-data "%ROOT%\ADDON-CATALOG.md;." --add-data "%ROOT%\SEEDS.md;." ^
-  --hidden-import app --hidden-import minecraft --hidden-import updater --hidden-import bootstrap --hidden-import ed25519 ^
-  --hidden-import engine.app --hidden-import engine.minecraft --hidden-import engine.updater ^
+  --hidden-import app --hidden-import minecraft --hidden-import updater --hidden-import bootstrap --hidden-import ed25519 --hidden-import leveldb_player ^
+  --hidden-import engine.app --hidden-import engine.minecraft --hidden-import engine.updater --hidden-import engine.leveldb_player ^
   --hidden-import xbox_cloud.discovery --hidden-import xbox_cloud.native_bridge --hidden-import xbox_cloud.storage --hidden-import xbox_cloud.transport ^
   --hidden-import engine.xbox_cloud.discovery --hidden-import engine.xbox_cloud.native_bridge
 rem Fail the build if runtime data did not land in _internal.
 if errorlevel 1 exit /b %errorlevel%
-for %%F in (SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_cloud\windows\native_storage_broker.ps1") do (
+for %%F in (leveldb_mcpe.dll LEVELDB-MCPE-LICENSE.txt ZLIB-LICENSE.txt SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_cloud\windows\native_storage_broker.ps1") do (
   if not exist "%ROOT%\build_out\dist\Wockcraft\_internal\%%~F" (
     echo BUILD FAILED: bundled data missing: _internal\%%~F
     exit /b 1
@@ -27,4 +35,4 @@ if not "%MAPS%"=="0" (
   echo BUILD FAILED: %MAPS% map pictures bundled, expected 0
   exit /b 1
 )
-echo Bundled data checked: SEEDS.md, ui, 0 map pictures, Xbox broker.
+echo Bundled data checked: leveldb_mcpe.dll + licences, SEEDS.md, ui, 0 map pictures, Xbox broker.

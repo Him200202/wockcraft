@@ -86,9 +86,9 @@ class T(unittest.TestCase):
   moblab.pack_usage_notes(files)        # no raise
   self.assertIn('history backfill skipped',(ROOT/'engine/app.py').read_text())
  def test_ui_sends_pack_name_and_version(self):
-  self.assertIn('pack_name:f.name',HTML)
-  self.assertEqual(app.VERSION,'1.0.41');self.assertIn('v1.0.41',HTML)
+  self.assertIn('{name:f.name,data:',HTML)  # 1.0.42 queue sends the name
+  self.assertEqual(app.VERSION,'1.0.42');self.assertIn('v1.0.42',HTML)
   self.assertIn('## 1.0.41 additions',(ROOT/'README.md').read_text())
   for p in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.41',(ROOT/p).read_text())
+   self.assertIn('1.0.42',(ROOT/p).read_text())
 if __name__=='__main__': unittest.main()

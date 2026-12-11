@@ -35,6 +35,6 @@ class T(unittest.TestCase):
         self.assertEqual(f.calls,[U(2)]); self.assertIn('diagnostic cap',r)
         self.assertIn('analysed',r)
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.41'); self.assertIn('v1.0.41',HTML)
+        self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
         self.assertIn('## 1.0.36 additions',(ROOT/'README.md').read_text())
 if __name__=='__main__': unittest.main()

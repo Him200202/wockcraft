@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.41'
+VERSION = '1.0.42'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -68,14 +68,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import minecraft, moblab, updater, worldtools
+    from . import leveldb_player, minecraft, moblab, packtools1042, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import minecraft, moblab, updater, worldtools
+    from engine import leveldb_player, minecraft, moblab, packtools1042, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -188,7 +188,8 @@ def plain_error(e):
 def stamp():
     return datetime.now().astimezone().strftime('%Y-%m-%d_%H-%M-%S_%f')
 
-def set_pending_send(kind, label, import_world=False):
+def set_pending_send(kind, label, import_world=False, new_world=False,
+                     duplicate=False, display_name=None):
     # Exactly one Send to Xbox button exists (Send back page); it sends
     # whatever was previewed last, tracked here server-side.
     # import_world marks raw .mcworld files (1.0.25): those are always
@@ -196,12 +197,21 @@ def set_pending_send(kind, label, import_world=False):
     # unlike world-derived edits, which keep their container layout.
     SESSION['pending_kind'] = kind
     SESSION['pending_import'] = bool(import_world)
+    # 1.0.42: a duplicate / new-world import must NEVER ride the
+    # replace path just because a world is downloaded. Its own flags
+    # branch to _send_import_new before the replacing check.
+    SESSION['pending_new'] = bool(new_world or duplicate)
+    SESSION['pending_duplicate'] = bool(duplicate)
+    SESSION['pending_display_name'] = display_name
     STATE['pendingSend'] = label
     STATE['pendingKind'] = kind
 
 def clear_pending_send():
     SESSION['pending_kind'] = None
     SESSION['pending_import'] = False
+    SESSION['pending_new'] = False
+    SESSION['pending_duplicate'] = False
+    SESSION['pending_display_name'] = None
     STATE['pendingSend'] = None
     STATE['pendingKind'] = None
 
@@ -851,7 +861,7 @@ def _store_downloaded_world(container_name, files, folder, manifest, record,
     clear_pending_send()
     SESSION.update(pending_files=None, import_files=None,
                    pending_seeded=None, edited=None, level_data_raw=None,
-                   previews={})
+                   import_queue={}, previews={})
     STATE['levelDiagnostic'] = None
     summary = dict(summary)
     summary['downloadId'] = uuid.uuid4().hex
@@ -924,6 +934,8 @@ def download_world(container_name):
             'diagnostic': minecraft.diagnostic_text(level_data)}
         raise
     summary['sizeBytes'] = sum(len(v) for v in files.values())
+    set_progress('Reading player…')
+    summary = _merge_leveldb_player(summary, files)
     summary['packReport'] = _downloaded_pack_report(files, manifest, unknown)
     log(summary['packReport']['text'])
     for fname, fdata in files.items():
@@ -938,10 +950,113 @@ def download_world(container_name):
     finish_progress('Download complete')
     return STATE['selected']
 
+def _merge_leveldb_player(summary, files):
+    """1.0.42: real LevelDB ~local_player into the download summary.
+    No DLL / no player / unreadable db says so plainly; a fake or
+    level.dat-invented player is never substituted."""
+    summary = dict(summary)
+    try:
+        player = leveldb_player.player_summary_or_unavailable(files)
+    except Exception as e:   # corruption etc.: exact detail, download lives
+        player = {'available': False, 'source': 'leveldb',
+                  'detail': plain_error(e)}
+    summary['leveldbPlayer'] = {k: player.get(k) for k in
+                                ('available', 'source', 'detail', 'keys',
+                                 'armor', 'offhand', 'enderChestInventory')
+                                if k in player}
+    summary['leveldb'] = leveldb_player.availability()
+    if player.get('available'):
+        summary['inventory'] = player['inventory']
+        current = dict(summary.get('current') or {})
+        current['player'] = player.get('player') or {}
+        if (player.get('player') or {}).get('abilities'):
+            current['abilities'] = player['player']['abilities']
+        summary['current'] = current
+    elif not (summary.get('inventory') or {}).get('available'):
+        detail = player.get('detail') or 'Player data unavailable.'
+        summary['inventory'] = {'available': False, 'occupied': None,
+                                'free': None, 'items': [], 'detail': detail}
+    return summary
+
+PLAYER_EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
+                    "armor_material", "gear_enchants", "abilities",
+                    "xp_level", "full_health", "full_hunger")
+
+def _expand_preset_package(options):
+    """minecraft.PRESET_PACKAGES expanded BEFORE the player split, so
+    a package's inventory/XP/abilities reach LevelDB, not level.dat.
+    Same merge rule as minecraft.apply_quick_options."""
+    options = dict(options or {})
+    if not options.get("preset_package"):
+        return options, None
+    pkg = minecraft.PRESET_PACKAGES.get(options["preset_package"])
+    if pkg is None:
+        raise ToolError("Unknown preset package: "
+                        + str(options["preset_package"]))
+    merged = {k: dict(v) if isinstance(v, dict) else v
+              for k, v in pkg["options"].items()}
+    for k, v in options.items():
+        if k == "preset_package":
+            continue
+        merged[k] = ({**merged[k], **v} if isinstance(v, dict)
+                     and isinstance(merged.get(k), dict) else v)
+    return merged, ("Preset package: " + pkg["label"]
+                    + (" [experimental]" if pkg.get("experimental") else ""))
+
 def preview_edit(options):
     if not SESSION.get('level_data'):
         raise ToolError('Download a world first.')
-    edited, changes = minecraft.apply_quick_options(SESSION['level_data'], options or {})
+    options, package_label = _expand_preset_package(options)
+    player_edits = {}
+    for key in PLAYER_EDIT_KEYS:
+        value = options.pop(key, None)
+        if value not in (None, False, '', {}, []):
+            player_edits[key] = value
+    # A pending pack/import is the base (never overwritten); a pending
+    # level.dat-only edit recompiles from the downloaded world.
+    chained = bool(SESSION.get('pending_kind') == 'files'
+                   and SESSION.get('pending_files'))
+    if chained:
+        base, import_world, _c = _attach_base()
+    else:
+        base, import_world = SESSION.get('files'), False
+    source = base['level.dat'] if base else SESSION['level_data']
+    try:
+        edited, changes = minecraft.apply_quick_options(source, options)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    if package_label:
+        changes = [package_label] + changes
+    if player_edits:
+        if not base:
+            raise ToolError('Download a world first. Nothing was changed.')
+        set_progress('Editing player…')
+        try:
+            result = leveldb_player.apply_player_edits(
+                dict(base, **{'level.dat': edited}), player_edits,
+                backup_confirmed=bool(STATE.get('backup')))
+        except minecraft.MinecraftError as e:
+            raise ToolError(str(e))
+        changes = changes + result['changes']
+        if result['changed'] or chained:
+            # db/ delta (changed + new + deleted) only fits the files
+            # path; omission there is deletion, as proven.
+            SESSION['pending_files'] = result['files']
+            SESSION['edited'] = edited
+            set_pending_send('files', 'World + player edit',
+                             import_world=import_world,
+                             new_world=bool(SESSION.get('pending_new')) if chained else False,
+                             duplicate=bool(SESSION.get('pending_duplicate')) if chained else False)
+            STATE.update(stage='send', changes=changes)
+            return changes
+    if chained:
+        SESSION['pending_files'] = dict(base, **{'level.dat': edited})
+        SESSION['edited'] = edited
+        set_pending_send('files', 'World edit', import_world=import_world,
+                         new_world=bool(SESSION.get('pending_new')),
+                         duplicate=bool(SESSION.get('pending_duplicate')))
+        STATE.update(stage='send', changes=changes)
+        return changes
     SESSION['edited'] = edited
     set_pending_send('edit', 'World edit')
     STATE.update(stage='send', changes=changes)
@@ -1292,6 +1407,19 @@ def send_import(confirmed):
         files = moblab.ensure_pack_histories(files)  # 1.0.40, see moblab
     except Exception as e:   # 1.0.41: history backfill never blocks a send
         log('pack history backfill skipped: %s' % e)
+    if SESSION.get('pending_new') or SESSION.get('pending_duplicate'):
+        # 1.0.42, BEFORE the replacing check: a duplicate (or a world
+        # import the user chose as new) creates a new container even
+        # while another world is downloaded. The original is untouched.
+        try:
+            files, encoded, sent_names = prepare_xbox_world_files(files)
+        except minecraft.MinecraftError as e:
+            raise ToolError(str(e))
+        note = ('Copy created on Xbox — the copy is now the open world. '
+                'The original was not touched.'
+                if SESSION.get('pending_duplicate') else None)
+        return _send_import_new(storage, files, encoded, embedded=True,
+                                atom_names=sent_names, note=note)
     replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
     is_import = bool(SESSION.get('pending_import')
                      or files is SESSION.get('import_files'))
@@ -1334,8 +1462,8 @@ def send_import(confirmed):
         except Exception:
             baseline = None
     if replacing:
-        display = None
-        if is_import:
+        display = SESSION.get('pending_display_name')
+        if is_import and not display:
             display = (minecraft.world_summary(files['level.dat'])
                        .get('levelName') or None)
         return _send_import_replace(storage, files, encoded,
@@ -1574,7 +1702,8 @@ def preview_moblab(body):
         changes = changes + ['Built on the pending send, so nothing '
                              'already previewed was overwritten.']
     SESSION['pending_files'] = new_files
-    set_pending_send('files', 'Mob Lab edit', import_world=import_world)
+    set_pending_send('files', 'Mob Lab edit', import_world=import_world,
+                     **_pending_flags(chained))
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'files': len(new_files)}
 
@@ -1684,8 +1813,13 @@ def restore_preview(name):
     STATE.update(stage='send', changes=['Restore backup ' + safe])
     return {'changes': STATE['changes'], 'files': len(files)}
 
+def _current_files():
+    if SESSION.get('pending_kind') == 'files' and SESSION.get('pending_files'):
+        return SESSION['pending_files']
+    return SESSION.get('files')
+
 def list_packs():
-    files = SESSION.get('files')
+    files = _current_files()
     if not files:
         raise ToolError('Download a world first.')
     try:
@@ -1696,18 +1830,15 @@ def list_packs():
         raise ToolError(str(e))
 
 def remove_pack_preview(body):
-    files = SESSION.get('files')
-    if not files:
-        raise ToolError('Download a world first.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; pack removal refused.')
+    files, import_world, chained = _attach_base()
+    flags = _pending_flags(chained)
     try:
         new_files, changes = moblab.remove_pack(
             files, body.get('kind', ''), body.get('pack_id', ''))
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = new_files
-    set_pending_send('files', 'Pack removal')
+    set_pending_send('files', 'Pack removal', import_world=import_world, **flags)
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'packs': moblab.list_attached_packs(new_files)}
 
@@ -1715,11 +1846,7 @@ def preview_structure(body):
     if False:
         raise ToolError('Structure import is [experimental]; tick the '
                         'experimental acknowledgement first. Nothing was uploaded.')
-    files = SESSION.get('files')
-    if not files:
-        raise ToolError('Download a world first.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; structure import refused.')
+    files, import_world, chained = _attach_base()
     try:
         raw = base64.b64decode(body.get('data', ''), validate=True)
     except Exception:
@@ -1730,7 +1857,8 @@ def preview_structure(body):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = new_files
-    set_pending_send('files', 'Structure import')
+    set_pending_send('files', 'Structure import', import_world=import_world,
+                     **_pending_flags(chained))
     STATE.update(stage='send', changes=changes)
     return {'changes': changes}
 
@@ -1750,6 +1878,16 @@ def _attach_base():
         return dict(files, **{'level.dat': SESSION['edited']}), False, True
     return files, False, False
 
+def _pending_flags(chained):
+    """New/duplicate/display flags survive chaining onto pending
+    files, so attaching a pack to a duplicate can never turn it back
+    into a replace. Read BEFORE set_pending_send."""
+    if not chained:
+        return {}
+    return {'new_world': bool(SESSION.get('pending_new')),
+            'duplicate': bool(SESSION.get('pending_duplicate')),
+            'display_name': SESSION.get('pending_display_name')}
+
 def _preview_custom_pack(body, attach, label, what):
     base, import_world, chained = _attach_base()
     try:
@@ -1764,7 +1902,8 @@ def _preview_custom_pack(body, attach, label, what):
         changes = changes + ['Built on the pending send, so nothing '
                              'already previewed was overwritten.']
     SESSION['pending_files'] = new_files
-    set_pending_send('files', label, import_world=import_world)
+    set_pending_send('files', label, import_world=import_world,
+                     **_pending_flags(chained))
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'files': len(new_files)}
 
@@ -1775,6 +1914,263 @@ def preview_painting(body):
 def preview_disc(body):
     return _preview_custom_pack(body, moblab.attach_custom_disc,
                                 'Custom disc music', 'Disc music')
+
+# ------------------------------------------------- 1.0.42 tools + import
+def _b64(value, what='File'):
+    try:
+        raw = base64.b64decode(value or '', validate=True)
+    except Exception:
+        raise ToolError(what + ' could not be read. Nothing was uploaded.')
+    if len(raw) > 200 * 1024 * 1024:
+        raise ToolError(what + ' is over 200 MB. Nothing was uploaded.')
+    return raw
+
+def _files_preview(label, make, display_name=None):
+    """One chaining shape: _attach_base() -> (files, changes) ->
+    pending 'files'. Flags survive; nothing sends here."""
+    base, import_world, chained = _attach_base()
+    flags = _pending_flags(chained)
+    if display_name:
+        flags['display_name'] = display_name
+    try:
+        new_files, changes = make(base)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    if chained:
+        changes = changes + ['Built on the pending send, so nothing '
+                             'already previewed was overwritten.']
+    SESSION['pending_files'] = new_files
+    set_pending_send('files', label, import_world=import_world, **flags)
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'files': len(new_files)}
+
+def _need_files():
+    files = _current_files()
+    if not files:
+        raise ToolError('Download a world first.')
+    return files
+
+def addon_items():
+    return {'items': packtools1042.list_addon_items(_need_files())}
+
+def experiments():
+    try:
+        return packtools1042.list_experiments(_need_files())
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+
+def pack_conflicts():
+    return packtools1042.pack_conflict_report(_need_files())
+
+def preview_give_items(body):
+    return _files_preview('Give me items', lambda base:
+                          packtools1042.attach_give_items(
+                              base, body.get('picks') or []))
+
+def preview_experiments(body):
+    return _files_preview('Experiments', lambda base:
+                          packtools1042.apply_experiments(
+                              base, body.get('flips') or {}))
+
+def preview_reorder(body):
+    out = _files_preview('Pack order', lambda base:
+                         packtools1042.reorder_packs(
+                             base, body.get('kind', ''),
+                             body.get('pack_ids') or []))
+    out['packs'] = moblab.list_attached_packs(SESSION['pending_files'])
+    return out
+
+def preview_rename(body):
+    name = str(body.get('name') or '').strip()
+    return _files_preview('Rename world', lambda base:
+                          packtools1042.rename_world(base, name),
+                          display_name=name or None)
+
+def preview_icon(body):
+    raw = _b64(body.get('data'), 'World icon')
+    return _files_preview('Custom world icon', lambda base:
+                          packtools1042.set_world_icon(base, raw))
+
+def preview_duplicate(body):
+    base, _import, chained = _attach_base()
+    try:
+        result = packtools1042.duplicate_world_files(
+            base, str(body.get('name') or '').strip() or None)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    changes = result['changes'] + [
+        'Send to Xbox creates the copy as a new world; the original '
+        'is not touched, and the copy is then the open world.']
+    SESSION['pending_files'] = result['files']
+    SESSION['import_files'] = None
+    set_pending_send('files', 'Duplicate world', import_world=True,
+                     duplicate=True)
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'displayName': result['displayName'],
+            'files': len(result['files'])}
+
+_IMAGE_MAGIC = ((b'\x89PNG\r\n\x1a\n', 'PNG'), (b'\xff\xd8\xff', 'JPEG'),
+                (b'GIF8', 'GIF'), (b'BM', 'BMP'))
+
+def _is_structure(data):
+    try:
+        r = minecraft._Reader(data)
+        if r.u8() != minecraft.COMPOUND:
+            return False
+        r.string()
+        root = minecraft._read_payload(r, minecraft.COMPOUND)
+        return r.i == len(data) and bool(
+            {'format_version', 'size', 'structure'} & set(root))
+    except Exception:
+        return False
+
+def detect_import(name, data):
+    """Type by CONTENT, never extension alone. Returns the queue-row
+    meta; raises ToolError with the plain reason when unknown."""
+    data = bytes(data or b'')
+    if not data:
+        raise ToolError('That file is empty.')
+    if data[:4] in (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08'):
+        import io, zipfile
+        try:
+            names = [i.filename.replace('\\', '/')
+                     for i in zipfile.ZipFile(io.BytesIO(data)).infolist()
+                     if not i.is_dir()]
+        except Exception:
+            raise ToolError('That zip could not be opened.')
+        if any(n == 'level.dat' or n.endswith('/level.dat') for n in names):
+            files = minecraft.read_mcworld(data)   # validates world
+            summary = minecraft.world_summary(files['level.dat'])
+            return {'kind': 'world', 'label': 'World',
+                    'detail': str(summary.get('levelName') or 'World'),
+                    'files': len(files)}
+        packs = moblab.read_pack(data, name)       # nested archives too
+        kinds = sorted({p['kind'] for p in packs})
+        return {'kind': 'pack',
+                'label': 'Addon' if len(packs) > 1 else
+                         kinds[0].capitalize() + ' pack',
+                'detail': ' + '.join(p['name'] for p in packs),
+                'packs': [{'uuid': p['uuid'], 'name': p['name'],
+                           'kind': p['kind'], 'files': len(p['files']),
+                           'subpacks': p.get('subpacks') or []}
+                          for p in packs]}
+    if data.startswith(b'OggS'):
+        moblab.validate_disc_ogg(moblab.DISC_SLOTS[0], data)
+        return {'kind': 'disc', 'label': 'Custom disc', 'detail': 'Ogg Vorbis'}
+    if any(data.startswith(m) for m, _n in _IMAGE_MAGIC) or (
+            data[:4] == b'RIFF' and data[8:12] == b'WEBP'):
+        return {'kind': 'painting', 'label': 'Custom painting',
+                'detail': 'Image'}
+    if _is_structure(data):
+        return {'kind': 'structure', 'label': 'Structure',
+                'detail': '.mcstructure'}
+    raise ToolError('Not a world, pack, structure, image or Ogg Vorbis '
+                    'disc file Wockcraft can read.')
+
+def preview_import_queue(body):
+    """Detect + stage each chosen file server-side (bytes are sent
+    once). A bad file is an error row, never a queue blocker."""
+    queue = SESSION.setdefault('import_queue', {})
+    rows = []
+    for item in body.get('files') or []:
+        name = str((item or {}).get('name') or 'file')[:200]
+        try:
+            raw = _b64((item or {}).get('data'), name)
+            meta = detect_import(name, raw)
+        except Exception as e:
+            rows.append({'name': name, 'kind': 'error', 'label': 'Cannot use',
+                         'detail': plain_error(e)})
+            continue
+        token = uuid.uuid4().hex
+        queue[token] = {'name': name, 'data': raw, 'kind': meta['kind']}
+        rows.append(dict(meta, id=token, name=name, bytes=len(raw)))
+    return {'items': rows}
+
+def apply_import_queue(body):
+    """One apply for the whole queue. At most one world (the rest
+    attach to it); otherwise everything chains onto the downloaded /
+    pending world. One pending send, one Send to Xbox."""
+    items = body.get('items') or []
+    queue = SESSION.get('import_queue') or {}
+    staged = []
+    for item in items:
+        entry = queue.get(str((item or {}).get('id') or ''))
+        if entry is None:
+            raise ToolError('A queued file is no longer staged; choose '
+                            'it again. Nothing was changed.')
+        staged.append((entry, item))
+    if not staged:
+        raise ToolError('Choose at least one file first. Nothing was changed.')
+    worlds = [(e, i) for e, i in staged if e['kind'] == 'world']
+    if len(worlds) > 1:
+        raise ToolError('One world at a time; remove the extra world. '
+                        'Nothing was changed.')
+    changes, flags, import_world = [], {}, False
+    if worlds:
+        entry, item = worlds[0]
+        try:
+            files = minecraft.read_mcworld(entry['data'])
+        except minecraft.MinecraftError as e:
+            raise ToolError(str(e))
+        import_world = True
+        replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
+        mode = item.get('world_mode') or ('replace' if replacing else 'new')
+        if mode not in ('new', 'replace'):
+            raise ToolError('World must be new or replace. Nothing was changed.')
+        if mode == 'replace' and not replacing:
+            raise ToolError('No downloaded world to replace; send it as '
+                            'a new world. Nothing was changed.')
+        if mode == 'new':
+            flags['new_world'] = True
+        changes.append('World %s: %d files, %s.' % (
+            entry['name'], len(files),
+            'sent as a new world' if mode == 'new'
+            else 'replaces the downloaded world (backup already made)'))
+    else:
+        files, import_world, chained = _attach_base()
+        flags = _pending_flags(chained)
+        if chained:
+            changes.append('Built on the pending send, so nothing already '
+                           'previewed was overwritten.')
+    try:
+        for entry, item in staged:
+            kind = entry['kind']
+            if kind == 'world':
+                continue
+            if kind == 'pack':
+                picks = item.get('subpacks') or {}
+                packs = moblab.read_pack(entry['data'], entry['name'])
+                for pack in packs:
+                    chosen = picks.get(pack['uuid'])
+                    if chosen:
+                        pack['subpack'] = str(chosen)
+                files, c = moblab.attach_packs(files, packs)
+            elif kind == 'painting':
+                # The UI canvas centre-crops to the slot's official
+                # size and sends that PNG; the engine re-checks it.
+                raw = _b64(item.get('data'), entry['name']) \
+                    if item.get('data') else entry['data']
+                files, c = moblab.attach_custom_painting(
+                    files, str(item.get('slot') or ''), raw)
+            elif kind == 'disc':
+                files, c = moblab.attach_custom_disc(
+                    files, str(item.get('slot') or ''), entry['data'])
+            elif kind == 'structure':
+                files, c = worldtools.import_structure(
+                    files, entry['data'], entry['name'])
+            else:
+                raise ToolError('Unknown queued file. Nothing was changed.')
+            changes += c
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    for _e, item in staged:
+        queue.pop(str(item.get('id')), None)
+    SESSION['pending_files'] = files
+    SESSION['import_files'] = files if worlds else SESSION.get('import_files')
+    set_pending_send('files', 'Import', import_world=import_world, **flags)
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'files': len(files)}
+
 
 def send_pending(confirmed, options=None):
     """The single Send to Xbox button: sends the last previewed edit,
@@ -1942,6 +2338,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, settings_diagnostic())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path in ('/api/addon-items', '/api/experiments', '/api/packs/conflicts'):
+            try:
+                return self._send(200, {'/api/addon-items': addon_items,
+                                        '/api/experiments': experiments,
+                                        '/api/packs/conflicts': pack_conflicts}[path]())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/state':
             return self._send(200, public_state())
         if path == '/api/progress':
@@ -1981,6 +2384,14 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/disc/preview': result = preview_disc(body)
                 elif path == '/api/structure/preview': result = preview_structure(body)
                 elif path == '/api/structure/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/import/detect': result = preview_import_queue(body)
+                elif path == '/api/import/apply': result = apply_import_queue(body)
+                elif path == '/api/give-items': result = preview_give_items(body)
+                elif path == '/api/experiments': result = preview_experiments(body)
+                elif path == '/api/packs/reorder': result = preview_reorder(body)
+                elif path == '/api/world/rename': result = preview_rename(body)
+                elif path == '/api/world/icon': result = preview_icon(body)
+                elif path == '/api/world/duplicate': result = preview_duplicate(body)
                 elif path == '/api/backups/schedule': result = set_backup_schedule(body.get('minutes', 0))
                 elif path == '/api/backups/snapshot': result = snapshot_backup()
                 elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''))

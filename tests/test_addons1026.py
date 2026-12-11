@@ -193,17 +193,19 @@ class HonestyTests(unittest.TestCase):
         self.assertNotIn('eligibleLikely', minecraft.achievement_status({}))
     def test_maps_and_ui(self):
         self.assertFalse(hasattr(app, 'seeds_catalog'))  # 1.0.29
-        for x in ('Crazy addons — guns, cars, mobs', "Skin packs don't work on Xbox",
+        # 1.0.42: one Import description, minimal link dropdown; the
+        # engine still refuses non-Bedrock files by content.
+        for x in ('addons and packs (.mcaddon, .mcpack, .zip)',
+                  'skin packs don&rsquo;t work on Xbox',
                   'Not in level.dat', 'clearStaleEdits',
                   'inventoryStatus', 'https://www.minecraftmaps.com/search',
-                  'only download listings labelled Bedrock Edition/.mcworld',
-                  'Seeded upload unavailable', 'id="panel-import"'):
+                  'id="importLinks"', 'id="panel-import"'):
             self.assertIn(x, HTML)
         self.assertNotIn('computed biome render', HTML)
         self.assertNotIn('minecraftmaps.com/images', HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.41'); self.assertIn('v1.0.41', HTML)
+        self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
 
 if __name__ == '__main__':
     unittest.main()

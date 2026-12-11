@@ -1,1 +1,7 @@
-# Wockcraft engine is stdlib-only.
+# Wockcraft engine is stdlib-only Python.
+# 1.0.42: the one native piece is leveldb_mcpe.dll, built in CI from
+# leveldb-mcpe (BSD-3-Clause) + zlib by scripts/build_leveldb_mcpe.bat
+# and called through ctypes. It is deliberately NOT a pip dependency:
+# amulet-leveldb's current wheels are CPython 3.14 only and its Amulet
+# Team License is noncommercial/noncompete, which this GPL-3.0 editor
+# cannot bundle. See CREDITS.md and engine/leveldb_player.py.

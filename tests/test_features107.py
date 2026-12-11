@@ -177,13 +177,13 @@ class Ui107Tests(unittest.TestCase):
     def test_ui_hooks_and_version(self):
         root = Path(__file__).resolve().parent.parent
         html = (root / 'ui/index.html').read_text()
-        for hook in ('preset_package', 'packFile', 'listPacks',
+        for hook in ('preset_package', 'importBtn', 'attachedPacksFold',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
-                     'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.41'):
+                     'template_unlock', 'importQueue',
+                     'backupSchedule', 'v1.0.42'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.41')
+        self.assertEqual(app.VERSION, '1.0.42')
 
 if __name__ == '__main__':
     unittest.main()

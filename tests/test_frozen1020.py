@@ -101,18 +101,18 @@ class LayoutTests(unittest.TestCase):
 
     def test_import_order(self):
         p = self.panel()
-        order = [p.index(x) for x in ('id="importFile"', 'id="mapSites"',
-                                      'id="packFile"', 'id="textureSites"',
-                                      'id="addonSites"',
-                                      'id="structureFile"',
-                                      'id="customSeed"')]
+        # 1.0.42 exact: description+button+queue, links, seed, packs
+        order = [p.index(x) for x in ('id="importBtn"', 'id="importQueue"',
+                                      'id="importLinks"',
+                                      'id="customSeed"',
+                                      'id="attachedPacksFold"')]
         self.assertEqual(order, sorted(order))
         self.assertIn('$maps -ne 0', WF)
         self.assertIn('"%MAPS%"=="0"', BAT)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.41')
-        self.assertIn('v1.0.41', HTML)
+        self.assertEqual(app.VERSION, '1.0.42')
+        self.assertIn('v1.0.42', HTML)
 
 
 if __name__ == '__main__':

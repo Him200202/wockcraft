@@ -261,6 +261,24 @@ def _packs_in(raw, repairs=(), source=None):
                                 'normalised to strict JSON' % mpath)
         deps = [d for d in (manifest.get('dependencies') or [])
                 if isinstance(d, dict)]
+        # 1.0.42 subpacks. Manifest schema: Microsoft Learn, "Building
+        # Sub-Packs" (learn.microsoft.com/en-us/minecraft/creator/
+        # documents/buildingsubpacks) -- subpacks[] entries carry
+        # folder_name (folder under subpacks/) and name. Only entries
+        # whose folder is actually in the pack are offered.
+        subpacks = []
+        for sp in manifest.get('subpacks') or []:
+            if not isinstance(sp, dict):
+                continue
+            folder = sp.get('folder_name')
+            if (isinstance(folder, str) and folder
+                    and '/' not in folder and '\\' not in folder
+                    and folder not in ('.', '..')
+                    and any(n.startswith('subpacks/' + folder + '/')
+                            for n in files)
+                    and folder not in [x['folder_name'] for x in subpacks]):
+                subpacks.append({'folder_name': folder,
+                                 'name': str(sp.get('name') or folder)})
         mev = header.get('min_engine_version')
         packs.append({'kind': kind, 'name': str(header.get('name') or 'Pack'),
                       'header_name': header.get('name') if isinstance(header.get('name'), str) else None,
@@ -271,6 +289,7 @@ def _packs_in(raw, repairs=(), source=None):
                       'dependencies': deps,
                       'min_engine_version': mev if isinstance(mev, list) else None,
                       'module_types': sorted(str(t) for t in types),
+                      'subpacks': subpacks,
                       'repairs': pack_repairs, '_prefix': prefix})
     for path, text in repairs:
         # A repair with a path goes to the pack that owns that path
@@ -539,6 +558,12 @@ def attach_packs(world_files, packs, creator_notes=True):
     if not packs:
         raise MinecraftError('No packs to attach. Nothing was changed.')
     for pack in packs:
+        if pack.get('subpack') and pack['subpack'] not in [
+                x['folder_name'] for x in pack.get('subpacks') or []]:
+            raise MinecraftError(
+                'Subpack %r is not declared (with its folder) in %s; '
+                'refusing to guess. Nothing was changed.'
+                % (pack['subpack'], pack.get('name') or 'that pack'))
         if pack.get('kind') not in ('behavior', 'resource'):
             raise MinecraftError(SKIN_REFUSAL if pack.get('kind') == 'skin'
                                  else 'Unknown pack kind. Nothing was changed.')
@@ -596,8 +621,17 @@ def attach_packs(world_files, packs, creator_notes=True):
             files[dest + path] = data
         bind = ('world_behavior_packs.json' if pack['kind'] == 'behavior'
                 else 'world_resource_packs.json')
-        bindings[bind].append({'pack_id': pack.get('uuid_text') or pack['uuid'],
-                               'version': pack['version']})
+        entry = {'pack_id': pack.get('uuid_text') or pack['uuid'],
+                 'version': pack['version']}
+        if pack.get('subpack'):
+            # World binding field: "subpack": "<folder_name>" in
+            # world_resource_packs.json, as on BDS (documented at
+            # basalt-bds.com/docs/server/resource-packs/, "Name its
+            # folder_name as subpack in the world's list, as on BDS";
+            # Microsoft documents the manifest half only). Xbox
+            # honouring it is unproven until the world opens there.
+            entry['subpack'] = pack['subpack']
+        bindings[bind].append(entry)
         _upsert_history(histories, pack)
         label = ('%s %s pack: %s v%s — %d files in %s (folder name %d '
                  'characters, Xbox limit 10); detected: %s'
@@ -612,6 +646,11 @@ def attach_packs(world_files, packs, creator_notes=True):
             label += '; WARNING: manifest has no min_engine_version (Microsoft requires it for behavior/resource packs)'
         if pack.get('pack_scope') == 'global':
             label += '; WARNING: pack_scope is global, so Minecraft may not list it in a world'
+        if pack.get('subpack'):
+            label += '; subpack %s selected in the world binding [experimental]' % pack['subpack']
+        elif pack.get('subpacks'):
+            label += ('; %d subpacks in the pack, none selected (the game '
+                      'picks its default)' % len(pack['subpacks']))
         if pack.get('repairs'):
             label += '; repaired: ' + '; '.join(pack['repairs'])
         changes.append(label)
@@ -1068,11 +1107,12 @@ def list_attached_packs(files):
         if bind not in files:
             continue
         entries = _read_bindings(files, bind)
-        for e in entries:
+        for order, e in enumerate(entries):
             if isinstance(e, dict) and e.get('pack_id'):
                 folder, name = folders.get(str(e['pack_id']), (None, None))
                 pack = {'kind': kind, 'pack_id': str(e['pack_id']),
-                        'version': e.get('version'), 'name': name}
+                        'version': e.get('version'), 'name': name,
+                        'order': order, 'subpack': e.get('subpack')}
                 if folder:
                     owned = [data for fname, data in files.items()
                              if fname.startswith(folder)]

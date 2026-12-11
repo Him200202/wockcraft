@@ -32,6 +32,13 @@ Kapoulkine, under the MIT License, unmodified in ui/vendor/meshoptimizer with it
 either: the assets are read from the address the player sets.
 
 
+
+Wockcraft 1.0.42 also bundles leveldb_mcpe.dll, built from leveldb-mcpe (Mojang's fork of Google's LevelDB,
+Copyright (c) 2011 The LevelDB Authors) under the BSD-3-Clause licence, statically linked with zlib 1.3.1 by
+Jean-loup Gailly and Mark Adler under the zlib License. Both licence texts ship in the app
+(LEVELDB-MCPE-LICENSE.txt, ZLIB-LICENSE.txt); scripts/build_leveldb_mcpe.bat is the build, with its two patches
+documented there. Neither Google Inc. nor the LevelDB contributors endorse Wockcraft.
+
 ADDITIONAL TERMS (GNU General Public License version 3, section 7)
 
 These terms apply to the material NotHGM added to Save Garage, as permitted by section 7 of the licence, starting with

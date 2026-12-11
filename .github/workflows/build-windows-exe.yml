@@ -18,8 +18,8 @@
 #      background (random port + one-time token, 127.0.0.1 only); see
 #      desktop/WockcraftShell/README.md. The older engine-only folder is
 #      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
-#   5. Release: tag v1.0.41 (matching engine/app.py VERSION). The workflow
-#      also makes build_out/release/Wockcraft-1.0.41-windows-x64-app.zip
+#   5. Release: tag v1.0.42 (matching engine/app.py VERSION). The workflow
+#      also makes build_out/release/Wockcraft-1.0.42-windows-x64-app.zip
 #      (top folder Wockcraft/: shell + engine + _internal + build.json with
 #      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub
 #      Release. Installed Wockcraft builds self-update from THIS fork's
@@ -73,6 +73,25 @@ jobs:
       - name: Install dependencies + PyInstaller
         run: python -m pip install -r requirements.txt pyinstaller
 
+      # 1.0.42: native Mojang LevelDB (leveldb-mcpe, BSD-3-Clause, zlib
+      # static, static MSVC runtime) so the Player/Inventory tabs can
+      # read and write ~local_player. NOT amulet-leveldb: its current
+      # wheels are CPython 3.14 only and its Amulet Team License is
+      # noncommercial/noncompete, which this GPL-3.0 editor cannot
+      # bundle. CI Python stays 3.12 -- ctypes needs no wheel at all.
+      # The script fails the run if the DLL does not build or load.
+      - name: Build leveldb_mcpe.dll (native Mojang LevelDB)
+        run: scripts\build_leveldb_mcpe.bat
+
+      # Real round trip against the DLL just built: create a leveldb-mcpe
+      # database, write ~local_player, edit it, reopen, check the delta
+      # (deletions included) and the send manifest. A DLL that builds but
+      # cannot do this must not ship.
+      - name: Test the native LevelDB route
+        env:
+          WOCKCRAFT_LEVELDB_MCPE: ${{ github.workspace }}\build_out\leveldb\leveldb_mcpe.dll
+        run: python -m unittest tests.test_leveldb1042 -v
+
       - name: Build Wockcraft.exe (PyInstaller, onedir)
         run: scripts\build_windows.bat
 
@@ -82,7 +101,7 @@ jobs:
         shell: pwsh
         run: |
           $i = "build_out/dist/Wockcraft/_internal"
-          foreach ($f in @("SEEDS.md","ui/index.html","ui/art/wockcraft-banner.jpg","ui/art/icon.png","engine/xbox_cloud/windows/native_storage_broker.ps1","NOTICE","LICENSE")) {
+          foreach ($f in @("leveldb_mcpe.dll","LEVELDB-MCPE-LICENSE.txt","ZLIB-LICENSE.txt","SEEDS.md","ui/index.html","ui/art/wockcraft-banner.jpg","ui/art/icon.png","engine/xbox_cloud/windows/native_storage_broker.ps1","NOTICE","LICENSE")) {
             if (-not (Test-Path "$i/$f")) { throw "Bundled data missing: _internal/$f" }
           }
           $maps = if (Test-Path "$i/ui/art/maps") { (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count } else { 0 }
@@ -90,6 +109,9 @@ jobs:
           Write-Host "bundled: SEEDS.md, $maps map pictures, $items item icons"
           if ($maps -ne 0) { throw "$maps map pictures bundled, expected 0" }
           if ($items -lt 1) { throw "No item icons bundled" }
+          # _internal/leveldb_mcpe.dll is where engine/leveldb_player.py
+          # looks first in a frozen build (sys._MEIPASS).
+          Write-Host "bundled: _internal/leveldb_mcpe.dll ($((Get-Item "$i/leveldb_mcpe.dll").Length) bytes)"
 
       # Keep the engine-only folder aside first: package_windows_app.bat
       # renames the engine exe inside build_out\dist\Wockcraft, so copy it

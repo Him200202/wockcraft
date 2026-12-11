@@ -7,21 +7,18 @@ from engine import app
 HTML=(ROOT/'ui'/'index.html').read_text(encoding='utf-8')
 class T(unittest.TestCase):
  def test_pickers(self):
+  # 1.0.42: one multi-file Import input (opened by the Import button,
+  # no accept filter so content detection decides) + the world icon.
   inputs=re.findall(r'<input type="file"[^>]*>',HTML)
-  self.assertEqual(len(inputs),5)  # 1.0.34: + painting/disc
-  for i in inputs:
-   self.assertIn('class="wc-file"',i); self.assertNotIn('accept=',i); self.assertNotIn('disabled',i); self.assertNotIn('hidden',i)
-  for id in ('importFile','packFile','structureFile','paintingFile','discFile'): self.assertIn(f'id="{id}"',HTML)
-  # gate never disables them or check buttons
-  self.assertIn("if(el.type==='file'||['importPreview','packPreview','structurePreview','paintingPreview','discPreview'].includes(el.id)){el.disabled=false;return}",HTML)
+  self.assertEqual(len(inputs),2)
+  imp=[i for i in inputs if 'importFiles' in i][0]
+  self.assertIn('multiple',imp); self.assertNotIn('accept=',imp); self.assertNotIn('disabled',imp)
+  self.assertIn("if(el.type==='file'||['importBtn','importApply'].includes(el.id)){el.disabled=false;return}",HTML)
   self.assertIn('input.wc-file { pointer-events: auto !important',HTML)
   self.assertIn('::file-selector-button',HTML)
-  self.assertIn("showToast('Chosen: '+f.name",HTML)
-  self.assertIn('Download a world first, then attach it here',HTML)
-  self.assertIn('Download a world first, then check it here',HTML)
-  # upload handlers intact
-  for h in ('/api/import/preview','/api/moblab/preview','/api/structure/preview'): self.assertIn(h,HTML)
-  # shell does not block file dialogs
+  self.assertIn("files')+' queued.'",HTML)
+  self.assertIn("need a downloaded world",HTML)
+  for h in ('/api/import/detect','/api/import/apply'): self.assertIn(h,HTML)
   cs=(ROOT/'desktop/WockcraftShell/Program.cs').read_text()
   for bad in ('ScriptDialogOpening','FileDialog','IsWebMessageEnabled = false'): self.assertNotIn(bad,cs)
  def test_no_preview_or_warning(self):
@@ -32,7 +29,7 @@ class T(unittest.TestCase):
   self.assertIn('hasUnsavedEdits()||!pendingSendLabel',HTML)
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.41'); self.assertIn('v1.0.41',HTML)
-  self.assertIn('1.0.41',(ROOT/'desktop/WockcraftShell/Program.cs').read_text())
+  self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
+  self.assertIn('1.0.42',(ROOT/'desktop/WockcraftShell/Program.cs').read_text())
   self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text())
 if __name__=='__main__': unittest.main()

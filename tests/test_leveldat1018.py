@@ -213,10 +213,10 @@ class SeededWorldTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.23")
+        self.assertEqual(app.VERSION, "1.0.24")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.23", html)
+        self.assertIn("v1.0.24", html)
 
 
 if __name__ == "__main__":

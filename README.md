@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.23 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.24 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,17 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.24 additions
+
+- Import / seeded-world create fixed: CreateSavedGame no longer
+  sends `If-Match: *` (that requires an existing resource, so the
+  live service answered HTTP 412 / service code 2008). A new
+  container has no etag, so no If-Match header is sent at all;
+  endpoint and atom-list body are unchanged. A 409/412 at
+  CreateSavedGame now says Xbox refused to create the new world
+  and that no existing world was replaced -- never "download it
+  again". Live create still needs an on-device test.
 
 ## 1.0.23 additions
 

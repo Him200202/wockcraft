@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.23'
+VERSION = '1.0.24'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -154,6 +154,7 @@ XBOX_ERRORS = {
  'xbox_cloud_denied':'Xbox cloud storage refused this account. Check that it is the account that owns and plays Minecraft, then sign in again.',
  'xbox_cloud_not_found':'Xbox cloud storage has no Minecraft worlds for this account. Play Minecraft on the Xbox while online, save once, wait a minute for it to sync, then try again.',
  'xbox_cloud_changed':'The cloud world changed after you downloaded it. Download it again, redo your edits, then send.',
+ 'xbox_create_refused':'Xbox refused to create the new world. No existing world was replaced or changed, and nothing needs downloading again. Try the import again in a minute.',
  'xbox_service_busy':'Xbox cloud storage is busy or down right now. Wait a few minutes, then try again.',
  'xbox_network':'Wockcraft could not reach Xbox cloud storage. Check your internet connection, VPN or firewall, then try again.',
  'xbox_cloud_locked':'Another device is using this world right now. Close Minecraft on your Xbox (and any PC running it), wait a minute, then send again.',
@@ -771,7 +772,7 @@ def send_import(confirmed):
         its backup already made (the old behaviour);
       * no download: create a NEW container (fresh UUID + ',savedgame',
         display name = the imported world's LevelName) via
-        Storage.create (If-Match: *). That create step is unproven
+        Storage.create (no If-Match header -- a new container has no etag; If-Match: * got HTTP 412 live, 1.0.24). That create step is unproven
         against the live service -- if it refuses, the error surfaces
         plain-words and nothing is half-created: atoms upload first,
         the index create is the single commit point, and no existing

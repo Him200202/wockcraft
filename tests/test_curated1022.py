@@ -52,5 +52,5 @@ class CuratedTests(unittest.TestCase):
         e,_=parse_seeds("## Loot (1)\n| `42` | Bedrock | Ancient city cave | X |\n")
         self.assertEqual(len(e),1); self.assertTrue(e[0]['name'])
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.23'); self.assertIn('v1.0.23',HTML)
+        self.assertEqual(app.VERSION,'1.0.24'); self.assertIn('v1.0.24',HTML)
 if __name__=='__main__': unittest.main()

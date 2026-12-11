@@ -214,9 +214,13 @@ class Storage:
     def create(self, container, manifest):
         """Create a NEW saved-game container (1.0.17: standalone import).
 
-        Same PUT /savedgames/<name> endpoint as update(), but with
-        ``If-Match: *`` (create-if-absent) instead of an etag, since a
-        new container has no manifest or etag yet. The name must be a
+        Same PUT /savedgames/<name> endpoint and atom-list body as
+        update(), but with NO If-Match header at all: a new container
+        has no manifest or etag yet. (1.0.24: this sent ``If-Match: *``
+        before, but that requires an EXISTING resource, so the live
+        service answered HTTP 412 / service code 2008 -- it is not
+        create-if-absent semantics. Wockstar has no create operation
+        to copy; its only write is update() with the real etag.) The name must be a
         fresh ``<uuid>,savedgame`` the account does not already have.
         This is the one genuinely unproven step in standalone import:
         no public prior art creates a Minecraft container this way --
@@ -232,7 +236,7 @@ class Storage:
         wire = {"atoms": [{"name": a["name"], "atom": a["atom"].split(",")[0]} for a in atoms_of(manifest)]}
         return self.call("PUT", "/savedgames/" + quote(name, safe="") + "?" + query,
                          stage="CreateSavedGame", body=wire,
-                         extra={"If-Match": "*"}, expected=(200, 201, 204))
+                         expected=(200, 201, 204))
 
     def update(self, container, manifest, etag):
         from .common import now

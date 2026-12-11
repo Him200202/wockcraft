@@ -186,6 +186,12 @@ def classify(exc):
         status = m and m.group(1)
     if status and locked(exc, text, status):
         return 'xbox_cloud_locked', text
+    # 1.0.24: a 409/412 at CreateSavedGame is Xbox refusing to create a
+    # NEW world (standalone import / seeded world), not a downloaded
+    # world changing -- never tell the user to download anything again.
+    if str(status) in ('409', '412') and (getattr(exc, 'stage', None) == 'CreateSavedGame'
+                                          or text.startswith('CreateSavedGame:')):
+        return 'xbox_create_refused', text
     code = from_status(status) if status else None
     if code:
         return code, text

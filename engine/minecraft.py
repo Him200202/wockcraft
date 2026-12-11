@@ -910,6 +910,9 @@ def classify_content(data):
     opaque atom that is preserved byte-for-byte and never guess-written."""
     if not data:
         return None
+    unwrapped = unwrap_xbox_atom(data)   # 1.0.45: wrapped Xbox atoms
+    if unwrapped is not None:
+        data = unwrapped[1]
     if is_level_dat(data):
         return "level.dat"
     if data[:3] == b"\xff\xd8\xff":
@@ -2051,6 +2054,69 @@ def apply_inventory_items(root, picks, experimental_ack=False, addon_items=()):
     return ["Inventory items added [experimental]: " + "; ".join(labels) +
             ". WARNING: inventory edits are an achievement grey area; "
             "backup + Send to Xbox confirmation still gate the send"]
+
+def apply_ender_chest(root, spec, addon_items=()):
+    """1.0.45: exact ender-chest slots (EnderChestInventory, 27 slots,
+    minecraft.wiki Bedrock entity format). ``spec`` is
+    {'items': [{id,count,slot}], 'clear': [slot, ...]}; slots named in
+    neither are untouched byte-for-byte. Same verified vanilla / exact
+    bound-addon validation and max stacks as the custom preset."""
+    spec = spec if isinstance(spec, dict) else {}
+    picks, clear = spec.get("items") or [], spec.get("clear") or []
+    if not picks and not clear:
+        raise MinecraftError("No ender chest changes chosen; nothing was changed")
+    if not isinstance(clear, list) or any(
+            isinstance(x, bool) or not isinstance(x, int)
+            or not 0 <= x <= 26 for x in clear) or len(set(clear)) != len(clear):
+        raise MinecraftError("Ender chest clear slots must be exact slots "
+                             "0-26, once each; nothing was changed")
+    clean = validate_inventory_picks(picks, addon_items,
+                                     explicit_only=True) if picks else []
+    if any(not isinstance(q["slot"], int) or q["slot"] > 26 for q in clean):
+        raise MinecraftError("Ender chest slots must be 0-26; nothing was changed")
+    if {q["slot"] for q in clean} & set(clear):
+        raise MinecraftError("An ender chest slot was both filled and "
+                             "cleared; nothing was changed")
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Ender chest skipped: player data is not in level.dat on "
+                "this world. Nothing was changed"]
+    p = player.value
+    lst = p.get("EnderChestInventory")
+    if lst is None:
+        lst = Tag(LIST, (COMPOUND, [])); p["EnderChestInventory"] = lst
+    if lst.type != LIST:
+        raise MinecraftError("Player EnderChestInventory has an unexpected "
+                             "type; nothing was changed")
+    if lst.value[1] and lst.value[0] != COMPOUND:
+        raise MinecraftError("Player EnderChestInventory is not a list of "
+                             "items; nothing was changed")
+    items = lst.value[1]
+    ench_map = _enchant_map()
+    labels = []
+    for slot in clear:
+        # A real Xbox player carries 27 entries, empty ones as this
+        # exact placeholder -- keep that shape, do not shrink the list.
+        _place_item(items, slot, Tag(COMPOUND, {
+            "Count": Tag(BYTE, 0), "Damage": Tag(SHORT, 0),
+            "Name": Tag(STRING, ""), "Slot": Tag(BYTE, slot),
+            "WasPickedUp": Tag(BYTE, 0)}))
+        labels.append("slot %d cleared" % slot)
+    for q in clean:
+        item = {"Name": Tag(STRING, q["id"]),
+                "Count": Tag(BYTE, q["count"]),
+                "Damage": Tag(SHORT, q["damage"]),
+                "Slot": Tag(BYTE, q["slot"]), "WasPickedUp": Tag(BYTE, 0)}
+        if q["enchants"]:
+            item["tag"] = Tag(COMPOUND, {"ench": Tag(LIST, (COMPOUND, [
+                Tag(COMPOUND, {"id": Tag(SHORT, ench_map[e["name"]]),
+                               "lvl": Tag(SHORT, e["level"])})
+                for e in q["enchants"]]))})
+        _place_item(items, q["slot"], Tag(COMPOUND, item))
+        labels.append("%s x%d -> slot %d" % (q["_name"], q["count"], q["slot"]))
+    p["EnderChestInventory"] = Tag(LIST, (COMPOUND, items))
+    return ["Ender chest [experimental]: " + "; ".join(labels) +
+            ". Backup + Send to Xbox confirmation still gate the send"]
 
 # ---- 1.0.11: survival player max stats ----
 PLAYER_ATTRIBUTES = {

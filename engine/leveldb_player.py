@@ -67,8 +67,11 @@ Safety rules (nothing fake, nothing guessed)
 
 What is NOT here: mobs/chunks.  Actor keys (``actorprefix*``) plus
 per-chunk ``digp*`` digests must stay consistent, and that needs its
-own burner-tested lane.  This module only ever writes
-``~local_player``; the other-key digest above proves it.
+own burner-tested lane.  This module only ever writes the one player
+key chosen (``~local_player`` by default; 1.0.45 also the real
+``player_*`` remote-player keys minecraft.wiki documents -- suffix
+depends on identity system/world version, so keys are read from the
+database, never constructed); the other-key digest proves it.
 """
 import ctypes
 import hashlib
@@ -91,6 +94,10 @@ MinecraftError = minecraft.MinecraftError
 Tag = minecraft.Tag
 
 LOCAL_PLAYER_KEY = b"~local_player"
+# 1.0.45: remote players are player_-prefixed keys (minecraft.wiki,
+# "Bedrock Edition level format"; player_server_* is one suffix form).
+# Printable ASCII only, so a key can round-trip through the UI JSON.
+_PLAYER_KEY = re.compile(rb"^(~local_player|player_[ -~]{1,200})$")
 BACKUP_REQUIRED = True
 NATIVE_ENV = "WOCKCRAFT_LEVELDB_MCPE"
 NATIVE_NAMES = ("leveldb_mcpe.dll", "libleveldb_mcpe.so",
@@ -497,16 +504,43 @@ def _lossless_or_refuse(raw, root_name, player):
             "does not understand. Refused; nothing was changed.")
 
 
-def _read_player_from(db):
-    raw = db.get(LOCAL_PLAYER_KEY)
+def player_key_bytes(key):
+    """A UI-supplied player key, or a plain refusal.  Existence is
+    still checked against the database itself before any read/write."""
+    if key in (None, "", "~local_player"):
+        return LOCAL_PLAYER_KEY
+    raw = str(key).encode("utf-8", "surrogateescape")
+    if not _PLAYER_KEY.match(raw):
+        raise LevelDBPlayerError(
+            "That is not a player key Wockcraft will touch. Nothing was "
+            "changed.")
+    return raw
+
+
+def _read_player_from(db, key=LOCAL_PLAYER_KEY):
+    raw = db.get(key)
     if raw is None:
         raise LevelDBPlayerError(
-            "This world's LevelDB has no ~local_player, so there is no "
-            "local player to edit (a world never opened in Minecraft "
-            "looks like this). Nothing was changed.")
+            ("This world's LevelDB has no ~local_player, so there is no "
+             "local player to edit (a world never opened in Minecraft "
+             "looks like this). Nothing was changed.")
+            if key == LOCAL_PLAYER_KEY else
+            "That player is not in this world's LevelDB any more. "
+            "Download the world again. Nothing was changed.")
     name, player = parse_player_nbt(raw)
     _lossless_or_refuse(raw, name, player)
     return raw, name, player
+
+
+def _player_name(player):
+    """A name only if the save really carries one.  Bedrock player NBT
+    normally has no gamertag at all, so this is usually None -- never
+    a name invented from the key.  CustomName is the entity tag
+    minecraft.wiki documents; an empty one is no name."""
+    t = player.get("CustomName")
+    if t is not None and t.type == minecraft.STRING and str(t.value).strip():
+        return str(t.value).strip()
+    return None
 
 
 # ----------------------------------------------------------------- reads
@@ -516,18 +550,18 @@ def _relabel(text):
     LevelDB compound, so their labels must not claim level.dat."""
     text = str(text)
     for old, new in (
-            ("(level.dat Player tag)", "(LevelDB ~local_player)"),
+            ("(level.dat Player tag)", "(LevelDB player)"),
             ("not in level.dat", "not in the LevelDB player"),
             ("XP points are not stored in level.dat",
              "XP points are not stored in the LevelDB player"),
             ("WARNING: unproven where Xbox player data lives in LevelDB; ",
-             "Written to LevelDB ~local_player [experimental, burner-test "
+             "Written to the LevelDB player [experimental, burner-test "
              "first]; ")):
         text = text.replace(old, new)
     return text
 
 
-def _summary(player):
+def _summary(player, key=LOCAL_PLAYER_KEY):
     root = {"Player": Tag(minecraft.COMPOUND, player)}
     inventory = minecraft.inventory_summary(root)
     inventory["detail"] = _relabel(inventory.get("detail") or "")
@@ -535,7 +569,9 @@ def _summary(player):
                if t.type in (minecraft.BYTE, minecraft.SHORT, minecraft.INT,
                              minecraft.LONG, minecraft.FLOAT,
                              minecraft.DOUBLE, minecraft.STRING)}
-    out = {"available": True, "source": "leveldb", "key": "~local_player",
+    out = {"available": True, "source": "leveldb",
+           "key": key.decode("utf-8", "surrogateescape"),
+           "local": key == LOCAL_PLAYER_KEY, "name": _player_name(player),
            "backupRequired": True, "inventory": inventory,
            "player": scalars, "tags": sorted(player)}
     for key in ("Pos", "Rotation", "Motion"):
@@ -568,7 +604,7 @@ def _summary(player):
     return out
 
 
-def read_player(files):
+def read_player(files, key=None):
     """Real LevelDB player summary, or a plain refusal.
 
     Returns {'available': True, 'source': 'leveldb', 'inventory':
@@ -577,16 +613,54 @@ def read_player(files):
     [{slot,name,count}], 'dbFiles': [...], 'keys': int, ...}.
     Opening LevelDB mutates the temp copy (log recovery); the caller's
     files are never touched and no delta is returned for a read."""
+    key = player_key_bytes(key)
     raw = raw_db_files(files)
     with tempfile.TemporaryDirectory(prefix="wockcraft-leveldb-") as tmp:
         db_path = _materialise(raw, tmp)
         with _NativeDB(db_path) as db:
-            _raw, _name, player = _read_player_from(db)
+            _raw, _name, player = _read_player_from(db, key)
             keys = sum(1 for _k, _v in db.items())
-        out = _summary(player)
+        out = _summary(player, key)
         out.update({"dbFiles": sorted(raw), "keys": keys,
                     "library": availability()["library"]})
         return out
+
+
+def read_players(files):
+    """1.0.45: every real player in the world, local first.
+
+    Keys come from the database (~local_player plus player_*); a
+    player_-prefixed value that is not a lossless player compound is
+    listed unavailable with the exact reason, never edited and never
+    silently dropped.  Names only where the NBT really carries one."""
+    raw = raw_db_files(files)
+    with tempfile.TemporaryDirectory(prefix="wockcraft-leveldb-") as tmp:
+        db_path = _materialise(raw, tmp)
+        with _NativeDB(db_path) as db:
+            found, keys = {}, 0
+            for k, v in db.items():
+                keys += 1
+                if _PLAYER_KEY.match(k):
+                    found[k] = v
+        players = []
+        for k in sorted(found, key=lambda x: (x != LOCAL_PLAYER_KEY, x)):
+            try:
+                name, player = parse_player_nbt(found[k])
+                _lossless_or_refuse(found[k], name, player)
+                ident = player.get("identifier")
+                if ident is not None and str(ident.value) != "minecraft:player":
+                    raise LevelDBPlayerError(
+                        "identifier is %s, not minecraft:player" % ident.value)
+                players.append(_summary(player, k))
+            except LevelDBPlayerError as e:
+                players.append({
+                    "available": False, "source": "leveldb",
+                    "key": k.decode("utf-8", "surrogateescape"),
+                    "local": k == LOCAL_PLAYER_KEY, "name": None,
+                    "detail": str(e)})
+        return {"players": players, "keys": keys,
+                "dbFiles": sorted(raw),
+                "library": availability()["library"]}
 
 
 def player_summary_or_unavailable(files):
@@ -605,7 +679,78 @@ def player_summary_or_unavailable(files):
 # ---------------------------------------------------------------- writes
 _EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
               "armor_material", "gear_enchants", "abilities", "xp_level",
-              "full_health", "full_hunger")
+              "full_health", "full_hunger", "ender_chest", "teleport")
+
+# 1.0.45 teleport (minecraft.wiki Bedrock entity format: Int
+# DimensionId, Float Pos/Motion, Float FallDistance; dimension ids
+# 0 Overworld / 1 Nether / 2 End from the chunk-key format).  Terrain
+# is NOT read, so no destination is claimed safe: Overworld is the
+# world's own level.dat spawn; the End is just above the vanilla
+# obsidian platform spot (100, 49, 0 -- the platform itself only
+# generates on portal entry, so a never-visited End may have nothing
+# under it); the Nether is the player's own Nether spawn when the save
+# records one (SpawnDimension 1), else world spawn X/Z divided by the
+# vanilla 8, Y 80.  The UI says this plainly; backup gates the send.
+TELEPORTS = {"overworld": 0, "nether": 1, "end": 2}
+
+
+def _world_spawn(files):
+    data = (files or {}).get("level.dat")
+    if not data:
+        raise LevelDBPlayerError(
+            "No level.dat, so no world spawn to teleport to. Nothing "
+            "was changed.")
+    _v, root = minecraft.parse_level_dat(data)
+    vals = [root.get(k) for k in ("SpawnX", "SpawnY", "SpawnZ")]
+    if any(t is None or not isinstance(t.value, (int, float)) for t in vals):
+        raise LevelDBPlayerError(
+            "level.dat has no SpawnX/SpawnY/SpawnZ, so there is no real "
+            "world spawn to teleport to. Nothing was changed.")
+    return [float(t.value) for t in vals]
+
+
+def _apply_teleport(player, where, spawn):
+    where = str(where or "").lower()
+    if where not in TELEPORTS:
+        raise LevelDBPlayerError(
+            "Teleport must be overworld, nether or end. Nothing was changed.")
+    if "DimensionId" not in player or "Pos" not in player:
+        raise LevelDBPlayerError(
+            "This player has no DimensionId/Pos in the save, so Wockcraft "
+            "will not invent them. Nothing was changed.")
+    sx, sy, sz = spawn
+    if where == "overworld":
+        pos, note = [sx + 0.5, sy, sz + 0.5], "world spawn"
+    elif where == "end":
+        pos = [100.5, 52.0, 0.5]
+        note = ("vanilla End platform spot; the platform only generates "
+                "on portal entry, so a never-visited End may have nothing "
+                "under it")
+    else:
+        dim = player.get("SpawnDimension")
+        own = [player.get(k) for k in ("SpawnX", "SpawnY", "SpawnZ")]
+        if (dim is not None and dim.value == 1
+                and all(t is not None and isinstance(t.value, (int, float))
+                        for t in own)):
+            pos = [float(own[0].value) + 0.5, float(own[1].value),
+                   float(own[2].value) + 0.5]
+            note = "this player's recorded Nether spawn"
+        else:
+            pos = [sx / 8.0 + 0.5, 80.0, sz / 8.0 + 0.5]
+            note = ("world spawn X/Z divided by 8, Y 80; terrain is not "
+                    "checked, so it can be inside netherrack or over lava")
+    player["DimensionId"] = Tag(minecraft.INT, TELEPORTS[where])
+    player["Pos"] = Tag(minecraft.LIST, (minecraft.FLOAT,
+                        [Tag(minecraft.FLOAT, float(v)) for v in pos]))
+    if "Motion" in player:
+        player["Motion"] = Tag(minecraft.LIST, (minecraft.FLOAT,
+                           [Tag(minecraft.FLOAT, 0.0)] * 3))
+    if "FallDistance" in player:
+        player["FallDistance"] = Tag(minecraft.FLOAT, 0.0)
+    return ["Teleport to %s [experimental]: DimensionId %d, Pos %s (%s). "
+            "Backup + Send to Xbox confirmation still gate the send"
+            % (where, TELEPORTS[where],
+               ", ".join("%g" % v for v in pos), note)]
 
 
 def _attribute(player, name):
@@ -684,7 +829,7 @@ def _apply_abilities(player, abilities):
             if labels else ["Abilities: nothing chosen"])
 
 
-def _apply_edits(player, edits, addon_items=()):
+def _apply_edits(player, edits, addon_items=(), spawn=None):
     """Apply the existing Player/Inventory edit shapes to the real
     compound.  Everything is applied in memory first, so a refusal
     anywhere means the database is never written."""
@@ -694,14 +839,14 @@ def _apply_edits(player, edits, addon_items=()):
             "Unknown LevelDB player edit(s): %s. Nothing was changed."
             % ", ".join(unknown))
     try:
-        return _apply_edits_inner(player, edits, addon_items)
+        return _apply_edits_inner(player, edits, addon_items, spawn)
     except LevelDBPlayerError:
         raise
     except MinecraftError as e:  # minecraft.py labels say level.dat
         raise LevelDBPlayerError(_relabel(str(e)))
 
 
-def _apply_edits_inner(player, edits, addon_items=()):
+def _apply_edits_inner(player, edits, addon_items=(), spawn=None):
     root = {"Player": Tag(minecraft.COMPOUND, player)}
     changes, stats = [], dict(edits.get("player_stats") or {})
     if edits.get("xp_level") is not None:
@@ -742,6 +887,15 @@ def _apply_edits_inner(player, edits, addon_items=()):
     if edits.get("inventory_items"):
         changes += [_relabel(c) for c in minecraft.apply_inventory_items(
             root, edits["inventory_items"], addon_items=addon_items)]
+    if edits.get("ender_chest"):
+        changes += [_relabel(c) for c in minecraft.apply_ender_chest(
+            root, edits["ender_chest"], addon_items=addon_items)]
+    if edits.get("teleport"):
+        if spawn is None:
+            raise LevelDBPlayerError(
+                "Teleport needs the world spawn. Nothing was changed.")
+        # After player_stats, so the button wins over typed position.
+        changes += _apply_teleport(player, edits["teleport"], spawn)
     if edits.get("armor_material") or edits.get("gear_enchants"):
         changes += [_relabel(c) for c in minecraft.apply_gear(
             root, edits.get("armor_material") or "diamond",
@@ -749,7 +903,8 @@ def _apply_edits_inner(player, edits, addon_items=()):
     return changes
 
 
-def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
+def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
+                       player_key=None):
     """Edit ~local_player and return the sendable result.  Backup first.
 
     ``edits`` mirrors the options app.py already sends to
@@ -776,6 +931,7 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
         raise LevelDBPlayerError(
             "No backup confirmed for this world; LevelDB player editing "
             "refused. Back the world up first. Nothing was changed.")
+    key = player_key_bytes(player_key)
     edits = dict(edits or {})
     if not edits:
         raise LevelDBPlayerError(
@@ -784,16 +940,17 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
     with tempfile.TemporaryDirectory(prefix="wockcraft-leveldb-") as tmp:
         db_path = _materialise(raw, tmp)
         with _NativeDB(db_path) as db:
-            original, root_name, player = _read_player_from(db)
-            keys, digest = db.digest_except(LOCAL_PLAYER_KEY)
+            original, root_name, player = _read_player_from(db, key)
+            keys, digest = db.digest_except(key)
             # 1.0.44: custom-preset addon ids only if a bound pack in
             # this exact file set declares them.
             try:
                 from . import packtools1042 as _pt
             except Exception:
                 from engine import packtools1042 as _pt
-            changes = _apply_edits(player, edits,
-                                   _pt.list_addon_items(files))
+            changes = _apply_edits(
+                player, edits, _pt.list_addon_items(files),
+                _world_spawn(files) if edits.get("teleport") else None)
             updated = build_player_nbt(root_name, player)
             if updated == original:
                 return {"files": dict(files), "changed": False,
@@ -802,21 +959,21 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
                             "LevelDB player unchanged: the chosen edits "
                             "changed no byte, so no db/ file is sent"],
                         "backupRequired": True, "experimental": True,
-                        "keysVerified": keys, "player": _summary(player)}
-            db.put(LOCAL_PLAYER_KEY, updated)
+                        "keysVerified": keys, "player": _summary(player, key)}
+            db.put(key, updated)
             if compact:
                 db.compact()
         # Reopen from disk: the player must come back byte-for-byte and
         # every other key must digest the same as before the edit.
         with _NativeDB(db_path) as db:
-            if db.get(LOCAL_PLAYER_KEY) != updated:
+            if db.get(key) != updated:
                 raise LevelDBPlayerError(
-                    "LevelDB read-back of ~local_player differs from what "
+                    "LevelDB read-back of the player differs from what "
                     "was written. Nothing was changed.")
-            keys2, digest2 = db.digest_except(LOCAL_PLAYER_KEY)
+            keys2, digest2 = db.digest_except(key)
         if (keys2, digest2) != (keys, digest):
             raise LevelDBPlayerError(
-                "LevelDB keys other than ~local_player changed during the "
+                "LevelDB keys other than the chosen player changed during the "
                 "edit (%d -> %d keys). Refused; nothing was changed."
                 % (keys, keys2))
         delta = db_delta(raw, _collect(db_path))
@@ -833,4 +990,4 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False):
         return {"files": apply_delta(files, delta), "changed": True,
                 "delta": delta, "changes": changes, "backupRequired": True,
                 "experimental": True, "keysVerified": keys,
-                "player": _summary(player)}
+                "player": _summary(player, key)}

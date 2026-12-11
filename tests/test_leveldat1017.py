@@ -167,9 +167,9 @@ class DiagnosticTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.44")
+        self.assertEqual(app.VERSION, "1.0.45")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text(encoding='utf-8')
-        self.assertIn("v1.0.44", html)
+        self.assertIn("v1.0.45", html)
 
 
 if __name__ == "__main__":

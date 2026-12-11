@@ -625,8 +625,12 @@ def set_world_icon(files, data):
         del new[n]
     new['world_icon.jpeg'] = bytes(data)
     _validate(new)
-    changes = ['Custom world icon: your JPEG exactly as given (%dx%d, %d '
-               'bytes), not cropped or resized.'
+    changes = ['Custom world icon: world_icon.jpeg (%dx%d, %d bytes). '
+               'The app converts any image it can open to an 800x450 '
+               'JPEG first. Minecraft retakes this picture every time '
+               'you save and quit the world, so a custom icon lasts '
+               'until the world is next played -- send it last, with '
+               'Minecraft fully closed on the Xbox.'
                % (info['width'], info['height'], info['bytes'])]
     if (info['width'], info['height']) != (800, 450):
         changes.append('Minecraft\'s own thumbnails are 800x450; yours is '

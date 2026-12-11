@@ -5868,7 +5868,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.44. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.44</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.45. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.45</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5980,12 +5980,16 @@ body{background:#000}
 <div class="group"><div class="section-head"><h2>Name, copy, icon</h2></div><div class="fields">
 <div class="field"><span class="name">New name</span><div class="inputs"><input type="text" id="renameWorld" maxlength="64"><button class="btn" id="renameApply" type="button">Rename</button></div></div>
 <div class="field"><span class="name">Duplicate</span><div class="inputs"><button class="btn" id="duplicateWorld" type="button">Duplicate world</button></div></div>
-<div class="field"><span class="name">World icon</span><div class="inputs"><input type="file" class="wc-file" id="iconFile" accept="image/*"><button class="btn" id="iconApply" type="button">Set icon</button></div></div>
+<div class="field"><span class="name">World icon</span><div class="inputs"><input type="file" class="wc-file" id="iconFile" accept="image/*"><button class="btn" id="iconApply" type="button">Set icon</button><img id="iconPreview" alt="" hidden style="width:160px;height:90px;object-fit:cover"><span class="detail">Any image is converted to 800x450 JPEG. Minecraft retakes this picture when you save and quit the world, so it lasts until the world is next played — send it last, Minecraft fully closed.</span></div></div>
 </div><ul class="changes" id="worldToolChanges"></ul></div>
 </section>
 
 <section class="tab-panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
-<div class="section-head"><h2>Player</h2><p>Your real player, read from the world. Player edits are experimental; a backup is kept.</p></div><div class="fields">
+<div class="section-head"><h2>Player</h2><p>Real players saved in this world. Pick one — Player, Inventory and Ender chest edit that player. Experimental; a backup is kept.</p></div>
+<div class="queue-row"><span class="nm">Player</span><select id="playerPick"><option value="">Download a world first</option></select></div>
+<div class="section-head"><h2>Teleport</h2><p>Overworld is world spawn. Nether and End terrain is not checked — Nether can land inside netherrack or over lava, and a never-visited End may have no platform yet.</p></div>
+<div class="row"><button class="btn" type="button" data-teleport="overworld" aria-pressed="false">Teleport to Overworld spawn</button><button class="btn" type="button" data-teleport="nether" aria-pressed="false">Teleport to Nether</button><button class="btn" type="button" data-teleport="end" aria-pressed="false">Teleport to End</button></div>
+<div class="fields">
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Full health</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/cooked_beef.png">Full hunger</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/experience_bottle.png">XP level</span><div class="inputs"><input type="number" id="xp_level" min="0" max="10000"></div></div>
@@ -6033,6 +6037,11 @@ body{background:#000}
 <div class="queue-row"><span class="nm" id="customSlotName"></span><input type="text" id="customQuery" placeholder="Search vanilla or addon items"><input type="number" id="customCount" min="1" max="64" value="1"><button class="btn" id="customClearSlot" type="button">Clear slot</button></div>
 <div id="customResults"></div></div>
 <div class="queue-row"><input type="text" id="customName" placeholder="Preset name"><button class="btn" id="customSave" type="button">Save preset</button><select id="customSaved"><option value="">Saved presets</option></select><button class="btn" id="customLoad" type="button">Load</button><button class="btn" id="customDelete" type="button">Delete</button><button class="btn" id="customClear" type="button">Clear all</button></div>
+<div class="section-head"><h2>Ender chest</h2><p>This player's real ender chest. Tap a slot, search, pick — or clear it. Untouched slots stay as they are.</p></div>
+<div class="slot-grid" id="enderGrid"></div>
+<div id="enderSearch" hidden>
+<div class="queue-row"><span class="nm" id="enderSlotName"></span><input type="text" id="enderQuery" placeholder="Search vanilla or addon items"><input type="number" id="enderCount" min="1" max="64" value="1"><button class="btn" id="enderClearSlot" type="button">Clear slot</button></div>
+<div id="enderResults"></div></div>
 <div class="section-head"><h2>Kit shortcuts</h2></div><div class="fields">
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/chest.png">Inventory preset</span><div class="inputs"><select id="inventory_preset"><option value="">None</option><option value="full_starter">Starter (full)</option><option value="full_iron">Iron (full)</option><option value="full_diamond">Diamond (full)</option><option value="full_netherite_max">Netherite max (full)</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="max_tools">Max tools</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option><option value="redstone_kit">Redstone kit</option><option value="nether_kit">Nether kit</option><option value="ocean_kit">Ocean kit</option></select></div></div><div class="kit-grid" id="kitGrid"><button type="button" class="kit-card" data-kit="starter_kit" aria-pressed="false"><span class="kit-name">Starter kit</span><span class="kit-items"><span class="kit-item" title="Diamond Sword"><img loading="lazy" alt="Diamond Sword" src="/art/items/diamond_sword.png"><b>1</b></span><span class="kit-item" title="Diamond Pickaxe"><img loading="lazy" alt="Diamond Pickaxe" src="/art/items/diamond_pickaxe.png"><b>1</b></span><span class="kit-item" title="Diamond Axe"><img loading="lazy" alt="Diamond Axe" src="/art/items/diamond_axe.png"><b>1</b></span><span class="kit-item" title="Shield"><img loading="lazy" alt="Shield" src="/art/items/shield.png"><b>1</b></span><span class="kit-item" title="Cooked Beef"><img loading="lazy" alt="Cooked Beef" src="/art/items/cooked_beef.png"><b>64</b></span><span class="kit-item" title="Torch"><img loading="lazy" alt="Torch" src="/art/items/torch.png"><b>64</b></span><span class="kit-item" title="Oak Planks"><img loading="lazy" alt="Oak Planks" src="/art/items/oak_planks.png"><b>64</b></span><span class="kit-item" title="Red Bed"><img loading="lazy" alt="Red Bed" src="/art/items/red_bed.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="enchanted_gear" aria-pressed="false"><span class="kit-name">Enchanted gear</span><span class="kit-items"><span class="kit-item" title="Netherite Sword ✦"><img loading="lazy" alt="Netherite Sword" src="/art/items/netherite_sword.png"><b>1</b></span><span class="kit-item" title="Netherite Pickaxe ✦"><img loading="lazy" alt="Netherite Pickaxe" src="/art/items/netherite_pickaxe.png"><b>1</b></span><span class="kit-item" title="Netherite Helmet ✦"><img loading="lazy" alt="Netherite Helmet" src="/art/items/netherite_helmet.png"><b>1</b></span><span class="kit-item" title="Netherite Chestplate ✦"><img loading="lazy" alt="Netherite Chestplate" src="/art/items/netherite_chestplate.png"><b>1</b></span><span class="kit-item" title="Netherite Leggings ✦"><img loading="lazy" alt="Netherite Leggings" src="/art/items/netherite_leggings.png"><b>1</b></span><span class="kit-item" title="Netherite Boots ✦"><img loading="lazy" alt="Netherite Boots" src="/art/items/netherite_boots.png"><b>1</b></span><span class="kit-item" title="Elytra ✦"><img loading="lazy" alt="Elytra" src="/art/items/elytra.png"><b>1</b></span><span class="kit-item" title="Totem Of Undying"><img loading="lazy" alt="Totem Of Undying" src="/art/items/totem_of_undying.png"><b>3</b></span></span></button><button type="button" class="kit-card" data-kit="max_tools" aria-pressed="false"><span class="kit-name">Max tools</span><span class="kit-items"><span class="kit-item" title="Netherite Axe ✦"><img loading="lazy" alt="Netherite Axe" src="/art/items/netherite_axe.png"><b>1</b></span><span class="kit-item" title="Netherite Shovel ✦"><img loading="lazy" alt="Netherite Shovel" src="/art/items/netherite_shovel.png"><b>1</b></span><span class="kit-item" title="Netherite Hoe ✦"><img loading="lazy" alt="Netherite Hoe" src="/art/items/netherite_hoe.png"><b>1</b></span><span class="kit-item" title="Bow ✦"><img loading="lazy" alt="Bow" src="/art/items/bow.png"><b>1</b></span><span class="kit-item" title="Arrow"><img loading="lazy" alt="Arrow" src="/art/items/arrow.png"><b>64</b></span><span class="kit-item" title="Crossbow ✦"><img loading="lazy" alt="Crossbow" src="/art/items/crossbow.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="spawn_eggs" aria-pressed="false"><span class="kit-name">Spawn eggs</span><span class="kit-items"><span class="kit-item" title="Netherite Sword ✦"><img loading="lazy" alt="Netherite Sword" src="/art/items/netherite_sword.png"><b>1</b></span><span class="kit-item" title="Bow ✦"><img loading="lazy" alt="Bow" src="/art/items/bow.png"><b>1</b></span><span class="kit-item" title="Arrow"><img loading="lazy" alt="Arrow" src="/art/items/arrow.png"><b>64</b></span><span class="kit-item" title="Shield ✦"><img loading="lazy" alt="Shield" src="/art/items/shield.png"><b>1</b></span><span class="kit-item" title="Netherite Helmet ✦"><img loading="lazy" alt="Netherite Helmet" src="/art/items/netherite_helmet.png"><b>1</b></span><span class="kit-item" title="Netherite Chestplate ✦"><img loading="lazy" alt="Netherite Chestplate" src="/art/items/netherite_chestplate.png"><b>1</b></span><span class="kit-item" title="Netherite Leggings ✦"><img loading="lazy" alt="Netherite Leggings" src="/art/items/netherite_leggings.png"><b>1</b></span><span class="kit-item" title="Netherite Boots ✦"><img loading="lazy" alt="Netherite Boots" src="/art/items/netherite_boots.png"><b>1</b></span><span class="kit-item" title="Totem Of Undying"><img loading="lazy" alt="Totem Of Undying" src="/art/items/totem_of_undying.png"><b>1</b></span><span class="kit-item" title="Cooked Beef"><img loading="lazy" alt="Cooked Beef" src="/art/items/cooked_beef.png"><b>64</b></span><span class="kit-item" title="Golden Apple"><img loading="lazy" alt="Golden Apple" src="/art/items/golden_apple.png"><b>16</b></span><span class="kit-item" title="Zombie Spawn Egg"><img loading="lazy" alt="Zombie Spawn Egg" src="/art/items/zombie_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Skeleton Spawn Egg"><img loading="lazy" alt="Skeleton Spawn Egg" src="/art/items/skeleton_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Creeper Spawn Egg"><img loading="lazy" alt="Creeper Spawn Egg" src="/art/items/creeper_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Villager Spawn Egg"><img loading="lazy" alt="Villager Spawn Egg" src="/art/items/villager_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Cow Spawn Egg"><img loading="lazy" alt="Cow Spawn Egg" src="/art/items/cow_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Pig Spawn Egg"><img loading="lazy" alt="Pig Spawn Egg" src="/art/items/pig_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Warden Spawn Egg"><img loading="lazy" alt="Warden Spawn Egg" src="/art/items/warden_spawn_egg.png"><b>4</b></span><span class="kit-item" title="Ender Dragon Spawn Egg"><img loading="lazy" alt="Ender Dragon Spawn Egg" src="/art/items/ender_dragon_spawn_egg.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="builder_blocks" aria-pressed="false"><span class="kit-name">Builder blocks</span><span class="kit-items"><span class="kit-item" title="Diamond Block"><img loading="lazy" alt="Diamond Block" src="/art/items/diamond_block.png"><b>64</b></span><span class="kit-item" title="Netherite Block"><img loading="lazy" alt="Netherite Block" src="/art/items/netherite_block.png"><b>16</b></span><span class="kit-item" title="Beacon"><img loading="lazy" alt="Beacon" src="/art/items/beacon.png"><b>4</b></span><span class="kit-item" title="Enchanting Table"><img loading="lazy" alt="Enchanting Table" src="/art/items/enchanting_table.png"><b>1</b></span><span class="kit-item" title="Anvil"><img loading="lazy" alt="Anvil" src="/art/items/anvil.png"><b>4</b></span><span class="kit-item" title="Ender Chest"><img loading="lazy" alt="Ender Chest" src="/art/items/ender_chest.png"><b>4</b></span></span></button><button type="button" class="kit-card" data-kit="redstone_kit" aria-pressed="false"><span class="kit-name">Redstone kit</span><span class="kit-items"><span class="kit-item" title="Redstone"><img loading="lazy" alt="Redstone" src="/art/items/redstone.png"><b>64</b></span><span class="kit-item" title="Repeater"><img loading="lazy" alt="Repeater" src="/art/items/repeater.png"><b>16</b></span><span class="kit-item" title="Comparator"><img loading="lazy" alt="Comparator" src="/art/items/comparator.png"><b>16</b></span><span class="kit-item" title="Piston"><img loading="lazy" alt="Piston" src="/art/items/piston.png"><b>16</b></span><span class="kit-item" title="Sticky Piston"><img loading="lazy" alt="Sticky Piston" src="/art/items/sticky_piston.png"><b>16</b></span><span class="kit-item" title="Observer"><img loading="lazy" alt="Observer" src="/art/items/observer.png"><b>16</b></span><span class="kit-item" title="Hopper"><img loading="lazy" alt="Hopper" src="/art/items/hopper.png"><b>16</b></span><span class="kit-item" title="Tnt"><img loading="lazy" alt="Tnt" src="/art/items/tnt.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="nether_kit" aria-pressed="false"><span class="kit-name">Nether kit</span><span class="kit-items"><span class="kit-item" title="Obsidian"><img loading="lazy" alt="Obsidian" src="/art/items/obsidian.png"><b>64</b></span><span class="kit-item" title="Flint And Steel"><img loading="lazy" alt="Flint And Steel" src="/art/items/flint_and_steel.png"><b>1</b></span><span class="kit-item" title="Golden Apple"><img loading="lazy" alt="Golden Apple" src="/art/items/golden_apple.png"><b>8</b></span><span class="kit-item" title="Ender Pearl"><img loading="lazy" alt="Ender Pearl" src="/art/items/ender_pearl.png"><b>16</b></span><span class="kit-item" title="Blaze Rod"><img loading="lazy" alt="Blaze Rod" src="/art/items/blaze_rod.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="ocean_kit" aria-pressed="false"><span class="kit-name">Ocean kit</span><span class="kit-items"><span class="kit-item" title="Conduit"><img loading="lazy" alt="Conduit" src="/art/items/conduit.png"><b>1</b></span><span class="kit-item" title="Heart Of The Sea"><img loading="lazy" alt="Heart Of The Sea" src="/art/items/heart_of_the_sea.png"><b>1</b></span><span class="kit-item" title="Nautilus Shell"><img loading="lazy" alt="Nautilus Shell" src="/art/items/nautilus_shell.png"><b>8</b></span><span class="kit-item" title="Trident"><img loading="lazy" alt="Trident" src="/art/items/trident.png"><b>1</b></span><span class="kit-item" title="Turtle Helmet"><img loading="lazy" alt="Turtle Helmet" src="/art/items/turtle_helmet.png"><b>1</b></span><span class="kit-item" title="Sponge"><img loading="lazy" alt="Sponge" src="/art/items/sponge.png"><b>16</b></span></span></button></div>
 </div>
@@ -6103,7 +6112,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.44</span></span>
+      <span class="foot-actions"><span id="version">v1.0.45</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6252,6 +6261,9 @@ function collectEditOptions(){
  if($('ps_effect').value)ps.effects=[{name:$('ps_effect').value,amplifier:Number($('ps_effect_amp').value)||0,duration:Number($('ps_effect_dur').value)||12000}];
  if(Object.keys(ps).length)o.player_stats=ps;
  if(CUSTOM_DIRTY&&customPicks().length)o.inventory_items=customPicks();
+ const ec=enderChanges();if(ec)o.ender_chest=ec;
+ if(TELEPORT)o.teleport=TELEPORT;
+ if(PLAYER_KEY)o.player_key=PLAYER_KEY;
  return o}
 async function previewEdits(){const j=await api('/api/edit',{options:collectEditOptions()});
  markEditsSaved();$('changes').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('');
@@ -6271,6 +6283,9 @@ async function sendToXbox(btn){
     applies itself first, chaining onto any pending files. */
  if(IMPORT_QUEUE.some(q=>q.kind!=='error')){
   const ok=await runBusy(btn,'Applying imports…',()=>applyImportQueue(),$('sendStatus'));if(!ok)return}
+ /* 1.0.45: a chosen world icon is NEVER silently skipped either. */
+ if(worldLoaded&&$('iconFile').files[0]&&iconSig($('iconFile').files[0])!==ICON_APPLIED){
+  const ok=await runBusy(btn,'Setting icon…',()=>applyIcon(),$('sendStatus'));if(!ok)return}
  if(worldLoaded&&(hasUnsavedEdits()||!pendingSendLabel)){ /* 1.0.43: preview chains onto pending files server-side, so LevelDB edits + packs send together */
   const ok=await runBusy(btn,'Recompiling current edits…',()=>previewEdits(),$('sendStatus'));
   if(!ok)return;
@@ -6356,7 +6371,7 @@ function showStepCards(name){
    $('worlds').innerHTML='<p class="detail">Sign in first, choose Minecraft, then your worlds list shows here.</p>'}
 }
 function keyFor(el){
- if(!el)return null;
+ if(!el||['playerPick','enderQuery','enderCount'].includes(el.id))return null;
  if(el.dataset.gr)return 'gr_'+el.dataset.gr;
  if(el.dataset.grint)return 'grint_'+el.dataset.grint;
  if(el.dataset.flag)return 'flag_'+el.dataset.flag;
@@ -6370,7 +6385,7 @@ function hasUnsavedEdits(){
  // the one-shot controls (full health/hunger, template unlock,
  // re-enable achievements, preset/kit/armor picks, effect) changed
  // from their last previewed baseline (or their defaults).
- if(CUSTOM_DIRTY&&customPicks().length)return true;
+ if((CUSTOM_DIRTY&&customPicks().length)||TELEPORT||enderChanges())return true;
  let unsaved=false;
  document.querySelectorAll('#editorCard input,#editorCard select,#editorCard textarea').forEach(el=>{
   const k=keyFor(el);if(k&&changed(el,k))unsaved=true});
@@ -6395,7 +6410,7 @@ function markEditsSaved(){
   armor_material:$('armor_material').value,ps_effect:$('ps_effect').value};
  document.querySelectorAll('[data-enchant]').forEach(el=>{
   savedOneShot['ench_'+el.dataset.enchant]=Number(el.value||0)});
- CUSTOM_DIRTY=false}
+ CUSTOM_DIRTY=false;TELEPORT=null;renderTeleport();ENDER_ORIG=JSON.parse(JSON.stringify(ENDER))}
 function goStep(name,opts){
  opts=opts||{};
  if(!STEPS.includes(name)||name===currentStep)return true;
@@ -6477,6 +6492,7 @@ function setField(id,val){const el=$(id);if(!el)return;
 function setEl(el,key,val){if(val===undefined||val===null)blankField(el);else el.value=val;snap(el,key)}
 function clearStaleEdits(){
  CUSTOM_SLOTS={};CUSTOM_DIRTY=false;customSlot=null;savedOneShot=null;renderCustom();
+ TELEPORT=null;ENDER={};ENDER_ORIG={};enderSlot=null;PLAYERS=[];PLAYER_KEY=null;renderTeleport();renderEnder(); ICON_APPLIED=null;$('iconFile').value='';$('iconPreview').hidden=true;
  ['inventory_preset','preset_package','armor_material','ps_effect'].forEach(id=>{if($(id))$(id).value=''});
  ['full_health','full_hunger','template_unlock','achievements_reenable'].forEach(id=>{if($(id))$(id).checked=false});
  document.querySelectorAll('[data-enchant]').forEach(el=>el.value=0);
@@ -6526,6 +6542,7 @@ function prefill(sel){
  const pos=(pl&&pl.Pos)||[];
  setField('ps_pos_x',pos[0]);setField('ps_pos_y',pos[1]);setField('ps_pos_z',pos[2]);
  setField('ps_spawn_x',pl?pl.SpawnX:undefined);setField('ps_spawn_y',pl?pl.SpawnY:undefined);setField('ps_spawn_z',pl?pl.SpawnZ:undefined);
+ setupPlayers(sel);
 }
 const _showState2=showState;showState=function(s){_showState2(s);if(s&&s.selected)prefill(s.selected)};
 // Preset buttons instead of typing (typing stays as advanced)
@@ -6560,6 +6577,7 @@ $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger
 // search only; results render (max 24) only while a slot is open
 // and something is typed. Addon items come from this world's packs.
 let ITEMS=[],CUSTOM_SLOTS={},CUSTOM_DIRTY=false,customSlot=null,SAVED_PRESETS=[];
+let PLAYERS=[],PLAYER_KEY=null,TELEPORT=null,ENDER={},ENDER_ORIG={},enderSlot=null;
 async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;
  $('ps_effect').innerHTML='<option value="">None</option>'+j.effects.map(e=>'<option value="'+esc(e)+'">'+esc(e.replaceAll('_',' '))+'</option>').join('')})}
 const GEAR_SLOTS=[['armor_helmet','Helmet'],['armor_chestplate','Chest'],['armor_leggings','Legs'],['armor_boots','Boots'],['offhand','Offhand']];
@@ -6615,6 +6633,83 @@ $('customDelete').onclick=()=>runBusy($('customDelete'),'Deleting…',async()=>{
  const j=await api('/api/custom-presets/delete',{name:$('customSaved').value});
  SAVED_PRESETS=j.presets;renderSavedPresets()});
 renderCustom();
+// 1.0.45: other players, simple teleport, ender chest. Names only
+// where the save really carries one; otherwise You / Player N.
+function playerLabel(q,i){const pl=q.player||{};
+ const dim=['Overworld','Nether','End'][pl.DimensionId];
+ return (q.name||(q.local?'You':'Player '+(i+1)))
+  +(q.available?((dim?' · '+dim:'')+(pl.PlayerLevel!==undefined?' · XP '+pl.PlayerLevel:'')):' · unreadable')}
+function clearPlayerEdits(){
+ CUSTOM_SLOTS={};CUSTOM_DIRTY=false;customSlot=null;$('customSearch').hidden=true;renderCustom();
+ TELEPORT=null;renderTeleport();enderSlot=null;$('enderSearch').hidden=true;
+ ['inventory_preset','preset_package','armor_material'].forEach(id=>{if($(id))$(id).value=''});
+ ['full_health','full_hunger'].forEach(id=>{if($(id))$(id).checked=false});
+ document.querySelectorAll('[data-enchant]').forEach(el=>el.value=0);savedOneShot=null}
+function applyPlayer(q){
+ PLAYER_KEY=q.key;const pl=q.player||{},ab=pl.abilities||{},at=pl.Attributes||{};
+ $('playerStatus').textContent='Editing '+playerLabel(q,PLAYERS.indexOf(q))+'. Player edits are experimental; a backup is kept.';
+ const inv=q.inventory;
+ $('inventoryStatus').textContent=playerLabel(q,PLAYERS.indexOf(q))+' — '+(inv?(inv.available?('real inventory: '+inv.detail+(inv.items.length?' '+inv.items.map(i=>'slot '+i.slot+': '+i.name+' x'+i.count).join(' · '):' Empty.')):inv.detail):'inventory unavailable.');
+ document.querySelectorAll('[data-ability]').forEach(el=>{const t=el.dataset.ability;
+  setEl(el,'ab_'+t,ab[t]===undefined?undefined:String(ab[t]?1:0))});
+ document.querySelectorAll('[data-ability-num]').forEach(el=>setEl(el,'abn_'+el.dataset.abilityNum,ab[el.dataset.abilityNum]??pl[el.dataset.abilityNum]));
+ setField('xp_level',pl.PlayerLevel);
+ const attr=n=>at[n]?at[n].Current:undefined,attrMax=n=>at[n]?(at[n].DefaultMax??at[n].Max):undefined;
+ setField('ps_health',attr('minecraft:health'));setField('ps_max_health',attrMax('minecraft:health'));
+ setField('ps_hunger',attr('minecraft:player.hunger'));setField('ps_saturation',attr('minecraft:player.saturation'));
+ setField('ps_xp_progress',pl.PlayerLevelProgress);
+ setField('ps_movement_speed',attr('minecraft:movement'));setField('ps_attack_damage',attr('minecraft:attack_damage'));
+ setField('ps_knockback_resistance',attr('minecraft:knockback_resistance'));setField('ps_luck',attr('minecraft:luck'));
+ const pos=pl.Pos||[];setField('ps_pos_x',pos[0]);setField('ps_pos_y',pos[1]);setField('ps_pos_z',pos[2]);
+ setField('ps_spawn_x',pl.SpawnX);setField('ps_spawn_y',pl.SpawnY);setField('ps_spawn_z',pl.SpawnZ);
+ ENDER_ORIG={};(q.enderChestInventory||[]).forEach(i=>{if(i.slot>=0&&i.slot<=26)ENDER_ORIG[String(i.slot)]={id:i.name,count:i.count}});
+ ENDER=JSON.parse(JSON.stringify(ENDER_ORIG));enderSlot=null;$('enderSearch').hidden=true;renderEnder()}
+function setupPlayers(sel){
+ PLAYERS=sel.leveldbPlayers||[];
+ $('playerPick').innerHTML=PLAYERS.length?PLAYERS.map((q,i)=>'<option value="'+esc(q.key)+'"'+(q.available?'':' disabled')+'>'+esc(playerLabel(q,i))+'</option>').join('')
+  :'<option value="">No player read from this world</option>';
+ const q=PLAYERS.find(x=>x.local&&x.available)||PLAYERS.find(x=>x.available);
+ if(q){$('playerPick').value=q.key;applyPlayer(q)}else{PLAYER_KEY=null;ENDER={};ENDER_ORIG={};renderEnder()}}
+$('playerPick').addEventListener('change',()=>{
+ const q=PLAYERS.find(x=>x.key===$('playerPick').value&&x.available);if(!q)return;
+ clearPlayerEdits();applyPlayer(q);
+ showToast('Now editing '+playerLabel(q,PLAYERS.indexOf(q))+'.','ok',3000)});
+function renderTeleport(){document.querySelectorAll('[data-teleport]').forEach(b=>{
+ b.setAttribute('aria-pressed',String(TELEPORT===b.dataset.teleport));
+ b.classList.toggle('primary',TELEPORT===b.dataset.teleport)})}
+document.querySelectorAll('[data-teleport]').forEach(b=>b.onclick=()=>{
+ TELEPORT=TELEPORT===b.dataset.teleport?null:b.dataset.teleport;
+ if(TELEPORT)toastExperimental();renderTeleport();
+ if(TELEPORT)showToast(b.textContent+' picked — Send to Xbox when ready.','ok',3000)});
+function enderChanges(){
+ const items=Object.entries(ENDER).filter(([k,q])=>{const o=ENDER_ORIG[k];return !o||o.id!==q.id||o.count!==q.count})
+  .map(([k,q])=>({id:q.id,count:q.count,slot:Number(k)}));
+ const clear=Object.keys(ENDER_ORIG).filter(k=>!ENDER[k]).map(Number);
+ return (items.length||clear.length)?{items:items,clear:clear}:null}
+function renderEnder(){
+ if(!$('enderGrid'))return;
+ $('enderGrid').innerHTML=Array.from({length:27},(_,i)=>{const k=String(i),q=ENDER[k];
+  const v=q?ITEMS.find(x=>'minecraft:'+x.id===q.id):null;
+  const name=q?(q.name||(v?v.name:q.id)):'Slot '+(i+1),icon=q?(q.icon||(v?v.icon:null)):null;
+  return '<button type="button" class="slot-btn" data-ender-slot="'+k+'" aria-pressed="'+(enderSlot===k)+'" title="'+esc('Ender slot '+(i+1)+(q?' · '+q.id:''))+'">'
+   +(icon?'<img loading="lazy" alt="" src="'+esc(icon)+'">':'')+esc(name)
+   +(q?'<span class="detail">x'+q.count+'</span>':'')+'</button>'}).join('');
+ document.querySelectorAll('[data-ender-slot]').forEach(b=>b.onclick=()=>{enderSlot=b.dataset.enderSlot;
+  $('enderSearch').hidden=false;$('enderSlotName').textContent='Ender slot '+(Number(enderSlot)+1);
+  $('enderCount').value=(ENDER[enderSlot]||{}).count||1;
+  $('enderQuery').value='';$('enderResults').innerHTML='';renderEnder();$('enderQuery').focus()})}
+$('enderQuery').addEventListener('input',()=>{
+ const hits=searchItems($('enderQuery').value);
+ $('enderResults').innerHTML=hits.map((i,n)=>
+  '<div class="queue-row"><span class="nm">'+esc(i.name)+'</span><span class="detail">'+esc(i.id)+' · '+esc(i.detail||'')+'</span><button class="btn" type="button" data-ender-pick="'+n+'">Pick</button></div>').join('');
+ document.querySelectorAll('[data-ender-pick]').forEach(b=>b.onclick=()=>{const i=hits[Number(b.dataset.enderPick)];if(!i||enderSlot===null)return;
+  toastExperimental();
+  ENDER[enderSlot]={id:i.id,name:i.name,icon:i.icon,
+   count:Math.max(1,Math.min(i.maxStack||64,Number($('enderCount').value)||1))};
+  $('enderSearch').hidden=true;enderSlot=null;renderEnder()})});
+$('enderClearSlot').onclick=()=>{if(enderSlot!==null)delete ENDER[enderSlot];
+ $('enderSearch').hidden=true;enderSlot=null;renderEnder()};
+renderEnder();renderTeleport();
 // Import: custom seed (real actions only -- copy, or apply to the
 // downloaded world; no invented seeded template, no map cards)
 function customSeedValue(){const v=$('customSeed').value.trim();
@@ -6635,7 +6730,7 @@ $('applyCustomSeed').onclick=()=>{const v=customSeedValue();if(!v)return;
 // 1.0.14: the experimental notice is one toast kind among others now.
 function toastExperimental(msg){showToast(msg||'Experimental','info',2200)}
 let wasExp=false;
-function checkExperimentalToast(){const exp=!!(changed($('seed'),'seed')||(CUSTOM_DIRTY&&customPicks().length)||$('achievements_reenable').checked||$('template_unlock').checked||$('ps_effect').value||$('preset_package').value==='maxed_survival'
+function checkExperimentalToast(){const exp=!!(changed($('seed'),'seed')||(CUSTOM_DIRTY&&customPicks().length)||TELEPORT||enderChanges()||$('achievements_reenable').checked||$('template_unlock').checked||$('ps_effect').value||$('preset_package').value==='maxed_survival'
  ||['ps_health','ps_max_health','ps_hunger','ps_saturation','ps_movement_speed','ps_attack_damage','ps_knockback_resistance','ps_luck','ps_pos_x','ps_pos_y','ps_pos_z'].some(id=>changed($(id),id))
  ||['ab_op','ab_invulnerable','ab_mayfly','ab_instabuild'].some(id=>$(id)&&$(id).value==='1'&&changed($(id),id))
  ||['flag_immutableWorld','flag_educationFeaturesEnabled'].some(id=>$(id)&&$(id).value==='1'&&changed($(id),id)));
@@ -6750,22 +6845,30 @@ $('duplicateWorld').onclick=()=>runBusy($('duplicateWorld'),'Preparing copy…',
  toolDone('worldToolChanges',await api('/api/world/duplicate',{}),'Duplicate world')});
 async function iconJpeg(f){const url=URL.createObjectURL(f);
  try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('That file is not an image this app can open. Nothing was uploaded.'));i.src=url});
+  if(!img.naturalWidth||!img.naturalHeight)throw new Error('That image has no size this app can use. Nothing was uploaded.');
   const c=document.createElement('canvas');c.width=800;c.height=450;
   const scale=Math.max(800/img.naturalWidth,450/img.naturalHeight),sw=800/scale,sh=450/scale;
-  c.getContext('2d').drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,800,450);
+  const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,800,450); /* transparent PNG/WebP would export black */
+  g.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,800,450);
   const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.9));
-  if(!blob)throw new Error('The image could not be exported as JPEG. Nothing was uploaded.');
+  if(!blob||blob.type!=='image/jpeg')throw new Error('The image could not be exported as JPEG. Nothing was uploaded.');
   return new Uint8Array(await blob.arrayBuffer())}
  finally{URL.revokeObjectURL(url)}}
-$('iconApply').onclick=()=>runBusy($('iconApply'),'Setting icon…',async()=>{
- const f=$('iconFile').files[0];if(!f){showToast('Choose an image first.','error');return}
- toolDone('worldToolChanges',await api('/api/world/icon',{data:bytesB64(await iconJpeg(f))}),'Custom world icon')});
+let ICON_APPLIED=null;
+function iconSig(f){return f?[f.name,f.size,f.lastModified].join('|'):null}
+async function applyIcon(){
+ const f=$('iconFile').files[0];if(!f){showToast('Choose an image first.','error');return false}
+ toolDone('worldToolChanges',await api('/api/world/icon',{data:bytesB64(await iconJpeg(f))}),'Custom world icon');
+ ICON_APPLIED=iconSig(f);return true}
+$('iconFile').addEventListener('change',()=>{const f=$('iconFile').files[0];
+ $('iconPreview').hidden=!f;if(f)$('iconPreview').src=URL.createObjectURL(f)});
+$('iconApply').onclick=()=>runBusy($('iconApply'),'Setting icon…',applyIcon);
 let GIVE_PICKS=[],ADDON_ITEMS=[];
 async function loadGiveItems(){
  await loadItems();
  try{const r=await fetch('/api/addon-items');const j=await r.json();ADDON_ITEMS=r.ok?(j.items||[]):[]}
  catch(e){ADDON_ITEMS=[]}
- renderCustom();await loadSavedPresets()}
+ renderCustom();renderEnder();await loadSavedPresets()}
 $('giveItem').addEventListener('input',()=>{
  $('giveItems').innerHTML=searchItems($('giveItem').value).map(i=>'<option value="'+esc(i.id)+'" label="'+esc(i.name)+'"></option>').join('')});
 function renderGive(){$('giveList').innerHTML=GIVE_PICKS.map((q,i)=>'<div class="queue-row"><span class="nm">'

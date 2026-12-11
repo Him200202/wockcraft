@@ -192,7 +192,7 @@ class Tools(Base):
 class LevelDBSplit(Base):
     def test_preset_expanded_then_player_split_files_path(self):
         seen = {}
-        def fake(files, edits, backup_confirmed=False, compact=False):
+        def fake(files, edits, backup_confirmed=False, compact=False, player_key=None):
             seen.update(edits=edits, backup=backup_confirmed,
                         level=files['level.dat'])
             new = dict(files); new['db/000005.ldb'] = b'db'; del new['db/CURRENT']
@@ -219,9 +219,8 @@ class LevelDBSplit(Base):
             self.assertIn('LevelDB', str(cm.exception))
     def test_summary_merge_unavailable_never_fake(self):
         summary = minecraft.world_summary(world()['level.dat'])
-        with mock.patch.object(app.leveldb_player, 'player_summary_or_unavailable',
-                               return_value={'available': False, 'source': 'leveldb',
-                                             'detail': 'no DLL here'}):
+        with mock.patch.object(app.leveldb_player, 'read_players',
+                               side_effect=app.leveldb_player.LevelDBUnavailable('no DLL here')):
             out = app._merge_leveldb_player(summary, world())
         self.assertFalse(out['inventory']['available'])
         self.assertEqual(out['inventory']['detail'], 'no DLL here')
@@ -250,11 +249,11 @@ class Shape(unittest.TestCase):
             self.assertIn('data-tab="%s"' % t, HTML)
         self.assertNotIn('experimental acknowledgement', HTML)
         self.assertIn('toastExperimental()', HTML)
-        self.assertEqual(app.VERSION, '1.0.44'); self.assertIn('v1.0.44', HTML)
+        self.assertEqual(app.VERSION, '1.0.45'); self.assertIn('v1.0.45', HTML)
         self.assertIn('## 1.0.42 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj'):
-            self.assertIn('1.0.44', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.45', (ROOT / p).read_text(encoding='utf-8'))
         for route in ('/api/import/detect', '/api/import/apply', '/api/give-items',
                       '/api/experiments', '/api/packs/reorder', '/api/packs/conflicts',
                       '/api/world/rename', '/api/world/icon', '/api/world/duplicate',

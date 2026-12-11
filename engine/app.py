@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.44'
+VERSION = '1.0.45'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -476,6 +476,11 @@ def find_preview_atom(manifest):
 def cache_world_preview(container, data):
     if not container or not data or len(data) > PREVIEW_MAX_BYTES:
         return False
+    # 1.0.45: real Xbox atoms are wrapper-prefixed, so raw-magic-only
+    # caching threw every real thumbnail away.
+    unwrapped = minecraft.unwrap_xbox_atom(data)
+    if unwrapped is not None:
+        data = unwrapped[1]
     ctype = preview_content_type(data)
     if not ctype:
         return False
@@ -938,15 +943,15 @@ def download_world(container_name):
     summary = _merge_leveldb_player(summary, files)
     summary['packReport'] = _downloaded_pack_report(files, manifest, unknown)
     log(summary['packReport']['text'])
-    for fname, fdata in files.items():
-        if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
-            if cache_world_preview(container_name, fdata):
-                summary['preview'] = True
-                summary['previewUrl'] = world_preview_url(container_name)
-            break
     _store_downloaded_world(container_name, files, folder, manifest,
                             record, level, atom_names, embedded, unknown,
                             level_data, summary)
+    for fname, fdata in files.items():   # after store: it clears previews
+        if fname.replace('\\', '/').lower().rsplit('/', 1)[-1] in PREVIEW_NAMES:
+            if cache_world_preview(container_name, fdata):
+                STATE['selected']['preview'] = True
+                STATE['selected']['previewUrl'] = world_preview_url(container_name)
+            break
     finish_progress('Download complete')
     return STATE['selected']
 
@@ -955,11 +960,21 @@ def _merge_leveldb_player(summary, files):
     No DLL / no player / unreadable db says so plainly; a fake or
     level.dat-invented player is never substituted."""
     summary = dict(summary)
+    players = []
     try:
-        player = leveldb_player.player_summary_or_unavailable(files)
-    except Exception as e:   # corruption etc.: exact detail, download lives
+        found = leveldb_player.read_players(files)   # 1.0.45: all players
+        players = [{k: v for k, v in q.items() if k != 'tags'}
+                   for q in found['players']]
+        player = next((q for q in players if q.get('local')), None) \
+            or next((q for q in players if q.get('available')), None) \
+            or {'available': False, 'source': 'leveldb',
+                'detail': 'No player in this world\'s LevelDB (a world '
+                          'never opened in Minecraft looks like this).'}
+        player = dict(player, keys=found['keys'])
+    except Exception as e:   # no DLL / corruption: exact detail, download lives
         player = {'available': False, 'source': 'leveldb',
                   'detail': plain_error(e)}
+    summary['leveldbPlayers'] = players
     summary['leveldbPlayer'] = {k: player.get(k) for k in
                                 ('available', 'source', 'detail', 'keys',
                                  'armor', 'offhand', 'enderChestInventory')
@@ -980,7 +995,8 @@ def _merge_leveldb_player(summary, files):
 
 PLAYER_EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
                     "armor_material", "gear_enchants", "abilities",
-                    "xp_level", "full_health", "full_hunger")
+                    "xp_level", "full_health", "full_hunger",
+                    "ender_chest", "teleport")
 
 def _expand_preset_package(options):
     """minecraft.PRESET_PACKAGES expanded BEFORE the player split, so
@@ -1007,6 +1023,7 @@ def preview_edit(options):
     if not SESSION.get('level_data'):
         raise ToolError('Download a world first.')
     options, package_label = _expand_preset_package(options)
+    player_key = options.pop("player_key", None)   # 1.0.45: chosen player
     player_edits = {}
     for key in PLAYER_EDIT_KEYS:
         value = options.pop(key, None)
@@ -1034,7 +1051,8 @@ def preview_edit(options):
         try:
             result = leveldb_player.apply_player_edits(
                 dict(base, **{'level.dat': edited}), player_edits,
-                backup_confirmed=bool(STATE.get('backup')))
+                backup_confirmed=bool(STATE.get('backup')),
+                player_key=player_key)
         except minecraft.MinecraftError as e:
             raise ToolError(str(e))
         changes = changes + result['changes']
@@ -1332,6 +1350,16 @@ def _pack_send_diagnostic(files, encoded, sent_names, returned):
                ', '.join(history) or 'absent from cloud manifest'))
     if versions:
         text += ' ' + ' '.join(versions)
+    if 'world_icon.jpeg' in files:   # 1.0.45: decidable icon evidence
+        atom = (sent_names or {}).get('world_icon.jpeg')
+        blob = encoded.get(atom, b'')
+        text += (' Icon diagnostic: world_icon.jpeg atom %s, %d wrapped '
+                 'bytes, sha256 %s, in read-back cloud manifest: %s. '
+                 'Minecraft retakes the thumbnail when the world is '
+                 'saved and quit, so re-download before playing it to '
+                 'check what the cloud holds.'
+                 % (atom, len(blob), hashlib.sha256(blob).hexdigest()[:12],
+                    atom in present))
     log(text)
     # 1.0.40: clean summary for the page; full text/list stay in Details.
     ok = sum(x['inCloudManifest'] for x in pack_atoms)
@@ -2038,8 +2066,10 @@ def preview_rename(body):
 
 def preview_icon(body):
     raw = _b64(body.get('data'), 'World icon')
-    return _files_preview('Custom world icon', lambda base:
-                          packtools1042.set_world_icon(base, raw))
+    out = _files_preview('Custom world icon', lambda base:
+                         packtools1042.set_world_icon(base, raw))
+    cache_world_preview(SESSION.get('container'), raw)
+    return out
 
 def preview_duplicate(body):
     base, _import, chained = _attach_base()

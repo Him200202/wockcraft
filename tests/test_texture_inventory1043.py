@@ -48,7 +48,7 @@ class T(unittest.TestCase):
    app.SESSION.update(files=world(),level_data=world()['level.dat'],pending_files=f)
    app.set_pending_send('files','Import'); app.STATE.update(backup='/tmp/b')
    from unittest import mock
-   def fake(files,edits,backup_confirmed=False):
+   def fake(files,edits,backup_confirmed=False,player_key=None):
     assert any('cubemap_0' in n for n in files)  # LevelDB sees pending pack
     return {'files':dict(files,**{'db/000001.ldb':b'new'}),'changes':['player'],'changed':True}
    with mock.patch.object(app.leveldb_player,'apply_player_edits',fake):
@@ -73,6 +73,6 @@ class T(unittest.TestCase):
      self.assertLessEqual(i.value['Count'].value,cat[iid]['maxStack'])
   for x in ('full_starter','full_iron','full_diamond','full_netherite_max'): self.assertIn(x,HTML)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.44'); self.assertIn('v1.0.44',HTML)
-  self.assertIn('1.0.44',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+  self.assertEqual(app.VERSION,'1.0.45'); self.assertIn('v1.0.45',HTML)
+  self.assertIn('1.0.45',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

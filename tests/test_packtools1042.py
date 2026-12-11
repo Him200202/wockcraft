@@ -245,7 +245,7 @@ class RenameDuplicateIcon(unittest.TestCase):
         self.assertEqual(new['world_icon.jpeg'], jpeg(400, 400))
         self.assertNotIn('world_icon.png', new)
         self.assertTrue(any('800x450' in c for c in changes))
-        self.assertTrue(any('not cropped' in c for c in changes))
+        self.assertTrue(any('retakes this picture' in c for c in changes))
         for bad in (b'\x89PNG\r\n\x1a\n' + b'0' * 40, b'', b'\xff\xd8\xff',
                     jpeg()[:-2], b'\xff\xd8\xff' + b'0' * (5 * 1024 * 1024)):
             with self.assertRaises(MinecraftError):

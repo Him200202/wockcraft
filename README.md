@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.44 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.45 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -840,3 +840,11 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Inventory is kit shortcuts plus a custom preset: the 1,000-plus item list is gone (catalog data is search-only, 24 results max while typing). Tap any of 36 slots + armor + offhand, search verified vanilla or this world's addon items, pick + count; filled slots replace what is there via LevelDB at Send, empty slots untouched. Named presets save on this PC and are re-validated at apply time. Enchant/armor and give-items folded below.
 - Spawn eggs kit also carries the gear to kill what it spawns: max netherite sword, power/infinity bow + arrows, shield, full protection netherite armor, totem, cooked beef and golden apples, all original eggs kept (19 free slots; adds to inventory, does not replace equipped gear).
 - Texture pack proven working in game by Professor 2026-12-11 (flattened Better Skies). Custom preset unproven live until his Xbox test.
+
+## 1.0.45 additions
+
+- Ender chest editor: the chosen player's real 27-slot `EnderChestInventory`, same tap-a-slot search as the custom preset, clear a slot, untouched slots unchanged. Verified vanilla or exact bound-addon ids, max stacks.
+- Simple teleport buttons only: Overworld spawn (the world's own level.dat spawn), Nether (the player's recorded Nether spawn when the save has one, else world spawn X/Z divided by 8 at Y 80), End (just above the vanilla platform spot, 100, 49, 0). Writes `DimensionId`/`Pos` and zeroes `Motion`/`FallDistance` where present. Terrain is not checked and no destination is claimed safe: the Nether can be inside netherrack or over lava, and the End platform only generates on portal entry.
+- Other players: every real LevelDB player in the world (`~local_player` plus `player_*` keys read from the database, never constructed) in one picker; Player, Inventory and Ender chest edit the chosen player, and the other-key digest proves only that key changed. Names only where the NBT really carries one (Bedrock normally stores no gamertag), otherwise You / Player N with dimension and XP. Unreadable player records are listed disabled with the reason.
+- World icon audit (Professor's JPG did not show): send pipeline was correct (changed/new icon atom uploads and read-back verifies; wrapper/EMBEDDED name live-shaped; UI already re-encodes any decodable image to 800x450 baseline JPEG, so format/progressive was not the cause). Fixed the real holes: a chosen-but-not-applied icon is applied at Send, never silently skipped; transparent images get a white background instead of black; the app thumbnail cache unwraps Xbox atoms (it threw every real thumbnail away); send diagnostic names the icon atom/hash. Honest limitation: Minecraft retakes the thumbnail on save-and-quit, so a custom icon lasts until the world is next played; console thumbnail cache/sync is also unproven. No guessed custom-thumbnail flag is written.
+- Unproven live until Professor's Xbox test.

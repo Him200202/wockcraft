@@ -93,8 +93,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.44")
-        self.assertIn("v1.0.44", HTML)
+        self.assertEqual(app.VERSION, "1.0.45")
+        self.assertIn("v1.0.45", HTML)
 
 
 if __name__ == '__main__':

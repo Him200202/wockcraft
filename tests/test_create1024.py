@@ -44,5 +44,5 @@ class CreateTests(unittest.TestCase):
         seeded=src[src.index('def send_seeded'):]
         self.assertIn('unavailable', seeded[:900])
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.31'); self.assertIn('v1.0.31',HTML)
+        self.assertEqual(app.VERSION,'1.0.32'); self.assertIn('v1.0.32',HTML)
 if __name__=='__main__': unittest.main()

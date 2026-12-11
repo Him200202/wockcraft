@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.31. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.31</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.32. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.32</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6077,7 +6077,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.31</span></span>
+      <span class="foot-actions"><span id="version">v1.0.32</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6141,8 +6141,8 @@ async function api(path,body){let r;
   $('error').textContent=msg;showToast(msg,'error');
   const err=new Error(msg);err._surfaced=true;throw err}
  $('error').textContent='';return j}
-let pendingSendLabel=null;
-function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
+let pendingSendLabel=null,pendingKind=null;
+function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;pendingKind=s.pendingKind||null;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
  const isNew=s.update&&s.update.latest&&s.update.latest!==s.version&&s.update.latest!==s.update.skip;
  $('updateBtn').classList.toggle('is-new',!!isNew);
  $('updateBtn').querySelector('.mast-pill-label').textContent=isNew?'Update available':'v'+s.version;
@@ -6238,7 +6238,10 @@ async function sendToXbox(btn){
     pending (or the form changed since the last preview), Send
     previews/recompiles the current edits itself first. The server
     does the same if anything still slips through. */
- if(worldLoaded&&(hasUnsavedEdits()||!pendingSendLabel)){
+ /* 1.0.32: a pending files send (addon/pack/import/structure) is NEVER overwritten by auto-recompiling form edits -- that turned Professor's addon into a no-change world edit ("No local changes to upload"). A chosen-but-unchecked pack attaches itself first. */
+ if(worldLoaded&&pendingKind!=='files'&&$('packFile').files[0]){
+  const ok=await runBusy(btn,'Attaching pack…',()=>attachChosenPack(),$('sendStatus'));if(!ok)return}
+ if(worldLoaded&&pendingKind!=='files'&&(hasUnsavedEdits()||!pendingSendLabel)){
   const ok=await runBusy(btn,'Recompiling current edits…',()=>previewEdits(),$('sendStatus'));
   if(!ok)return;
   $('sendStatus').textContent='Current edits recompiled — confirm to send them to Xbox.'}
@@ -6531,11 +6534,13 @@ $('applyCustomSeed').onclick=()=>{const v=customSeedValue();if(!v)return;
  $('error').textContent='Seed '+v+' put in the World tab seed field [experimental — new chunks only]. Then Send to Xbox.';
  selectTab('world')};
 // Pack attach (Import tab)
-$('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
+async function attachChosenPack(){const f=$('packFile').files[0];if(!f)return false;
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
- readyToSend('Pack attach');showState(j.state)});
+ readyToSend('Pack attach');showState(j.state);return true}
+$('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{if(!$('packFile').files[0]){showToast('Choose a pack file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
+ await attachChosenPack()});
 
 // Experimental mods: quick toast only, no ack checkbox (backup still gates send)
 // 1.0.14: the experimental notice is one toast kind among others now.

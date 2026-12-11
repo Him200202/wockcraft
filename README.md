@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.31 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.32 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,3 +595,10 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.32 additions
+
+- Addon send fixed: a pending pack/import is never overwritten by
+  auto-recompiling form edits at Send (the "No local changes to
+  upload" failure); a chosen-but-unchecked pack attaches itself
+  first. Truly nothing changed now says so plainly.

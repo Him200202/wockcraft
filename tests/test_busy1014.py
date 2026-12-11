@@ -301,8 +301,8 @@ class UiBusyTests(unittest.TestCase):
         self.assertIn("showToast(msg||'Experimental','info',2200)", HTML)
 
     def test_version_1014(self):
-        self.assertEqual(app.VERSION, '1.0.31')
-        self.assertIn('v1.0.31', HTML)
+        self.assertEqual(app.VERSION, '1.0.32')
+        self.assertIn('v1.0.32', HTML)
         self.assertNotIn('v1.0.13', HTML)
 
 

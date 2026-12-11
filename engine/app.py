@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.31'
+VERSION = '1.0.32'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -37,7 +37,7 @@ DATA = data_dir()
 LOCK = threading.Lock()
 STATE = {'stage': 'connect', 'identity': None, 'games': [], 'worlds': [], 'selected': None,
          'backup': None, 'changes': [], 'error': None, 'supported': os.name == 'nt',
-         'pendingSend': None}
+         'pendingSend': None, 'pendingKind': None}
 
 # Top tabs (1.0.13): free navigation -- the user can go back and forth
 # through Connect / Sign in / Download / Operations / Edit / Send back
@@ -163,6 +163,8 @@ XBOX_ERRORS = {
 }
 def plain_error(e):
     if isinstance(e, ToolError):
+        if str(e).strip() == 'No local changes to upload':
+            return 'Nothing changed in this world yet, so there is nothing to send. Make an edit or attach a pack on the Import tab first. Nothing was uploaded.'
         code, detail = cloud_errors.classify(e)
         if code in XBOX_ERRORS:
             return XBOX_ERRORS[code] + ((' (' + detail + ')') if detail and detail != code else '')
@@ -184,11 +186,13 @@ def set_pending_send(kind, label, import_world=False):
     SESSION['pending_kind'] = kind
     SESSION['pending_import'] = bool(import_world)
     STATE['pendingSend'] = label
+    STATE['pendingKind'] = kind
 
 def clear_pending_send():
     SESSION['pending_kind'] = None
     SESSION['pending_import'] = False
     STATE['pendingSend'] = None
+    STATE['pendingKind'] = None
 
 def close_session():
     # Wockstar Controller.close(): storage transport owns the broker pipe.
@@ -541,7 +545,7 @@ def sign_in():
     close_session()
     STATE.update(stage='signin', identity=None, games=[], worlds=[],
                  selected=None, backup=None, changes=[], error=None,
-                 pendingSend=None)
+                 pendingSend=None, pendingKind=None)
     SESSION['pending_kind'] = None
     SESSION.update(manifest=None, etag=None, container=None, level_atom=None,
                    atom_names={}, embedded=False, unknown_atoms=[],

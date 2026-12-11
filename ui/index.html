@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.36. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.36</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.37. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.37</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5874,7 +5874,7 @@ body{background:#000}
 <div id="worlds"></div>
 <div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
 <div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div><div class="group"><div class="section-head"><h2>SETTINGS diagnostic (skins?)</h2><p>Read-only check of the cloud SETTINGS container: names, sizes, types and skin-related key names only, values redacted. No lock, nothing written. Skins are not claimed — this decides what SETTINGS holds.</p></div>
-<div class="row"><button class="btn" id="settingsDiagnostic" type="button">Run SETTINGS diagnostic</button><button class="btn" id="copySettingsDiagnostic" type="button">Copy report</button></div>
+<div class="row"><button class="btn" id="settingsDiagnostic" type="button">Download SETTINGS diagnostic</button><button class="btn" id="copySettingsDiagnostic" type="button">Copy report</button></div>
 <div class="fields"><div class="field"><span class="name">Report</span><div class="inputs"><textarea id="settingsReport" rows="8" readonly></textarea></div></div></div></div></div>
 <div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
@@ -6097,7 +6097,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.36</span></span>
+      <span class="foot-actions"><span id="version">v1.0.37</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6197,9 +6197,11 @@ function renderWorlds(worlds){
  worldsLoaded=true;
  $('worlds').innerHTML=worlds.length?worlds.map(w=>{
   const name=w.levelName||w.displayName||w.container;
+  if(w.settings)return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="/art/icon.png"><span class="world-meta"><span class="world-name-row"><span class="nm">SETTINGS</span><span class="mode-badge mode-unknown">Not a world</span></span><span class="detail">Minecraft options.txt, not a world. Read-only diagnostic: downloads it, shows skin-related key names only, values redacted. Nothing written.'+(fmtSize(w.sizeBytes)?' · '+esc(fmtSize(w.sizeBytes)):'')+(fmtWhen(w.cloudAt)?' · Cloud: '+esc(fmtWhen(w.cloudAt)):'')+'</span></span><button class="btn primary" data-settings-diagnostic="1">Download SETTINGS diagnostic</button></div>';
   return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button></div>'}).join('')
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
- document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}))}
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}));
+ document.querySelectorAll('[data-settings-diagnostic]').forEach(b=>b.onclick=()=>runSettingsDiagnostic(b))}
 $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
  gamesAvailable=j.games.length>0;
  $('gamesCard').hidden=false;
@@ -6589,9 +6591,19 @@ document.addEventListener('change',checkExperimentalToast);
 document.addEventListener('input',checkExperimentalToast);
 
 /* 1.0.34: read-only SETTINGS diagnostic (values redacted server-side) */
-$('settingsDiagnostic').onclick=()=>runBusy($('settingsDiagnostic'),'Reading SETTINGS…',async()=>{const r=await fetch('/api/settings-diagnostic');const j=await r.json();
- if(!r.ok||j.error)throw new Error(j.error||'SETTINGS diagnostic failed.');
- $('settingsReport').value=j.report});
+/* 1.0.37: shared by the SETTINGS row and the section below. The old
+   report is cleared first and a failure is written into the report,
+   so a stale message can never look like a fresh answer; no-store
+   plus a cache-buster, and the report itself starts with the engine
+   version. */
+function runSettingsDiagnostic(btn){return runBusy(btn,'Reading SETTINGS…',async()=>{
+ $('settingsReport').value='Reading SETTINGS…';
+ try{const r=await fetch('/api/settings-diagnostic?t='+Date.now(),{cache:'no-store'});const j=await r.json();
+  if(!r.ok||j.error)throw new Error(j.error||'SETTINGS diagnostic failed.');
+  $('settingsReport').value=j.report}
+ catch(e){$('settingsReport').value='SETTINGS diagnostic failed: '+((e&&e.message)||e)+'\nNothing was written. Check the Xbox app is signed in, then try again.';throw e}
+ $('settingsReport').scrollIntoView({behavior:'smooth',block:'center'})})}
+$('settingsDiagnostic').onclick=()=>runSettingsDiagnostic($('settingsDiagnostic'));
 $('copySettingsDiagnostic').onclick=()=>{const t=$('settingsReport');t.select();if(navigator.clipboard&&t.value)navigator.clipboard.writeText(t.value)};
 
 /* 1.0.34: custom painting + disc music. Painting sizes are the

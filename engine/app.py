@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.36'
+VERSION = '1.0.37'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -553,6 +553,13 @@ SETTINGS_MAX_ATOMS = 128
 SETTINGS_MAX_ATOM_BYTES = 2 * 1024 * 1024
 SETTINGS_MAX_TOTAL_BYTES = 16 * 1024 * 1024
 _SKIN_KEY = re.compile(r'skin|cape|persona|character|appearance', re.I)
+
+def is_settings_container(name):
+    """1.0.37: SETTINGS,savedgame is Minecraft's options.txt (live
+    hash-proven, 1.0.36), NOT a world -- world containers are
+    WORLD<id>,savedgame, so the exact base name decides. It must
+    never go through Download & edit / download_world."""
+    return str(name or '').split(',')[0].strip().lower() == 'settings'
 _SAFE_KEY = re.compile(r'^[A-Za-z0-9_.:-]{1,80}$')
 
 def _skin_keys(value, found=None, depth=0):
@@ -604,8 +611,13 @@ def settings_diagnostic(storage=None):
     containers, _pages = storage.list_containers()
     names = [str(c.get('fileName') or '') for c in containers]
     hits = [n for n in names if 'settings' in n.lower()][:4]
-    lines = ['Wockcraft SETTINGS diagnostic (read-only: no lock, no '
-             'upload, no write; all values redacted)']
+    # 1.0.37: version first. Professor got the pre-1.0.36 line back
+    # ('size not in manifest, not downloaded') from a build that
+    # should have been 1.0.36, and the unversioned report could not
+    # say which engine wrote it -- 1.0.36's code cannot skip a sole
+    # unsized atom (total starts 0, only a known oversize is capped).
+    lines = ['Wockcraft %s SETTINGS diagnostic (read-only: no lock, no '
+             'upload, no write; all values redacted)' % VERSION]
     if not hits:
         lines += ['No container with SETTINGS in its file name.',
                   'Containers (%d): %s' % (len(names), ', '.join(names[:64]))]
@@ -730,6 +742,11 @@ def choose_game(index):
         # Adventure, Hardcore -- every world is selectable for editing.
         set_progress('Loading worlds… %d of %d' % (i + 1, total),
                      int(100 * (i + 1) / total) if total else 100)
+        if is_settings_container(world['container']):
+            # 1.0.37: not a world -- no level.dat meta fetch, and the
+            # UI row offers the read-only diagnostic, never edit.
+            world.update(settings=True, previewUrl=None)
+            continue
         meta = fetch_world_meta(storage, world['container'])
         if meta.get('sizeBytes') is None:
             meta.pop('sizeBytes', None)
@@ -819,6 +836,11 @@ def download_world(container_name):
     # world's download fail (or sit silent for minutes). Only the
     # chosen world is backed up now; other worlds can neither block
     # nor slow it.
+    if is_settings_container(container_name):
+        raise ToolError('SETTINGS is not a world -- it is Minecraft\'s '
+                        'options.txt. Use Download SETTINGS diagnostic '
+                        'on the Download page instead. Nothing was '
+                        'downloaded or uploaded.')
     require_connection()
     storage = SESSION['storage']
     folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
@@ -1690,6 +1712,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(raw)))
+        # 1.0.37: no-store unless a route sets its own caching (item
+        # art). The WebView2 profile is persistent across builds, and
+        # a cached index/API answer must never masquerade as the new
+        # engine's -- the unversioned stale SETTINGS report lesson.
+        if not any(n.lower() == 'cache-control' for n, _v in (extra_headers or [])):
+            self.send_header('Cache-Control', 'no-store')
         for name, value in (extra_headers or []):
             self.send_header(name, value)
         self.end_headers(); self.wfile.write(raw)

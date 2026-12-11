@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.36 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.37 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,24 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.37 additions
+
+- SETTINGS is not a world: its Download-page row now says so and
+  offers only the read-only Download SETTINGS diagnostic (no
+  Download & edit, no level.dat meta fetch; download_world refuses
+  it plainly). Professor got the pre-1.0.36 "not downloaded
+  (diagnostic cap)" line back; 1.0.36's code cannot skip a sole
+  unsized atom and there is only one diagnostic path, but the
+  report carried no version and responses had no Cache-Control
+  while the WebView2 profile persists across builds, so a stale or
+  old-build answer was indistinguishable. Now the report starts
+  with the engine version, every response is no-store unless a
+  route sets its own caching, the diagnostic fetch is no-store
+  with a cache-buster, the old report is cleared first, and a
+  broker/download failure is written into the report plainly.
+  Values stay redacted; no lock, upload or write. Skins still not
+  claimed until the versioned report lands.
 
 ## 1.0.36 additions
 

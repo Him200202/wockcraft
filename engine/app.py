@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.17'
+VERSION = '1.0.18'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -842,7 +842,7 @@ def _send_import_replace(storage, files, encoded):
             except Exception: pass
 
 
-def _send_import_new(storage, files, encoded):
+def _send_import_new(storage, files, encoded, embedded=False, atom_names=None, note=None):
     """Create a brand-new container for the imported world (1.0.17).
 
     No download, no backup, no existing container is touched. The
@@ -872,18 +872,81 @@ def _send_import_new(storage, files, encoded):
                        manifest=returned,
                        etag=response.headers.get('etag'),
                        files=dict(files), level_data=files['level.dat'],
-                       atom_names={}, embedded=False, unknown_atoms=[],
+                       atom_names=dict(atom_names or {}), embedded=embedded,
+                       unknown_atoms=[],
                        edited=None, sent=True)
         STATE.update(stage='done', error=None,
                      selected={'container': name, 'levelName': display, **summary})
         finish_progress('Sent and checked')
         return {'verified': True, 'imported': len(files), 'backup': None,
                 'container': name, 'created': True,
-                'note': 'New world created on Xbox -- nothing was replaced, so there is no backup to restore.'}
+                'note': note or 'New world created on Xbox -- nothing was replaced, so there is no backup to restore.'}
     finally:
         if locked:
             try: storage.release_lock(uploaded=created)
             except Exception: pass
+
+def preview_seeded_world(body):
+    """1.0.18: Seeds & Maps is standalone. Browsing/copying seeds
+    needs no download and no sign-in; adding a seeded world is gated
+    only on sign-in + chosen game at send time, like standalone
+    import. Preview builds a fresh level.dat (RandomSeed, name,
+    survival/creative) in the proven Xbox atom form -- wrapper
+    prefix + "level.dat" + normal Bedrock level.dat -- and queues it
+    as its own pending kind, so the single Send to Xbox button
+    always creates a NEW container and can never replace a
+    downloaded world. [experimental]: a container carrying only
+    level.dat, with Minecraft expected to generate db/ on first
+    load, is unproven on the live service."""
+    body = body or {}
+    raw_seed = str(body.get('seed', '')).strip()
+    try:
+        seed = int(raw_seed, 10)
+    except (TypeError, ValueError):
+        raise ToolError('That seed is not a whole number. Nothing was uploaded.')
+    mode = str(body.get('mode') or 'survival').lower()
+    name = str(body.get('name') or '').strip() or ('Seed %s' % seed)
+    try:
+        inner = minecraft.new_seeded_level_dat(
+            seed, name, mode,
+            last_played=int(datetime.now().astimezone().timestamp()))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e) + ' Nothing was uploaded.')
+    files = {'level.dat': minecraft.xbox_atom_wrapper('level.dat') + inner}
+    SESSION['pending_seeded'] = files
+    set_pending_send('seeded', 'Seeded world')
+    summary = minecraft.world_summary(files['level.dat'])
+    changes = ['New %s world "%s" from seed %s [experimental]'
+               % (mode, summary['levelName'], seed),
+               'Creates a new world on Xbox; no downloaded world is '
+               'touched. Minecraft generating the rest of the world '
+               'from level.dat on first load is unproven -- test on a '
+               'burner account first.']
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'seed': str(seed), 'mode': mode, **summary}
+
+
+def send_seeded(confirmed):
+    """Create the previewed seeded world as a NEW Xbox container.
+    Sign-in + chosen game only; no download, no backup, and never a
+    replace -- even when a world is downloaded."""
+    if confirmed is not True:
+        raise ToolError('xbox_confirm_needed')
+    require_connection()
+    storage = SESSION.get('storage')
+    files = SESSION.get('pending_seeded')
+    if not storage or not files:
+        raise ToolError('Sign in and choose Minecraft, then add a seeded '
+                        'world first. Nothing was uploaded.')
+    minecraft.parse_level_dat(files['level.dat'])
+    encoded = {embedded_atom_name('level.dat'): files['level.dat']}
+    return _send_import_new(
+        storage, files, encoded, embedded=True,
+        atom_names={'level.dat': embedded_atom_name('level.dat')},
+        note='Seeded world created on Xbox [experimental] -- nothing '
+             'was replaced, so there is no backup to restore. Open '
+             'Minecraft and check it appears and generates.')
+
 
 def preview_moblab(body):
     if False:
@@ -969,10 +1032,12 @@ def seeds_catalog():
                                     'source': cells[3],
                                     'category': category})
     return {'entries': entries, 'maps': maps,
-            'guidance': 'Copy a seed for a new world, or Apply to put it in '
-                        'this world seed field [experimental - only newly '
-                        'generated chunks change]. Match Bedrock + version '
-                        'on a seed map before committing.'}
+            'guidance': 'Standalone: browse and copy seeds with no download. '
+                        'Add seeded world to Xbox creates a fresh world from '
+                        'a seed [experimental], gated only on sign-in + '
+                        'Minecraft. Apply puts a seed in a downloaded '
+                        'world seed field [experimental - only newly '
+                        'generated chunks change].'}
 
 def catalog():
     path = ROOT / 'WORLD-CATALOG.md'
@@ -982,7 +1047,12 @@ def catalog():
                         'credit the creator, charge for the import service only. '
                         'Wockcraft does not bundle or host .mcworld files. '
                         'Check terms before a paid job; non-commercial worlds '
-                        'need creator permission.'}
+                        'need creator permission. Browsing needs no download: '
+                        'download the .mcworld from the creator page, then '
+                        'Worlds -> Import sends it to Xbox as a new world, '
+                        'gated only on sign-in + Minecraft. Catalog worlds '
+                        'are not auto-added -- Wockcraft does not bundle or '
+                        'rehost creator files.'}
 
 def rescue(body):
     if False:
@@ -1162,6 +1232,8 @@ def send_pending(confirmed):
         result = send_back(True)
     elif kind == 'files':
         result = send_import(True)
+    elif kind == 'seeded':
+        result = send_seeded(True)
     else:
         raise ToolError('Nothing to send yet: preview an edit first, '
                         'then use Send to Xbox here.')
@@ -1341,6 +1413,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/send-pending': result = send_pending(body.get('confirmed') is True)
                 elif path == '/api/import/preview': result = preview_import(body.get('data', ''))
                 elif path == '/api/import/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/seeds/add-preview': result = preview_seeded_world(body)
+                elif path == '/api/seeds/send': result = send_seeded(body.get('confirmed') is True)
                 elif path == '/api/moblab/preview': result = preview_moblab(body)
                 elif path == '/api/moblab/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)

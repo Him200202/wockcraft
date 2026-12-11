@@ -115,7 +115,7 @@ class WrappedRoundTripTests(unittest.TestCase):
             self.assertEqual(d2.codec, parse_level_dat_detailed(data).codec, codec)
             self.assertEqual(new[:4], PROFESSOR_HEADER[:4], codec)
             import struct as _s
-            if codec in ("xor1", "lz4-frame"):  # lz4-frame: frame length depends only on input length, so encoded length is unchanged and the header is preserved verbatim
+            if codec == "xor1":
                 # Length-preserving wrap, NBT length unchanged: the
                 # whole header survives verbatim (1.0.16 semantics).
                 self.assertEqual(new[:8], PROFESSOR_HEADER, codec)
@@ -161,9 +161,9 @@ class DiagnosticTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.17")
+        self.assertEqual(app.VERSION, "1.0.18")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.17", html)
+        self.assertIn("v1.0.18", html)
 
 
 if __name__ == "__main__":

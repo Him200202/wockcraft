@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.17 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.18 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -251,6 +251,41 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.18 additions
+
+- level.dat SOLVED from the real diagnostic bytes: no encryption or
+  compression. An Xbox level.dat atom is a wrapper prefix
+  (`00 02 00 00 00 00 01 00 00 00 00 00` + filename length), the
+  ASCII filename, then a completely normal Bedrock level.dat (8-byte
+  LE header + NBT; live file: version 10, NBT 3045 bytes at offset
+  31, exact to end of file). `parse_level_dat_detailed` detects it
+  filename-anchored in the first 256 bytes (level.dat_old too), or
+  by a bounded scan for a plausible inner header + world-keyed NBT,
+  records `.wrapper_prefix`, and `build_level_dat` writes prefix +
+  filename back verbatim, updating only the inner length field when
+  the NBT length changes. Verified locally against the real
+  diagnostic file (parse, summary, byte-identical rebuild, same- and
+  changed-length edit round-trips); the file itself is NOT in the
+  repo -- tests are synthetic. The 1.0.17 codec candidates stay as a
+  fallback, after the proven form.
+- Seeds & Maps and Catalog are standalone: browsing/copying seeds
+  and browsing the catalog need no download (only World / Player /
+  Inventory / Rescue, pack attach and Apply-seed stay gated on a
+  downloaded world). **Add seeded world to Xbox [experimental]**
+  builds a fresh level.dat (RandomSeed, name, Survival/Creative) in
+  the proven Xbox atom form under `EMBEDDED_<sha1("level.dat")>` and
+  creates a NEW container, gated only on sign-in + Minecraft, never
+  replacing a downloaded world. Unproven live: the container carries
+  only level.dat, so Minecraft generating db/ on first load still
+  needs a burner-account test, and the container-create step itself
+  is still unproven. Catalog worlds are not auto-added (creator
+  files are not bundled or rehosted); download the .mcworld from the
+  creator page, then Worlds -> Import sends it standalone.
+  Tests: `tests/test_leveldat1018.py` (synthetic wrapper parse /
+  round-trips / scan / level.dat_old / corrupt refused, seeded
+  preview + new-container send with fake storage, never-replace,
+  sign-in gate, standalone UI gate).
 
 ## 1.0.17 additions
 

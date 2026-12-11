@@ -5842,7 +5842,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.17. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.17</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.18. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.18</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5869,7 +5869,7 @@ body{background:#000}
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
-<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. Mod tabs stay disabled until a world is loaded.</div>
+<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps and Catalog work standalone, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
 <div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds"></span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" tabindex="-1" data-tab="catalog"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="tag" data-count="catalog"></span></span><span class="lbl">Catalog</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
 
@@ -6013,7 +6013,11 @@ body{background:#000}
 <div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></section>
 
 <section class="tab-panel" id="panel-seeds" role="tabpanel" aria-labelledby="tab-seeds" hidden>
-<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Real Bedrock seeds, sourced and categorized. Copy one for a new world, or Apply to put it in this world’s seed field [experimental — only newly generated chunks change]. Seeds can shift between game versions; the version each source listed is shown.</p></div>
+<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Standalone — no download needed. Real Bedrock seeds, sourced and categorized: copy one, or <b>Add seeded world to Xbox</b> to create a fresh world from it [experimental] (sign in + choose Minecraft first; it always makes a new world, never replaces a downloaded one). Apply puts a seed in a downloaded world’s seed field [experimental — only newly generated chunks change]. Seeds can shift between game versions; the version each source listed is shown.</p></div>
+<div class="fields">
+<div class="field"><span class="name">New seeded world name</span><div class="inputs"><input type="text" id="seededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="seededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></div></div>
+<div class="field"><span class="name">Custom seed</span><div class="inputs"><input type="text" id="customSeed" placeholder="Any whole-number seed"><button class="btn primary" id="addCustomSeed" type="button">Add seeded world to Xbox [experimental]</button></div></div>
+</div><p class="detail" id="seededInfo"></p>
 <div class="fields"><div class="field"><span class="name">Search seeds</span><div class="inputs"><input type="text" id="seedSearch" placeholder="Search highlights, e.g. mansion, cherry, village"><select id="seedCat"><option value="">All categories</option></select><span class="detail" id="seedCount"></span></div></div></div>
 <div id="seedList"></div>
 <div class="section-head"><h2>Maps</h2><p id="mapsInfo"></p></div>
@@ -6027,14 +6031,14 @@ body{background:#000}
 <div class="section-head"><h2>Addon catalog</h2><p id="addonGuidance"></p></div>
 <div class="fields"><div class="field"><span class="name">Category</span><div class="inputs"><select id="addonCat"><option value="">All</option></select></div></div></div>
 <div id="addonList"></div>
-<div class="group"><div class="section-head"><h2>Attach a pack</h2><p>Addon / texture / skin pack (.mcpack/.mcaddon). Packs disable achievements. Backup is already made; preview first, then the Send back page.</p></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Attach a pack</h2><p>Addon / texture / skin pack (.mcpack/.mcaddon). Packs disable achievements. Backup is already made; preview first, then the Send back page.</p></div>
 <div class="fields">
 <div class="field"><span class="name">Pack type</span><div class="inputs"><select id="pack_kind"><option value="custom_pack">Addon / texture pack</option><option value="skin_pack">Skin pack</option></select></div></div>
 <div class="field"><span class="name">Pack file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
 </div>
 <div class="row"><button class="btn" id="packPreview" type="button">Preview pack attach</button></div>
 <ul class="changes" id="packAttachChanges"></ul></div>
-<div class="group"><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items, entities or skins go missing — backup is already made, preview first, then use the Send back page.</p></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items, entities or skins go missing — backup is already made, preview first, then use the Send back page.</p></div>
 <div class="row"><button class="btn" id="listPacks" type="button">List attached packs</button></div>
 <div id="packList"></div><ul class="changes" id="packChanges"></ul>
 </div>
@@ -6085,7 +6089,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.17</span></span>
+      <span class="foot-actions"><span id="version">v1.0.18</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6532,14 +6536,20 @@ async function loadSeeds(){if(SEEDS)return;return runTask('Loading seeds…',asy
  $('mapsInfo').textContent='Paste a seed into a seed-map tool, set edition to Bedrock and match the version, toggle structure/biome layers, click a marker for X/Z coordinates.';
  $('mapList').innerHTML=SEEDS.maps.map(m=>'<div class="list-row"><span class="nm">'+esc(m.name)+'</span><span class="detail">'+esc(m.detail)+'</span><span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Open map tool</a></span></div>').join('');
  renderSeeds()})}
+async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'Building seeded world…',async()=>{
+ const j=await api('/api/seeds/add-preview',{seed:String(seed),name:$('seededName').value.trim(),mode:$('seededMode').value});
+ $('seededInfo').textContent=j.changes.join(' ')+' Ready on the Send back page — sign in and choose Minecraft if you have not yet, then the one Send to Xbox button creates it.';
+ readyToSend('Seeded world');showState(j.state)})}
 function renderSeeds(){const q=$('seedSearch').value.trim().toLowerCase(),cat=$('seedCat').value;
  const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.highlights+' '+e.category+' '+e.seed).toLowerCase().includes(q)));
  $('seedCount').textContent=hits.length+' of '+SEEDS.entries.length+' seeds';
- $('seedList').innerHTML=hits.map((e,i)=>'<div class="list-row seed-card"><span class="nm">'+esc(e.seed)+'</span><span class="detail">'+esc(e.category)+' · '+esc(e.version)+'<br>'+esc(e.highlights)+'<br>Source: '+esc(e.source)+'</span><span class="row"><button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button><button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'">Apply to world [experimental]</button><a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div>').join('');
+ $('seedList').innerHTML=hits.map((e,i)=>'<div class="list-row seed-card"><span class="nm">'+esc(e.seed)+'</span><span class="detail">'+esc(e.category)+' · '+esc(e.version)+'<br>'+esc(e.highlights)+'<br>Source: '+esc(e.source)+'</span><span class="row"><button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button><button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'"'+(worldLoaded?'':' disabled title="Download a world first"')+'>Apply to world [experimental]</button><a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div>').join('');
  document.querySelectorAll('[data-copy-seed]').forEach(b=>b.onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.copySeed);b.textContent='Copied'});
+ document.querySelectorAll('[data-add-seed]').forEach(b=>b.onclick=()=>addSeededWorld(b,b.dataset.addSeed));
  document.querySelectorAll('[data-apply-seed]').forEach(b=>b.onclick=()=>{$('seed').value=b.dataset.applySeed;
   $('error').textContent='Seed '+b.dataset.applySeed+' put in the World tab seed field [experimental — new chunks only]. Then Preview edits.';selectTab('world')})}
 $('seedSearch').addEventListener('input',renderSeeds);$('seedCat').addEventListener('change',renderSeeds);
+$('addCustomSeed').onclick=e=>{const v=$('customSeed').value.trim();if(!v){showToast('Type a seed first.','error');return}addSeededWorld(e.currentTarget,v)};
 // Pack attach (Catalog tab)
 $('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
@@ -6561,18 +6571,21 @@ document.addEventListener('input',checkExperimentalToast);
 
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
+const STANDALONE_TABS=['worlds','seeds','catalog'];
 function gateEditor(loaded){worldLoaded=!!loaded;
  $('downloadFirst').hidden=worldLoaded;
  document.querySelectorAll('.round[data-tab]').forEach(t=>{
-  const lock=!worldLoaded&&t.dataset.tab!=='worlds';
+  const lock=!worldLoaded&&!STANDALONE_TABS.includes(t.dataset.tab);
   t.disabled=lock;t.setAttribute('aria-disabled',String(lock));
   t.style.opacity=lock?'0.35':'';t.title=lock?'Download a world first':''});
  document.querySelectorAll('.tab-panel').forEach(pn=>{
-  if(pn.id==='panel-worlds')return;
-  pn.style.opacity=worldLoaded?'':'0.4';
-  pn.querySelectorAll('input,select,button,textarea').forEach(el=>{el.disabled=!worldLoaded})});
+  const standalone=STANDALONE_TABS.includes(pn.id.replace('panel-',''));
+  pn.style.opacity=(worldLoaded||standalone)?'':'0.4';
+  pn.querySelectorAll('input,select,button,textarea').forEach(el=>{
+   el.disabled=!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed'))})});
  $('preview').disabled=!worldLoaded;
- if(!worldLoaded)selectTab('worlds')}
+ const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
+ if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('worlds')}
 const _showState3=showState;showState=function(s){_showState3(s);gateEditor(!!(s&&s.selected))};
 gateEditor(false);
 fetch('/api/state').then(r=>r.json()).then(showState);

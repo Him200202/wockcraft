@@ -82,7 +82,8 @@ def teleport_player_to_spawn(files):
                                                  original_nbt_len=_nlen,
                                                  codec=getattr(_detailed, "codec", None),
                                                  codec_trailing=getattr(_detailed, "codec_trailing", b""),
-                                                 original_encoded_len=getattr(_detailed, "encoded_len", None))
+                                                 original_encoded_len=getattr(_detailed, "encoded_len", None),
+                                                 wrapper_prefix=getattr(_detailed, "wrapper_prefix", b""))
     minecraft.validate_world_files(new)
     return new, ['Player teleported to spawn (%g, %g, %g)' % tuple(spawn)]
 

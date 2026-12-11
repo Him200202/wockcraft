@@ -31,6 +31,16 @@ same wrap on write, so download -> decrypt -> edit -> rebuild -> send
 round-trips in the same format the cloud gave us. A parse failure now
 also reports a diagnostic (first 64 bytes hex, size, entropy, magic
 guesses) instead of a bare refusal.
+1.0.18: the real diagnostic bytes solved it -- no encryption or
+compression at all. An Xbox level.dat atom is a wrapper prefix, the
+ASCII filename, then a completely normal Bedrock level.dat (8-byte
+LE header + NBT). Live shape: 14-byte prefix ending in the filename
+length, "level.dat", version 10, NBT length 3045, NBT root at
+offset 31, exact to end of file. The parser now detects that wrapper
+(filename-anchored first, then a bounded scan for a plausible inner
+header + world-keyed NBT), records it as .wrapper_prefix, and
+build_level_dat writes prefix + filename back verbatim, updating
+only the inner length field when the NBT length changes.
 """
 import bz2
 import gzip
@@ -524,20 +534,100 @@ def _wrapped_candidates(data):
             return
 
 
+def _inner_level_candidate(data, inner_offset, strict_length):
+    """Parse a normal Bedrock level.dat starting at inner_offset.
+
+    Returns (version, root, trailing, declared, header_bytes,
+    nbt_offset, nbt_len) or None. The inner header must be plausible
+    (a sane storage version, a non-empty payload that fits the file)
+    and the NBT must carry world keys, so a stray 0x0A byte inside a
+    wrapper or filename can never be mistaken for a world. With
+    strict_length the declared slice itself must parse exactly;
+    filename-anchored candidates also tolerate a declared length
+    that disagrees with the disk bytes, like plain files do."""
+    nbt_offset = inner_offset + 8
+    if inner_offset < 0 or nbt_offset >= len(data):
+        return None
+    if data[nbt_offset] != COMPOUND:
+        return None
+    version, declared = struct.unpack("<II", data[inner_offset:nbt_offset])
+    remaining = len(data) - nbt_offset
+    if not (1 <= version <= 1000) or not (0 < declared <= remaining):
+        return None
+    header = bytes(data[inner_offset:nbt_offset])
+    root = _parse_nbt_exact(data[nbt_offset:nbt_offset + declared])
+    if root is not None and len(LEVEL_DAT_KEYS & set(root)) >= 2:
+        return (version, root, bytes(data[nbt_offset + declared:]),
+                declared, header, nbt_offset, declared)
+    if strict_length:
+        return None
+    got = _try_payload(data[nbt_offset:], need_world_keys=True)
+    if got is None:
+        return None
+    root, trailing, nbt_len = got
+    return version, root, trailing, declared, header, nbt_offset, nbt_len
+
+
+def _xbox_atom_candidate(data):
+    """1.0.18: Xbox atom wrapper + filename + normal Bedrock level.dat.
+
+    Real bytes (Professor's diagnostic, 3076 bytes): prefix
+    ``00 02 00 00 00 00 01 00 00 00 00 00 00 09``, ASCII
+    "level.dat", then version 10 LE, length 3045 LE, NBT root at
+    offset 31 -- 31 + 3045 = 3076, exact. Filename-anchored
+    candidates in the first 256 bytes are tried first (level.dat_old
+    before level.dat, since one contains the other); failing that,
+    the first 256 bytes are scanned for an NBT root preceded by a
+    plausible 8-byte inner header whose declared length parses
+    exactly. Returns (values, wrapper_prefix) or None, where
+    wrapper_prefix is everything before the inner header (prefix +
+    filename), to be written back verbatim."""
+    head = bytes(data[:256])
+    for name in (b"level.dat_old", b"level.dat"):
+        start = 0
+        while True:
+            at = head.find(name, start)
+            if at < 0:
+                break
+            inner = at + len(name)
+            # "level.dat" inside "level.dat_old" is the longer name's
+            # job, already tried above.
+            if name == b"level.dat" and head[inner:inner + 4] == b"_old":
+                start = at + 1
+                continue
+            got = _inner_level_candidate(data, inner, strict_length=False)
+            if got is not None:
+                return got, bytes(data[:inner])
+            start = at + 1
+    for nbt_offset in range(8, min(256, len(data)) + 1):
+        if nbt_offset >= len(data) or data[nbt_offset] != COMPOUND:
+            continue
+        inner = nbt_offset - 8
+        if inner == 0:
+            continue  # plain file; the standard candidates own it
+        got = _inner_level_candidate(data, inner, strict_length=True)
+        if got is not None:
+            return got, bytes(data[:inner])
+    return None
+
+
 class _DetailedResult(tuple):
     """parse_level_dat_detailed's 7-tuple, plus the wrap that was
     found: .codec (e.g. 'zlib@8', None when the NBT was plain),
     .codec_offset (offset of the wrapped blob), .codec_trailing
     (bytes stored after the wrapped blob) and .encoded_len (length
-    of the wrapped blob as stored). Unpacks as a plain 7-tuple, so
-    existing callers keep working."""
+    of the wrapped blob as stored) and .wrapper_prefix (1.0.18:
+    Xbox atom prefix + filename before the inner 8-byte header,
+    b"" for plain files). Unpacks as a plain 7-tuple, so existing
+    callers keep working."""
     def __new__(cls, values, codec=None, codec_offset=None,
-                codec_trailing=b"", encoded_len=None):
+                codec_trailing=b"", encoded_len=None, wrapper_prefix=b""):
         obj = super().__new__(cls, tuple(values))
         obj.codec = codec
         obj.codec_offset = codec_offset
         obj.codec_trailing = bytes(codec_trailing or b"")
         obj.encoded_len = encoded_len
+        obj.wrapper_prefix = bytes(wrapper_prefix or b"")
         return obj
 
 
@@ -612,6 +702,13 @@ def parse_level_dat_detailed(data):
             # Preserve everything before the NBT as the header/prefix.
             return _DetailedResult(
                 (version_le, root, trailing, length_le, bytes(data[:offset]), offset, nbt_len))
+    # 3b. Proven Xbox atom: wrapper prefix + filename + normal
+    # Bedrock level.dat. Before the codec guesses, because this is
+    # what the real bytes actually are.
+    atom = _xbox_atom_candidate(data)
+    if atom is not None:
+        values, wrapper_prefix = atom
+        return _DetailedResult(values, wrapper_prefix=wrapper_prefix)
     # 4. Wrapped: decompression / XOR / byte-order transform at
     # offset 8 (titlestorage wrapper stripped) or 0.
     for codec, root, trailing, offset, codec_trailing, encoded_len in _wrapped_candidates(data):
@@ -623,7 +720,9 @@ def parse_level_dat_detailed(data):
         "level.dat could not be parsed (header bytes %s: LE version %d / "
         "length %d, BE version %d / length %d, %d bytes after the 8-byte "
         "header; no NBT root compound found at offset 0, 8, or in the "
-        "first 16 bytes; decompression / XOR / byte-swap candidates at "
+        "first 16 bytes, and no Xbox atom wrapper + filename + inner "
+        "level.dat in the first 256 bytes; decompression / XOR / "
+        "byte-swap candidates at "
         "offsets 0 and 8 also found no NBT with world keys; %s); world "
         "format not recognised, nothing was changed"
         % (header_bytes.hex(), version_le, length_le,
@@ -700,7 +799,7 @@ def _write_payload(out, t, v):
 
 def build_level_dat(version, root, trailing=b"", header_bytes=None,
                     original_nbt_len=None, codec=None, codec_trailing=b"",
-                    original_encoded_len=None):
+                    original_encoded_len=None, wrapper_prefix=b""):
     """Rebuild level.dat: same header version, header length set to the
     (new) NBT payload length, and any trailing bytes from the original
     file preserved verbatim after the NBT, untouched.
@@ -725,7 +824,19 @@ def build_level_dat(version, root, trailing=b"", header_bytes=None,
     cloud gave us, byte-for-byte in structure. The length field in
     an 8-byte header is the encoded length when it changed, and the
     header is preserved verbatim when the encoded length is
-    unchanged (original_encoded_len)."""
+    unchanged (original_encoded_len).
+
+    1.0.18: wrapper_prefix (Xbox atom prefix + ASCII filename, from
+    parse_level_dat_detailed's .wrapper_prefix) is prepended
+    verbatim; header_bytes is the inner 8-byte Bedrock header, so
+    only its length field is updated, and only when the NBT length
+    changed. The wrapper itself is never rewritten."""
+    if wrapper_prefix:
+        return bytes(wrapper_prefix) + build_level_dat(
+            version, root, trailing, header_bytes=header_bytes,
+            original_nbt_len=original_nbt_len, codec=codec,
+            codec_trailing=codec_trailing,
+            original_encoded_len=original_encoded_len)
     payload = bytearray(b"\x0a\x00\x00")
     payload = _write_payload(payload, COMPOUND, root)
     payload = bytes(payload)
@@ -964,11 +1075,15 @@ def apply_quick_options(data, options):
     _codec = getattr(_detailed, "codec", None)
     _codec_trailing = getattr(_detailed, "codec_trailing", b"")
     _encoded_len = getattr(_detailed, "encoded_len", None)
+    _wrapper = getattr(_detailed, "wrapper_prefix", b"")
     changes = []
     if package_label:
         changes.append(package_label)
     if _codec:
         changes.append("level.dat wrap detected: %s (re-applied on send)" % _codec)
+    if _wrapper:
+        changes.append("Xbox atom wrapper preserved (prefix + filename, "
+                       "%d bytes)" % len(_wrapper))
     if options.get("gamemode") in ("creative", "survival", "adventure"):
         mode = {"survival": 0, "creative": 1, "adventure": 2}[options["gamemode"]]
         _set(root, "GameType", INT, mode, changes, "Gamemode: " + options["gamemode"])
@@ -1187,7 +1302,8 @@ def apply_quick_options(data, options):
     new = build_level_dat(version, root, trailing, header_bytes=_hb,
                           original_nbt_len=_nlen, codec=_codec,
                           codec_trailing=_codec_trailing,
-                          original_encoded_len=_encoded_len)
+                          original_encoded_len=_encoded_len,
+                          wrapper_prefix=_wrapper)
     # Round-trip verify before anything leaves this function, including
     # that the trailing bytes survive the repack byte-for-byte.
     _d2 = parse_level_dat_detailed(new)
@@ -1197,7 +1313,8 @@ def apply_quick_options(data, options):
                                                 original_nbt_len=nlen2,
                                                 codec=getattr(_d2, "codec", None),
                                                 codec_trailing=getattr(_d2, "codec_trailing", b""),
-                                                original_encoded_len=getattr(_d2, "encoded_len", None)) != new:
+                                                original_encoded_len=getattr(_d2, "encoded_len", None),
+                                                wrapper_prefix=getattr(_d2, "wrapper_prefix", b"")) != new:
         raise MinecraftError("level.dat repack verification failed; nothing was changed")
     return new, changes
 
@@ -1242,7 +1359,61 @@ def world_summary(data):
             "cheatsEnabled": cheats,
             "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed"),
             "achievements": achievement_status(root),
-            "wrap": getattr(_d, "codec", None)}
+            "wrap": getattr(_d, "codec", None) or
+                    ("xbox-atom" if getattr(_d, "wrapper_prefix", b"") else None)}
+
+def new_seeded_level_dat(seed, name, mode="survival", last_played=0):
+    """1.0.18: a fresh, plain Bedrock level.dat for a seeded world.
+
+    Only the fields a new world needs to be identified and generated
+    (name, seed, mode, difficulty, spawn, generator); Minecraft is
+    expected to fill in the rest and create db/ on first load, which
+    is UNPROVEN on Xbox cloud -- callers must label it experimental.
+    Survival keeps cheats off and never-loaded-in-creative, so the
+    level.dat itself carries no achievement blockers."""
+    if mode not in ("survival", "creative"):
+        raise MinecraftError("Seeded world mode must be survival or creative; "
+                             "nothing was changed")
+    seed = int(seed)
+    if not (-(2 ** 63) <= seed < 2 ** 63):
+        raise MinecraftError("Seed is outside the 64-bit range Minecraft "
+                             "accepts; nothing was changed")
+    name = str(name or "").strip()
+    if not name:
+        raise MinecraftError("Give the seeded world a name first; "
+                             "nothing was changed")
+    creative = mode == "creative"
+    root = {
+        "LevelName": Tag(STRING, name[:64]),
+        "GameType": Tag(INT, 1 if creative else 0),
+        "Difficulty": Tag(INT, 2),
+        "RandomSeed": Tag(LONG, seed),
+        "SpawnX": Tag(INT, 0), "SpawnY": Tag(INT, 64),
+        "SpawnZ": Tag(INT, 0),
+        "Time": Tag(LONG, 0),
+        "LastPlayed": Tag(LONG, int(last_played or 0)),
+        "Generator": Tag(INT, 1),
+        "StorageVersion": Tag(INT, 10),
+        "commandsEnabled": Tag(BYTE, 0),
+        "cheatsEnabled": Tag(BYTE, 0),
+        "hasBeenLoadedInCreative": Tag(BYTE, 1 if creative else 0),
+        "IsHardcore": Tag(BYTE, 0),
+        "MultiplayerGame": Tag(BYTE, 1),
+        "LANBroadcast": Tag(BYTE, 1),
+    }
+    return build_level_dat(10, root)
+
+
+# The proven Xbox atom wrapper (1.0.18 diagnostic): a fixed 12-byte
+# prefix, the filename length as a big-endian u16, then the ASCII
+# filename -- 00 02 00 00 00 00 01 00 00 00 00 00 00 09 "level.dat".
+XBOX_ATOM_PREFIX = bytes.fromhex("000200000000010000000000")
+
+
+def xbox_atom_wrapper(filename):
+    name = str(filename).encode("ascii")
+    return XBOX_ATOM_PREFIX + struct.pack(">H", len(name)) + name
+
 
 import io, zipfile
 

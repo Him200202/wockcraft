@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.35'
+VERSION = '1.0.36'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -243,6 +243,7 @@ def known_logical_paths():
                  'world_behavior_pack_history.json',
                  'world_resource_pack_history.json',
                  'CLOUD_TIMESTAMP', 'CLOUD_WORLD_SAVE', 'scoreboard.dat',
+                 'options.txt',  # 1.0.36: SETTINGS atom, hash-proven live
                  'db/CURRENT', 'db/LOCK', 'db/LOG', 'db/LOG.old']
         for i in range(2000):
             paths.append('db/MANIFEST-%06d' % i)
@@ -621,8 +622,15 @@ def settings_diagnostic(storage=None):
             head = '- %s · %s' % (atom['name'],
                                   '%d bytes' % size if isinstance(size, int)
                                   else 'size not in manifest')
-            if not isinstance(size, int) or size > SETTINGS_MAX_ATOM_BYTES \
-                    or total + size > SETTINGS_MAX_TOTAL_BYTES:
+            # 1.0.36: live manifests carry NO size (Professor's SETTINGS:
+            # one atom, size absent), so unknown size must not refuse the
+            # download -- that made the diagnostic decide nothing. Only a
+            # KNOWN oversize is skipped; the broker returns whole atoms
+            # (no streaming), so the cap bounds what is analysed, and an
+            # oversize download is reported truncated, never hidden.
+            if (isinstance(size, int) and (size > SETTINGS_MAX_ATOM_BYTES
+                    or total + size > SETTINGS_MAX_TOTAL_BYTES)) \
+                    or total >= SETTINGS_MAX_TOTAL_BYTES:
                 lines.append(head + ' · not downloaded (diagnostic cap)')
                 continue
             try:
@@ -631,11 +639,18 @@ def settings_diagnostic(storage=None):
                 lines.append(head + ' · download failed: ' + plain_error(e)[:200])
                 continue
             total += len(data)
-            unwrapped = minecraft.unwrap_xbox_atom(data)
-            logical, payload = unwrapped if unwrapped else (None, data)
+            sample = data[:SETTINGS_MAX_ATOM_BYTES]
+            unwrapped = minecraft.unwrap_xbox_atom(sample)
+            logical, payload = unwrapped if unwrapped else (None, sample)
+            if logical is None:
+                logical = logical_name_for_atom(atom['name'])
+                if logical == atom['name']:
+                    logical = None
             kind, keys = _diagnostic_type(payload)
-            lines.append('%s · downloaded %d bytes · logical path: %s · '
+            lines.append('%s · downloaded %d bytes%s · logical path: %s · '
                          'type: %s%s' % (head, len(data),
+                             ' (first %d analysed, diagnostic cap)'
+                             % len(sample) if len(data) > len(sample) else '',
                              logical or '(no Xbox atom wrapper)', kind,
                              ' · skin-related keys (values redacted): '
                              + ', '.join(keys) if keys else ''))

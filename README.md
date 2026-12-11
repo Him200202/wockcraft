@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.35 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.36 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,19 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.36 additions
+
+- SETTINGS diagnostic fixed: live manifests carry no atom size, and
+  the old cap refused to download an unsized atom, so it decided
+  nothing. Unknown size now downloads anyway (only a known oversize
+  is skipped; analysis is bounded and truncation is reported), the
+  atom is unwrapped, and the report shows logical path, type/magic
+  and skin-related key names with all values redacted. The live
+  SETTINGS atom EMBEDDED_edc81a17eb9eeb987698fa5ca845254e61b8eae2
+  is sha1("options.txt") exactly, so SETTINGS is the options file,
+  not a skin pack container; what skin-related keys it holds is
+  what the fixed diagnostic reports. Skins are still not claimed.
 
 ## 1.0.35 additions
 

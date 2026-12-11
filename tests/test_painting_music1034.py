@@ -247,7 +247,7 @@ class DiagnosticTests(unittest.TestCase):
         atoms = [('EMBEDDED_a', u(1), len(options), options),
                  ('profile', u(2), len(js), js),
                  ('big', u(3), app.SETTINGS_MAX_ATOM_BYTES + 1, b'never'),
-                 ('unsized', u(4), None, b'never')]
+                 ('unsized', u(4), None, b'plain text')]  # 1.0.36: unknown size downloads
         storage = FakeStorage(['WORLDx,savedgame', 'SETTINGS,savedgame'], atoms)
         report = app.settings_diagnostic(storage)['report']
         for x in ('SETTINGS,savedgame', 'EMBEDDED_a', 'options.txt', 'text',
@@ -258,7 +258,7 @@ class DiagnosticTests(unittest.TestCase):
                        'SECRETACC', 'mp_username', 'gfx_gamma'):
             self.assertNotIn(secret, report)
         self.assertEqual([c for c in storage.calls if c.startswith('download')],
-                         ['download:' + u(1), 'download:' + u(2)])
+                         ['download:' + u(1), 'download:' + u(2), 'download:' + u(4)])
     def test_no_settings_container(self):
         report = app.settings_diagnostic(FakeStorage(['WORLDx,savedgame'], []))['report']
         self.assertIn('No container with SETTINGS', report)
@@ -279,13 +279,13 @@ class UiVersionTests(unittest.TestCase):
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
         self.assertNotIn('player.entity.json', HTML)
     def test_version_and_readme(self):
-        self.assertEqual(app.VERSION, '1.0.35'); self.assertIn('v1.0.35', HTML)
+        self.assertEqual(app.VERSION, '1.0.36'); self.assertIn('v1.0.36', HTML)
         for path in ('desktop/WockcraftShell/Program.cs',
                      'desktop/WockcraftShell/WockcraftShell.csproj',
                      '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.35', (ROOT / path).read_text())
+            self.assertIn('1.0.36', (ROOT / path).read_text())
             self.assertNotIn('1.0.33', (ROOT / path).read_text())
-        self.assertIn('Tag v1.0.35', README)
+        self.assertIn('Tag v1.0.36', README)
         self.assertIn('## 1.0.34 additions', README)
         self.assertIn('## 1.0.33 additions', README)  # history kept
         for x in ('Pack\n  Unlocker is NOT done', 'does not bypass a',

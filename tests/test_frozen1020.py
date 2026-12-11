@@ -153,8 +153,8 @@ class LayoutTests(unittest.TestCase):
             self.assertIn(hook, HTML)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.20')
-        self.assertIn('v1.0.20', HTML)
+        self.assertEqual(app.VERSION, '1.0.21')
+        self.assertIn('v1.0.21', HTML)
 
 
 if __name__ == '__main__':

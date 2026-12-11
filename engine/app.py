@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.20'
+VERSION = '1.0.21'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1020,8 +1020,9 @@ def seeds_catalog():
             'exact message.' % path)
     return {'entries': entries, 'maps': maps,
             'guidance': 'Standalone: pick any map with no download. '
-                        'Real sourced Bedrock seeds; the pictures are '
-                        'original biome preview art, not screenshots. '
+                        'Real sourced Bedrock seeds; each picture is that '
+                        'seed\'s real biome map around spawn, rendered '
+                        'with cubiomes, not screenshots. '
                         'Add seeded world to Xbox creates a fresh world '
                         'from a seed [experimental], gated only on '
                         'sign-in + Minecraft.'}

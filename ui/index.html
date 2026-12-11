@@ -5857,7 +5857,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.20. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.20</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.21. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.21</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6099,7 +6099,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.20</span></span>
+      <span class="foot-actions"><span id="version">v1.0.21</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6567,15 +6567,15 @@ async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'
  readyToSend('Seeded world');showState(j.state)})}
 let chosenSeed=null;
 function seedCard(e){return '<button type="button" class="map-card" data-map="'+esc(e.seed)+'" aria-pressed="'+String(chosenSeed===e.seed)+'">'
- +'<img loading="lazy" alt="'+esc(e.name)+' biome preview art" src="'+esc(e.image)+'">'
+ +'<img loading="lazy" alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">'
  +'<span class="map-body"><span class="map-chip">'+esc(e.category)+'</span>'
  +'<span class="map-name">'+esc(e.name)+'</span><span class="map-seed">'+esc(e.seed)+'</span>'
  +'<span class="map-hl">'+esc(e.highlights)+'</span></span></button>'}
 function showSeedDetail(e){chosenSeed=e.seed;
- $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' biome preview art" src="'+esc(e.image)+'">'
+ $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">'
  +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2>'
  +'<span class="map-seed">Seed '+esc(e.seed)+'</span><p>'+esc(e.highlights)+'</p>'
- +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+esc(e.source)+'<br>Picture: original biome preview art, not a screenshot of this seed.</p>'
+ +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+(e.sourceUrl?'<a href="'+esc(e.sourceUrl)+'" target="_blank" rel="noopener">'+esc(e.source)+'</a>':esc(e.source))+'<br>Picture: this seed\'s real biome map, 2560×1440 blocks around spawn (red marker).</p>'
  +'<span class="row"><input type="text" id="detailSeededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="detailSeededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></span>'
   +'<span class="row"><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button>'
  +'<button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button>'

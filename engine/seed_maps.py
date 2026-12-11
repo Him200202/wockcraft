@@ -3,12 +3,12 @@
 
 The seeds themselves are real, sourced Bedrock seeds parsed from
 SEEDS.md.  Each one gets a short display name, a biome theme and a
-bundled preview image.  The images are original biome-themed preview
-art generated for Wockcraft (scripts/generate_map_art.py), keyed to
-what the source says is actually in the world -- they are NOT
-screenshots of the seed, and the UI says so.  Guide screenshots were
-not bundled: they belong to the sites that published them, and
-hotlinks would break offline.
+bundled picture.  1.0.21: the picture is the REAL biome map of
+that seed, computed with cubiomes (scripts/render_seed_maps.py) --
+2560x1440 blocks around spawn.  Guide screenshots were not
+bundled: they belong to the sites that published them (no reuse
+licence; credit alone is not a licence), so the detail view
+credits and links the source instead.
 """
 import hashlib
 import re
@@ -69,6 +69,20 @@ THEME_NAMES = {
 }
 
 
+# Unambiguous source pages only (URLs verbatim from SEEDS.md Sources);
+# Sportskeeda seeds came from three pages, so no guessed link there.
+SOURCE_URLS = {
+    "Minecraft Wiki — Seed Templates": "https://minecraft.wiki/w/Seed_templates",
+    "Pro Game Guides": "https://progameguides.com/minecraft/minecraft-bedrock-seeds/",
+    "Pro Game Guides — Village Seeds": "https://progameguides.com/minecraft/minecraft-village-seeds",
+    "Sparked Host": "https://blog.sparkedhost.com/minecraft/best-minecraft-seeds-for-bedrock-1dot21dot130",
+    "Screen Rant": "https://screenrant.com/minecraft-best-seeds-bedrock-edition/",
+    "GameSkinny": "https://www.gameskinny.com/tips/top-best-minecraft-121-seeds/",
+    "9Minecraft": "https://www.9minecraft.net/11-rare-woodland-mansion-forest-village-seeds-for-minecraft-26-3-bedrock-edition/",
+    "Dexerto": "https://www.dexerto.com/minecraft/best-minecraft-seeds-codes-1494121/",
+    "Beebom": "https://beebom.com/best-minecraft-seeds/",
+}
+
 def theme_of(highlights):
     text = (highlights or "").lower()
     for needles, theme in THEMES:
@@ -107,7 +121,8 @@ def enrich(entries):
             name = "%s %d" % (name, seen[name])
         e["name"] = name
         e["image"] = "/art/maps/" + image_name(e["seed"])
-        e["imageKind"] = "preview art"
+        e["imageKind"] = "real biome map"
+        e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
     return entries
 
 

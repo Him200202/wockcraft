@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.20 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.21 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,25 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.21 additions
+
+- Seeds & Maps pictures are now the REAL biome map of each seed,
+  not generated clip-art: computed per seed with cubiomes (the
+  open-source MIT world-generation library; dev-only
+  scripts/render_seed_maps.py), surface biomes at 1:4 sampling,
+  2560x1440 blocks centred on spawn, Minecraft-style biome
+  colours, coastline/relief shading and a spawn marker, 1280x720.
+  Since 1.18 Java and Bedrock share (almost) the same biome layout
+  for a seed, so the 1.21 generator is the Bedrock biome map too.
+  Structure markers are deliberately not drawn -- Bedrock places
+  structures differently, so a Java marker would lie. Guide
+  screenshots are still not bundled: they belong to the sites that
+  published them (no reuse licence; credit alone is not a licence)
+  and Mojang's terms bar commercial use of game captures. The
+  detail view credits the seed's source and links it where the
+  page is unambiguous. Shading is cartographic, not claimed block
+  heights.
 
 ## 1.0.20 additions
 

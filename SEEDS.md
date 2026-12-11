@@ -6,10 +6,11 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 
 1.0.23: added Weird (crazy/glitched seeds) and Custom Builds (creator .mcworld maps — download from the creator page, then Worlds → Import; Wockcraft does not rehost files). No serious Bedrock Shrek house was found; the Shrek pick is a meme swamp, labelled as such.
 
-**Total: 75 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 16.
+**Total: 79 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 20.
 
 1.0.26: three MinecraftMaps Bedrock builds added, link-only (creators retain all rights; personal non-commercial use, no redistribution without creator permission — no screenshots bundled or hotlinked, screenshots live on their pages). MinecraftMaps is mostly Java; only listings labelled Bedrock Edition/.mcworld were added. Seed highlights are source-page claims, not verified in game.
 
+1.0.27: CurseForge checked. The plain Minecraft worlds search page is the Java section; Bedrock maps live under /minecraft-bedrock/maps. Four verified Bedrock maps added link-only. No thumbnails: the official 3rd-party API needs an Overwolf-reviewed, non-transferable API key that must not be disclosed, forbids saving/caching API data and competing products, and grants no express thumbnail licence; Wockcraft has no approved key or written licence, so nothing was scraped, bundled or hotlinked. Highlights below are creator-page claims, not verified in game.
 
 ## Spawn starts (11)
 
@@ -97,7 +98,7 @@ Crazy/glitched generation. Version risk: several sources state no version (Beebo
 | The Igloo Stronghold | `331476055` | PS4/Xbox console list; no version stated | An igloo basement connects to a stronghold, separated by only one shared wall. | Beebom — PS4 and Xbox |
 | The Igloo With No Secrets | `-7579317736739329164` | Minecraft 1.21 Bedrock | An igloo atop a hollow hill, leaving the path to its normally hidden basement fully visible. | Pro Game Guides |
 
-## Custom Builds (16)
+## Custom Builds (20)
 
 Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download from the creator page, then Worlds → Import as a new world. Old-version and huge-file caveats are in the version column. Fan recreations belong to their creators; credit kept.
 
@@ -119,6 +120,10 @@ Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download fr
 | 30 Ways to Die 2 | YZBWDLT | Bedrock 1.18.30 or higher, .mcworld, CC-BY-SA-4.0 stated on page | 30+ rooms where dying is winning, plus Easter egg and time-limited levels, advancements, DIY levels and speedrun mode; uses experimental gameplay. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/49663-30-ways-to-die-2 |
 | The Last Fortress | Parsa_Sf | Bedrock Edition (version not stated on page) | Automated Red vs Blue team PvP: 10-life system, command-block resets, kit armory, fortress and naval ships; page credits third-party add-ons. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/51837-minecraft-bedrock-pvp-map-the-last-fortress |
 | Hospitals Echo: The Tombs Curse | Vojin_Production | Bedrock horror, 1.20.40 recommended on page | Horror map with two endings, loud noises and jumpscares, multiplayer support and experimental camera controls. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/52063-hospitals-echo-the-tombs-curse |
+| Lucky Skyblock V5 | INTOR | CurseForge Bedrock listing 26.60; base map plus separate dependency pack, Beta APIs required per creator | Five biome islands, a shop, spawners and lucky blocks; creator warns entering without the dependency pack corrupts the world, so attach it first. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/lucky-tree-skyblock |
+| OP Tool Smith + Mod | INTOR | CurseForge Bedrock listing 26.60; addon version needs Beta APIs per creator | A village-and-outpost survival world built around a tool smith whose final trade tier the creator describes as overpowered netherite gear; achievements claim is the creator's. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/op-tool-smith |
+| Biome Spiral Parkour | Sunbun123 | CurseForge Bedrock listing 26.62 | Parkour up a spiral tower from Plains to the End, with checkpoints, shortcuts, a timer and completion ranks; multiplayer friendly per creator. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/biome-spiral-parkour |
+| Little Land SMP | AgentCMinecraft | CurseForge Bedrock listing 26.70; large, creator recommends Xbox Series X/S or better | A downloadable copy of a Bedrock Realm built over about four years; creator warns it can lag on low-end devices. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/little-land-smp |
 
 
 ## Maps — seed-map tools
@@ -155,7 +160,7 @@ Seed lists (URLs copied verbatim from search results):
 - Game Rant — weirdest seeds: https://gamerant.com/minecraft-best-weirdest-seeds/
 - CraftMC — top seeds February 2025: https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025
 - Beebom — PS4 and Xbox seeds: https://beebom.com/best-minecraft-seeds-ps4-xbox-one/
-- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock, MinecraftMaps); files and screenshots are not rehosted. Browse MinecraftMaps: https://www.minecraftmaps.com/search — mostly Java, only download listings labelled Bedrock Edition/.mcworld.
+- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock, MinecraftMaps); files and screenshots are not rehosted. Browse MinecraftMaps: https://www.minecraftmaps.com/search — mostly Java, only download listings labelled Bedrock Edition/.mcworld. Browse CurseForge Bedrock maps: https://www.curseforge.com/minecraft-bedrock/search?class=maps&page=1&pageSize=20&sortBy=total+downloads — the plain /minecraft/ worlds section is Java.
 
 Map tools and guides:
 

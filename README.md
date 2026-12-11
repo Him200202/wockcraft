@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.26 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.27 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,25 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.27 additions
+
+- CurseForge checked (Professor's link was the Java /minecraft/
+  worlds section; Bedrock is /minecraft-bedrock/maps). Four verified
+  Bedrock Custom Builds added link-only: Lucky Skyblock V5, OP Tool
+  Smith + Mod, Biome Spiral Parkour, Little Land SMP, plus a Browse
+  CurseForge Bedrock maps link. 79 maps (59 seeds + 20 builds).
+- No CurseForge thumbnails. The official 3rd-party API requires an
+  Overwolf-reviewed unique API key, non-transferable and not to be
+  disclosed (a shipped desktop binary cannot keep it secret),
+  forbids saving/caching API data and using it for a competing
+  product, may require a paid written licence past a quota, and
+  grants no express thumbnail licence. Wockcraft has no approved
+  key or written licence, so nothing was scraped, bundled or
+  hotlinked; screenshots stay on the creator pages. Legit route if
+  wanted later: apply to Overwolf, disclose commercial use, and
+  only display what an approved agreement permits, live and uncached.
+  Tests: `tests/test_curseforge1027.py`.
 
 ## 1.0.26 additions
 

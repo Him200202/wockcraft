@@ -338,9 +338,9 @@ class NativeRoundTripTests(unittest.TestCase):
 
 class BuildWiringTests(unittest.TestCase):
     def test_ci_builds_and_bundles_the_dll(self):
-        yml = (ROOT / '.github/workflows/build-windows-exe.yml').read_text()
-        bat = (ROOT / 'scripts/build_windows.bat').read_text()
-        native = (ROOT / 'scripts/build_leveldb_mcpe.bat').read_text()
+        yml = (ROOT / '.github/workflows/build-windows-exe.yml').read_text(encoding='utf-8')
+        bat = (ROOT / 'scripts/build_windows.bat').read_text(encoding='utf-8')
+        native = (ROOT / 'scripts/build_leveldb_mcpe.bat').read_text(encoding='utf-8')
         self.assertIn('build_leveldb_mcpe.bat', yml)
         self.assertIn('test_leveldb1042', yml)
         self.assertIn('_internal/leveldb_mcpe.dll', yml)
@@ -352,8 +352,8 @@ class BuildWiringTests(unittest.TestCase):
         self.assertIn('leveldb_mcpe.def', native)  # C API has no dllexport
         self.assertIn('MultiThreaded', native)
         self.assertIn('ZlibCompressor', native)      # the ID-2 reader patch
-        self.assertNotIn('amulet-leveldb==', (ROOT / 'requirements.txt').read_text())
-        credits = (ROOT / 'CREDITS.md').read_text()
+        self.assertNotIn('amulet-leveldb==', (ROOT / 'requirements.txt').read_text(encoding='utf-8'))
+        credits = (ROOT / 'CREDITS.md').read_text(encoding='utf-8')
         self.assertIn('leveldb-mcpe', credits)
         self.assertIn('BSD-3-Clause', credits)
 

@@ -23,7 +23,7 @@ from engine import app, minecraft
 from engine.xbox_cloud.common import ToolError
 from test_import1017 import FakeStorage, world_files
 
-HTML = (Path(__file__).resolve().parent.parent / 'ui/index.html').read_text()
+HTML = (Path(__file__).resolve().parent.parent / 'ui/index.html').read_text(encoding='utf-8')
 PREFIX = bytes.fromhex("00020000000001000000000000")  # 13 bytes
 
 

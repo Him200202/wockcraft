@@ -17,8 +17,8 @@ from engine.xbox_cloud.common import ToolError
 from engine.xbox_cloud.transport import Headers
 
 ROOT = Path(__file__).resolve().parent.parent
-HTML = (ROOT / 'ui/index.html').read_text()
-APP_SRC = (ROOT / 'engine/app.py').read_text()
+HTML = (ROOT / 'ui/index.html').read_text(encoding='utf-8')
+APP_SRC = (ROOT / 'engine/app.py').read_text(encoding='utf-8')
 
 
 def level_data(name='Test World'):
@@ -101,7 +101,7 @@ class DownloadFixTests(unittest.TestCase):
         self.assertEqual(sel['gameMode'], 'Survival')
         self.assertIn('level.dat', app.SESSION['files'])
         # Only the chosen world was backed up.
-        meta = json.loads((Path(app.STATE['backup']) / 'backup.json').read_text())
+        meta = json.loads((Path(app.STATE['backup']) / 'backup.json').read_text(encoding='utf-8'))
         self.assertEqual(len(meta['containers']), 1)
         self.assertEqual(meta['containers'][0]['container']['fileName'], GOOD)
 
@@ -159,13 +159,13 @@ class DownloadFixTests(unittest.TestCase):
         app.log('hello 1014 download test')
         log_path = self.tmp / 'wockcraft.log'
         self.assertTrue(log_path.is_file())
-        self.assertIn('hello 1014 download test', log_path.read_text())
+        self.assertIn('hello 1014 download test', log_path.read_text(encoding='utf-8'))
         try:
             raise RuntimeError('boom for the log')
         except RuntimeError as e:
             app.log_error(e)
-        self.assertIn('RuntimeError', log_path.read_text())
-        self.assertIn('boom for the log', log_path.read_text())
+        self.assertIn('RuntimeError', log_path.read_text(encoding='utf-8'))
+        self.assertIn('boom for the log', log_path.read_text(encoding='utf-8'))
         self.assertEqual(app.public_state()['logPath'], str(log_path))
 
 
@@ -228,7 +228,7 @@ class DownloadHttpTests(unittest.TestCase):
         self.assertTrue(body['error'].strip())
         self.assertTrue(body['state']['error'].strip())
         # ...and the failure was logged to the file.
-        self.assertIn('ERROR', (self.tmp / 'wockcraft.log').read_text())
+        self.assertIn('ERROR', (self.tmp / 'wockcraft.log').read_text(encoding='utf-8'))
 
     def test_progress_endpoint(self):
         status, body = self._get('/api/progress')

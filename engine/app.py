@@ -907,7 +907,7 @@ def download_world(container_name):
     set_progress('Reading world files…')
     w = workspaces.create(folder)
     record = cloud_backup.select_container(b, container_name)
-    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
+    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text(encoding='utf-8'))
     files_entry = next((c['files'] for c in w['containers'] if c['name'] == container_name), None)
     if files_entry is None:
         raise ToolError('Downloaded world is missing from its backup; nothing was uploaded.')
@@ -1075,7 +1075,7 @@ def _adopt_after(journal):
         {'restore': False, 'from': SESSION['folder'].name}), 'utf-8')
     w, b = workspaces.load(folder)
     record = cloud_backup.select_container(b, SESSION['container'])
-    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
+    manifest = json.loads(safe_file(folder, record['manifest_path']).read_text(encoding='utf-8'))
     files_entry = next((c['files'] for c in w['containers'] if c['name'] == SESSION['container']), None)
     if files_entry is None:
         raise ToolError('Downloaded world is missing from its backup; nothing was uploaded.')
@@ -1740,7 +1740,7 @@ def list_backups():
         if not base.exists(): continue
         for d in sorted(base.iterdir(), reverse=True):
             if not d.is_dir(): continue
-            try: meta = json.loads((d / 'backup.json').read_text())
+            try: meta = json.loads((d / 'backup.json').read_text(encoding='utf-8'))
             except Exception: continue
             if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
                 out.append({'name': d.name, 'path': str(d),
@@ -1786,7 +1786,7 @@ def restore_preview(name):
     if folder is None:
         raise ToolError('Backup not found.')
     try:
-        meta = json.loads((folder / 'backup.json').read_text())
+        meta = json.loads((folder / 'backup.json').read_text(encoding='utf-8'))
         if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
             cloud_backup.verify(folder)
             record = next((c for c in meta['containers']

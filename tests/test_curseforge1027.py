@@ -5,8 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine'))
 from engine import app
-HTML = (ROOT / 'ui' / 'index.html').read_text()
-SEEDS = (ROOT / 'SEEDS.md').read_text()
+HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
+SEEDS = (ROOT / 'SEEDS.md').read_text(encoding='utf-8')
 class CurseForgeTests(unittest.TestCase):
     def test_no_cards_or_images(self):
         self.assertFalse(hasattr(app, 'seeds_catalog'))

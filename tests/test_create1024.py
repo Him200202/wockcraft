@@ -7,7 +7,7 @@ from engine import app
 from engine.xbox_cloud import errors
 from engine.xbox_cloud.storage import Storage
 from engine.xbox_cloud.transport import ServiceError
-HTML=(Path(__file__).resolve().parent.parent/'ui/index.html').read_text()
+HTML=(Path(__file__).resolve().parent.parent/'ui/index.html').read_text(encoding='utf-8')
 
 class CreateTests(unittest.TestCase):
     def _storage(self):
@@ -40,7 +40,7 @@ class CreateTests(unittest.TestCase):
         e=ServiceError('UpdateSavedGame',412,2008)
         self.assertEqual(errors.classify(e)[0],'xbox_cloud_changed')
     def test_seeded_uses_same_create_path(self):
-        src=(Path(__file__).resolve().parent.parent/'engine/app.py').read_text()
+        src=(Path(__file__).resolve().parent.parent/'engine/app.py').read_text(encoding='utf-8')
         seeded=src[src.index('def send_seeded'):]
         self.assertIn('unavailable', seeded[:900])
     def test_version(self):

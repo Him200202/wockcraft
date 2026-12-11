@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine'))
 from engine import app, minecraft, moblab
 from engine.minecraft import Tag, INT, LONG, STRING
 HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
-README = (ROOT / 'README.md').read_text()
+README = (ROOT / 'README.md').read_text(encoding='utf-8')
 
 PAINTINGS = {'baroque': (32, 32), 'humble': (32, 32), 'meditative': (16, 16),
              'prairie_ride': (16, 32), 'unpacked': (64, 64), 'backyard': (48, 64),
@@ -213,7 +213,7 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(any(n.endswith('textures/painting/orb.png') for n in names))
         self.assertTrue(any(n.endswith('sounds/music/game/records/5.ogg') for n in names))
         self.assertEqual(app.STATE['pendingKind'], 'files')
-        src = (ROOT / 'engine/app.py').read_text()
+        src = (ROOT / 'engine/app.py').read_text(encoding='utf-8')
         for route in ('/api/painting/preview', '/api/disc/preview',
                       '/api/settings-diagnostic'):
             self.assertIn(route, src)
@@ -286,8 +286,8 @@ class UiVersionTests(unittest.TestCase):
         for path in ('desktop/WockcraftShell/Program.cs',
                      'desktop/WockcraftShell/WockcraftShell.csproj',
                      '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.42', (ROOT / path).read_text())
-            self.assertNotIn('1.0.33', (ROOT / path).read_text())
+            self.assertIn('1.0.42', (ROOT / path).read_text(encoding='utf-8'))
+            self.assertNotIn('1.0.33', (ROOT / path).read_text(encoding='utf-8'))
         self.assertIn('Tag v1.0.42', README)
         self.assertIn('## 1.0.34 additions', README)
         self.assertIn('## 1.0.33 additions', README)  # history kept

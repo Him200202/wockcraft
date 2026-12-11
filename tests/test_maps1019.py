@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / 'engine'))
 from engine import app, minecraft  # noqa: E402
 from engine.minecraft import INT, LONG, STRING, Tag, build_level_dat  # noqa: E402
 
-HTML = (ROOT / 'ui' / 'index.html').read_text()
+HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
 
 
 def level():
@@ -32,7 +32,7 @@ class MapMenuTests(unittest.TestCase):
                      'map-card', 'map-grid', 'seedList', 'loadSeeds',
                      '/api/seeds\'', 'computed biome render'):
             self.assertNotIn(gone, HTML)
-        self.assertNotIn('/art/maps/', (ROOT / 'engine/app.py').read_text())
+        self.assertNotIn('/art/maps/', (ROOT / 'engine/app.py').read_text(encoding='utf-8'))
         self.assertIn('id="panel-import"', HTML)
         self.assertIn("STANDALONE_TABS=['import']", HTML)
 

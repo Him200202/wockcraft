@@ -4,7 +4,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from engine import app
 
 ROOT = Path(__file__).resolve().parent.parent
-HTML = (ROOT / 'ui/index.html').read_text()
+HTML = (ROOT / 'ui/index.html').read_text(encoding='utf-8')
 
 class NavigateTests(unittest.TestCase):
     def setUp(self):

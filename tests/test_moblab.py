@@ -83,13 +83,13 @@ class ActorTests(unittest.TestCase):
 
 class CatalogTests(unittest.TestCase):
     def test_parse_catalog(self):
-        text = (Path(__file__).resolve().parent.parent / 'WORLD-CATALOG.md').read_text()
+        text = (Path(__file__).resolve().parent.parent / 'WORLD-CATALOG.md').read_text(encoding='utf-8')
         entries = moblab.parse_catalog(text)
         self.assertGreaterEqual(len(entries), 20)
         self.assertTrue(all(e['url'].startswith('http') for e in entries))
         self.assertTrue(any('Parkour' in e['category'] for e in entries))
     def test_parse_addon_catalog(self):
-        text = (Path(__file__).resolve().parent.parent / 'ADDON-CATALOG.md').read_text()
+        text = (Path(__file__).resolve().parent.parent / 'ADDON-CATALOG.md').read_text(encoding='utf-8')
         entries = moblab.parse_addon_catalog(text)
         self.assertGreaterEqual(len(entries), 15)
         self.assertTrue(all(e['url'].startswith('http') for e in entries))
@@ -171,7 +171,7 @@ class RescueTests(unittest.TestCase):
         self.assertTrue(all('[experimental]' in c for c in prev['changes']))
         self.assertIn('Nothing was written', prev['warning'])
     def test_ui_experimental_tags_and_ack(self):
-        html = (pathlib.Path(__file__).resolve().parent.parent / 'ui' / 'index.html').read_text()
+        html = (pathlib.Path(__file__).resolve().parent.parent / 'ui' / 'index.html').read_text(encoding='utf-8')
         self.assertNotIn('panel-mobs', html)  # Mob Lab long gone
         self.assertNotIn('panel-rescue', html)  # Rescue -> Import 1.0.29
         self.assertIn('toastExperimental', html)

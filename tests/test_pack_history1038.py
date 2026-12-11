@@ -209,7 +209,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(st.peak, 1)   # one broker pipe: never fanned out
             self.assertEqual(len(result['containers'][0]['atoms']), 60)
             cloud_backup.verify(out)
-        src = (ROOT / 'engine/app.py').read_text()
+        src = (ROOT / 'engine/app.py').read_text(encoding='utf-8')
         self.assertIn("'Backing up world… %d of %d files'", src)
 
     def test_timeout_plain_error_names_file(self):
@@ -224,11 +224,11 @@ class BackupTests(unittest.TestCase):
 
     def test_version(self):
         self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
-        self.assertIn('## 1.0.38 additions', (ROOT / 'README.md').read_text())
+        self.assertIn('## 1.0.38 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.42', (ROOT / p).read_text())
+            self.assertIn('1.0.42', (ROOT / p).read_text(encoding='utf-8'))
 
 if __name__ == '__main__':
     unittest.main()

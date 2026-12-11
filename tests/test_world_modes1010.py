@@ -91,7 +91,7 @@ class ListMetaTests(unittest.TestCase):
 class Ui1010Tests(unittest.TestCase):
     def test_rows_and_editor_mode_hooks(self):
         root = Path(__file__).resolve().parent.parent
-        html = (root / 'ui/index.html').read_text()
+        html = (root / 'ui/index.html').read_text(encoding='utf-8')
         for hook in ('modeBadge', 'mode-survival', 'mode-creative',
                      'mode-adventure', 'mode-hardcore', 'Download &amp; edit',
                      'Last played: ', 'Cheats: ', 'Blockers in level.dat',
@@ -108,7 +108,7 @@ class Ui1010Tests(unittest.TestCase):
 class SingleSendButtonTests(unittest.TestCase):
     def test_exactly_one_send_to_xbox_button_on_send_back_page(self):
         root = Path(__file__).resolve().parent.parent
-        html = (root / 'ui/index.html').read_text()
+        html = (root / 'ui/index.html').read_text(encoding='utf-8')
         self.assertEqual(html.count('>Send to Xbox</button>'), 1)
         self.assertIn('id="send"', html)
         for gone in ('importSend', 'mobSend', 'packsSend',

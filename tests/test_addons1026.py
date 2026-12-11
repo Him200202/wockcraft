@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine'))
 from engine import app, minecraft, moblab
 from engine.minecraft import Tag, INT, LONG, BYTE, STRING, COMPOUND, LIST, SHORT
-HTML = (ROOT / 'ui' / 'index.html').read_text()
+HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
 BP = '11111111-2222-4333-8444-555555555555'
 RP = '22222222-3333-4444-8555-666666666666'
 
@@ -179,7 +179,7 @@ class HonestyTests(unittest.TestCase):
             self.assertIn(x, ids)
         self.assertFalse(hasattr(moblab, 'buffed_boss_pack'))
         self.assertNotIn('fire_resistance_potion',
-                         (ROOT / 'engine/minecraft.py').read_text())
+                         (ROOT / 'engine/minecraft.py').read_text(encoding='utf-8'))
         with self.assertRaises(Exception):
             app.preview_seeded_world({'seed': '1'})
         w = world({'PlayerLevel': Tag(INT, 1)})

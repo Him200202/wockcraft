@@ -7,7 +7,7 @@ import sys, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT))
 from engine import app, minecraft
-HTML=(ROOT/'ui/index.html').read_text()
+HTML=(ROOT/'ui/index.html').read_text(encoding='utf-8')
 ATOM='EMBEDDED_edc81a17eb9eeb987698fa5ca845254e61b8eae2'
 U='00000000-0000-4000-8000-000000000001'
 class Fake:
@@ -54,14 +54,14 @@ class T(unittest.TestCase):
         # the SETTINGS row returns before any Download & edit button
         row=HTML[HTML.index('if(w.settings)'):HTML.index('data-c=')]
         self.assertNotIn('Download &amp; edit',row)
-        src=(ROOT/'engine/app.py').read_text()
+        src=(ROOT/'engine/app.py').read_text(encoding='utf-8')
         self.assertIn("self.send_header('Cache-Control', 'no-store')",src)
         self.assertIn('world.update(settings=True',src)
     def test_version(self):
         self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
-        self.assertIn('## 1.0.37 additions',(ROOT/'README.md').read_text())
+        self.assertIn('## 1.0.37 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.42',(ROOT/p).read_text())
+            self.assertIn('1.0.42',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine'))
 from engine import app, minecraft, moblab
 from engine.minecraft import Tag, INT, LONG, STRING
-HTML = (ROOT / 'ui' / 'index.html').read_text()
+HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
 BP = '11111111-2222-4333-8444-555555555555'
 
 def world():
@@ -60,7 +60,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(app.logical_name_for_atom(app.embedded_atom_name(n)), n)
         self.assertIn('packDiagnostic', HTML); self.assertIn('inCloudManifest', HTML)
         self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
-        self.assertIn('## 1.0.35 additions', (ROOT/'README.md').read_text())
+        self.assertIn('## 1.0.35 additions', (ROOT/'README.md').read_text(encoding='utf-8'))
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
 
 if __name__ == '__main__':

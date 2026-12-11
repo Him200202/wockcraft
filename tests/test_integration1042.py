@@ -250,15 +250,15 @@ class Shape(unittest.TestCase):
         self.assertNotIn('experimental acknowledgement', HTML)
         self.assertIn('toastExperimental()', HTML)
         self.assertEqual(app.VERSION, '1.0.42'); self.assertIn('v1.0.42', HTML)
-        self.assertIn('## 1.0.42 additions', (ROOT / 'README.md').read_text())
+        self.assertIn('## 1.0.42 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj'):
-            self.assertIn('1.0.42', (ROOT / p).read_text())
+            self.assertIn('1.0.42', (ROOT / p).read_text(encoding='utf-8'))
         for route in ('/api/import/detect', '/api/import/apply', '/api/give-items',
                       '/api/experiments', '/api/packs/reorder', '/api/packs/conflicts',
                       '/api/world/rename', '/api/world/icon', '/api/world/duplicate',
                       '/api/addon-items'):
-            self.assertIn(route, HTML + (ROOT / 'engine' / 'app.py').read_text())
+            self.assertIn(route, HTML + (ROOT / 'engine' / 'app.py').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':
     unittest.main()

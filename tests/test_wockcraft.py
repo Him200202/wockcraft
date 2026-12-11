@@ -41,7 +41,7 @@ class NbtTests(unittest.TestCase):
 class ThemeTests(unittest.TestCase):
     def test_banner_and_theme(self):
         root = Path(__file__).resolve().parent.parent
-        html = (root / 'ui/index.html').read_text()
+        html = (root / 'ui/index.html').read_text(encoding='utf-8')
         self.assertIn('wockcraft-banner.jpg', html)
         self.assertIn('Minecraft Xbox World Modification', html)
         self.assertIn('background:#000', html)
@@ -50,10 +50,10 @@ class ThemeTests(unittest.TestCase):
         self.assertTrue((root / 'ui/art/wockcraft-banner.jpg').stat().st_size > 10000)
     def test_xbox_only(self):
         root = Path(__file__).resolve().parent.parent
-        app = (root / 'engine/app.py').read_text()
+        app = (root / 'engine/app.py').read_text(encoding='utf-8')
         for banned in ('GarlicSaves', 'PS5', 'GTA'):
             self.assertNotIn(banned, app)
-        common = (root / 'engine/xbox_cloud/common.py').read_text()
+        common = (root / 'engine/xbox_cloud/common.py').read_text(encoding='utf-8')
         self.assertIn('1828326430', common)
 
 class MockUploadTests(unittest.TestCase):
@@ -222,7 +222,7 @@ class WorldPreviewTests(unittest.TestCase):
             app.SESSION['previews'] = old or {}
     def test_ui_thumbnail_and_version(self):
         root = Path(__file__).resolve().parent.parent
-        html = (root / 'ui/index.html').read_text()
+        html = (root / 'ui/index.html').read_text(encoding='utf-8')
         self.assertIn('world-thumb', html)
         self.assertIn('previewUrl', html)
         self.assertIn('v1.0.42', html)

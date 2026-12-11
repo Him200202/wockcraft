@@ -3,7 +3,7 @@ import hashlib, sys, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT))
 from engine import app, minecraft
-HTML=(ROOT/'ui/index.html').read_text()
+HTML=(ROOT/'ui/index.html').read_text(encoding='utf-8')
 U=lambda i:'00000000-0000-4000-8000-%012d'%i
 class Fake:
     def __init__(s,atoms): s.atoms,s.calls=atoms,[]
@@ -36,5 +36,5 @@ class T(unittest.TestCase):
         self.assertIn('analysed',r)
     def test_version(self):
         self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
-        self.assertIn('## 1.0.36 additions',(ROOT/'README.md').read_text())
+        self.assertIn('## 1.0.36 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

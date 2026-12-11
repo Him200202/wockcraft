@@ -34,7 +34,7 @@ class Import1029Tests(unittest.TestCase):
         for gone in ("path == '/api/seeds'", '/art/maps/', '/api/rescue',
                      'seed_maps', 'cubiomes'):
             self.assertNotIn(gone, APP, gone)
-        self.assertNotIn('cubiomes', (ROOT / 'CREDITS.md').read_text())
+        self.assertNotIn('cubiomes', (ROOT / 'CREDITS.md').read_text(encoding='utf-8'))
         # No seed data cards left in SEEDS.md either: links only.
         self.assertNotIn('| Name | Seed |', SEEDS)
 
@@ -103,16 +103,16 @@ class Import1029Tests(unittest.TestCase):
         self.assertNotIn('backupsGroup', panel())
 
     def test_bundle_zero_and_version(self):
-        wf = (ROOT / '.github/workflows/build-windows-exe.yml').read_text()
-        bat = (ROOT / 'scripts/build_windows.bat').read_text()
+        wf = (ROOT / '.github/workflows/build-windows-exe.yml').read_text(encoding='utf-8')
+        bat = (ROOT / 'scripts/build_windows.bat').read_text(encoding='utf-8')
         self.assertIn('$maps -ne 0', wf)
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
         self.assertEqual(app.VERSION, '1.0.42')
         self.assertIn('v1.0.42', HTML)
-        self.assertIn('1.0.42', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
-        self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text())
+        self.assertIn('1.0.42', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':
     unittest.main()

@@ -19,7 +19,7 @@ class T(unittest.TestCase):
   self.assertIn("files')+' queued.'",HTML)
   self.assertIn("need a downloaded world",HTML)
   for h in ('/api/import/detect','/api/import/apply'): self.assertIn(h,HTML)
-  cs=(ROOT/'desktop/WockcraftShell/Program.cs').read_text()
+  cs=(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8')
   for bad in ('ScriptDialogOpening','FileDialog','IsWebMessageEnabled = false'): self.assertNotIn(bad,cs)
  def test_no_preview_or_warning(self):
   for gone in ('Preview edits','id="preview"',"$('preview')",'Survival worlds:','proven achievement-safe','have not previewed yet'):
@@ -30,6 +30,6 @@ class T(unittest.TestCase):
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
   self.assertEqual(app.VERSION,'1.0.42'); self.assertIn('v1.0.42',HTML)
-  self.assertIn('1.0.42',(ROOT/'desktop/WockcraftShell/Program.cs').read_text())
-  self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text())
+  self.assertIn('1.0.42',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+  self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

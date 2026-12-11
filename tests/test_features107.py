@@ -176,7 +176,7 @@ class ScheduleTests(unittest.TestCase):
 class Ui107Tests(unittest.TestCase):
     def test_ui_hooks_and_version(self):
         root = Path(__file__).resolve().parent.parent
-        html = (root / 'ui/index.html').read_text()
+        html = (root / 'ui/index.html').read_text(encoding='utf-8')
         for hook in ('preset_package', 'importBtn', 'attachedPacksFold',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'template_unlock', 'importQueue',

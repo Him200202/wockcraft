@@ -30,7 +30,7 @@ class ArtServingTests(unittest.TestCase):
             return e.code, dict(e.headers), e.read()
 
     def test_img_srcs_resolve_and_serve_with_cookie(self):
-        html = (ROOT / 'ui' / 'index.html').read_text()
+        html = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
         srcs = sorted(set(re.findall(r'(?:src|href)="(/art/[^"]+)"', html)))
         self.assertIn('/art/wockcraft-banner.jpg', srcs)
         self.assertIn('/art/icon.png', srcs)
@@ -73,7 +73,7 @@ class ArtServingTests(unittest.TestCase):
             app.SESSION['previews'] = old or {}
 
     def test_item_thumbnails_serve_and_traversal_refused(self):
-        html = (ROOT / 'ui' / 'index.html').read_text()
+        html = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
         srcs = sorted(set(re.findall(r'src="(/art/items/[a-z0-9_]+\.png)"', html)))
         self.assertGreater(len(srcs), 40)
         for src in srcs:

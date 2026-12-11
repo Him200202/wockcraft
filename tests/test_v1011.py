@@ -100,7 +100,7 @@ class V1011(unittest.TestCase):
         self.assertIn("speed", j["effects"])
 
     def test_ui_no_keep_no_mobs_no_ack(self):
-        html = (ROOT / "ui" / "index.html").read_text()
+        html = (ROOT / "ui" / "index.html").read_text(encoding='utf-8')
         self.assertNotIn("Keep current", html)
         self.assertNotIn(">Keep</option>", html)
         self.assertNotIn('placeholder="Keep"', html)

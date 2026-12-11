@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'engine'))
 from engine import app,minecraft,moblab
 from engine.minecraft import Tag,INT,LONG,STRING
-HTML=(ROOT/'ui'/'index.html').read_text()
+HTML=(ROOT/'ui'/'index.html').read_text(encoding='utf-8')
 BP,RP='11111111-2222-4333-8444-555555555555','22222222-3333-4444-8555-666666666666'
 def world(extra=None):
  f={'level.dat':minecraft.build_level_dat(10,{'LevelName':Tag(STRING,'S'),'GameType':Tag(INT,0),'RandomSeed':Tag(LONG,1)}),
@@ -84,11 +84,11 @@ class T(unittest.TestCase):
   files['world_behavior_packs.json']=b'{broken'
   moblab.ensure_pack_histories(files)   # no raise
   moblab.pack_usage_notes(files)        # no raise
-  self.assertIn('history backfill skipped',(ROOT/'engine/app.py').read_text())
+  self.assertIn('history backfill skipped',(ROOT/'engine/app.py').read_text(encoding='utf-8'))
  def test_ui_sends_pack_name_and_version(self):
   self.assertIn('{name:f.name,data:',HTML)  # 1.0.42 queue sends the name
   self.assertEqual(app.VERSION,'1.0.42');self.assertIn('v1.0.42',HTML)
-  self.assertIn('## 1.0.41 additions',(ROOT/'README.md').read_text())
+  self.assertIn('## 1.0.41 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
   for p in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.42',(ROOT/p).read_text())
+   self.assertIn('1.0.42',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

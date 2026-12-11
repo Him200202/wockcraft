@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.46 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.47 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -852,3 +852,20 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 ## 1.0.46 additions
 
 - New approved banner at full 2352x1008 resolution (was 1600x900): no downscale, mild sharpening, high-quality 4:4:4 JPEG, `.b64` carrier regenerated exact. Same static banner strip and crop, no text over it. Not true 4K -- 2352 wide is the approved source.
+
+## 1.0.47 additions
+
+- World skin import [experimental]: a skin pack in the one Import queue
+  shows the pack name and a picker of its real skin names; pick ONE
+  character. The chosen texture goes into that world as a resource pack
+  (`textures/entity/steve.png`). Unusable skins are listed disabled with
+  the reason, and HD/legacy warnings show in the picker. Needs a
+  downloaded world, or a world in the same queue.
+- Honest limit: this is NOT Dressing Room. There is no evidence Xbox
+  cloud installs Dressing Room skin packs, so the world resource pack is
+  the best test, not a proven route. Equip Steve/default skin;
+  Custom/Marketplace skins may override it.
+- Manual test: download a test world, Import the skin pack, pick one
+  character, Apply, Send to Xbox; on the Xbox equip Steve/default skin
+  first, then open the world and check third person.
+- Unproven live until Professor's Xbox test.

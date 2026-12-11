@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.46'
+VERSION = '1.0.47'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -2124,7 +2124,37 @@ def detect_import(name, data):
             return {'kind': 'world', 'label': 'World',
                     'detail': str(summary.get('levelName') or 'World'),
                     'files': len(files)}
-        packs = moblab.read_pack(data, name)       # nested archives too
+        try:
+            packs = moblab.read_pack(data, name)   # nested archives too
+        except minecraft.MinecraftError as e:
+            # 1.0.47 world skin: read_pack still refuses a skin pack
+            # as a direct attach. Only a failed pack read is checked
+            # for one (a good addon is never unzipped twice, and a
+            # skin pack's own header uuid/version are not needed --
+            # the world pack gets fresh uuids). One picked character
+            # becomes a world resource pack replacing Steve; never a
+            # Dressing Room install.
+            skin_pack = moblab.read_skin_pack(data, name)
+            if skin_pack is None:
+                raise e
+            usable = [s for s in skin_pack['skins'] if s['usable']]
+            if not usable:
+                why = '; '.join('%s: %s' % (s['name'], s['reason'])
+                                for s in skin_pack['skins'][:3])
+                raise ToolError(
+                    'No usable skins in %s (%d checked%s). A world skin '
+                    'needs classic geometry.humanoid.custom and a real '
+                    '64x64, 128x128, legacy 64x32 or HD 256x256 PNG.'
+                    % (skin_pack['name'], len(skin_pack['skins']),
+                       ' — ' + why if why else ''))
+            return {'kind': 'skin', 'label': 'World skin',
+                    'detail': '%s — %d of %d skins usable'
+                              % (skin_pack['name'], len(usable),
+                                 len(skin_pack['skins'])),
+                    'skins': [{k: s[k] for k in ('id', 'name', 'usable',
+                                                 'reason', 'warning',
+                                                 'width', 'height')}
+                              for s in skin_pack['skins']]}
         kinds = sorted({p['kind'] for p in packs})
         return {'kind': 'pack',
                 'label': 'Addon' if len(packs) > 1 else
@@ -2235,6 +2265,9 @@ def apply_import_queue(body):
             elif kind == 'disc':
                 files, c = moblab.attach_custom_disc(
                     files, str(item.get('slot') or ''), entry['data'])
+            elif kind == 'skin':
+                files, c = moblab.attach_world_skin(
+                    files, entry['data'], item.get('skin'), entry['name'])
             elif kind == 'structure':
                 files, c = worldtools.import_structure(
                     files, entry['data'], entry['name'])

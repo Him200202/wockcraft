@@ -196,7 +196,7 @@ class HonestyTests(unittest.TestCase):
         # 1.0.42: one Import description, minimal link dropdown; the
         # engine still refuses non-Bedrock files by content.
         for x in ('addons and packs (.mcaddon, .mcpack, .zip)',
-                  'skin packs don&rsquo;t work on Xbox',
+                  'A skin pack sets one world skin, not Dressing Room skins',
                   'Not in level.dat', 'clearStaleEdits',
                   'inventoryStatus', 'https://www.minecraftmaps.com/search',
                   'id="importLinks"', 'id="panel-import"'):
@@ -205,7 +205,7 @@ class HonestyTests(unittest.TestCase):
         self.assertNotIn('minecraftmaps.com/images', HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.46'); self.assertIn('v1.0.46', HTML)
+        self.assertEqual(app.VERSION, '1.0.47'); self.assertIn('v1.0.47', HTML)
 
 if __name__ == '__main__':
     unittest.main()

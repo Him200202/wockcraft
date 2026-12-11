@@ -5867,7 +5867,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.46. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.46</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.47. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.47</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6054,7 +6054,7 @@ body{background:#000}
 </section>
 
 <section class="tab-panel" id="panel-import" role="tabpanel" aria-labelledby="tab-import" hidden>
-<div class="section-head"><h2>Import</h2><p>Worlds (.mcworld), addons and packs (.mcaddon, .mcpack, .zip), structures (.mcstructure), custom paintings (an image) and custom discs (Ogg Vorbis .ogg) — pick or drop as many as you want and Wockcraft sorts them out. Packs, structures, paintings and discs need a downloaded world, or a world in the same queue. Behavior packs disable achievements, and skin packs don&rsquo;t work on Xbox. Nothing sends until Send to Xbox.</p></div>
+<div class="section-head"><h2>Import</h2><p>Worlds (.mcworld), addons and packs (.mcaddon, .mcpack, .zip), skin packs, structures (.mcstructure), custom paintings (an image) and custom discs (Ogg Vorbis .ogg) — pick or drop as many as you want and Wockcraft sorts them out. Packs, skin packs, structures, paintings and discs need a downloaded world, or a world in the same queue. Behavior packs disable achievements. A skin pack sets one world skin, not Dressing Room skins. Nothing sends until Send to Xbox.</p></div>
 <div class="row"><button class="btn primary" id="importBtn" type="button">Import</button><input type="file" id="importFiles" multiple hidden></div>
 <div id="importQueue"></div>
 <div class="row" id="importApplyRow" hidden><button class="btn primary" id="importApply" type="button">Apply</button></div>
@@ -6111,7 +6111,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.46</span></span>
+      <span class="foot-actions"><span id="version">v1.0.47</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6779,6 +6779,12 @@ function queueControl(q,i){
  if(q.kind==='pack')return (q.packs||[]).filter(pk=>pk.subpacks&&pk.subpacks.length).map(pk=>
   '<select data-q-subpack="'+i+'" data-pack="'+esc(pk.uuid)+'">'
   +pk.subpacks.map((sp,j)=>'<option value="'+esc(sp.folder_name)+'"'+((((q.subpacks||{})[pk.uuid]||pk.subpacks[0].folder_name)===sp.folder_name)?' selected':'')+'>'+esc(sp.name)+'</option>').join('')+'</select>').join('');
+ /* 1.0.47: a skin pack is one world skin, picked by its real name.
+    Unusable skins stay listed, disabled, with the engine's reason;
+    an HD/legacy warning rides in the option text. */
+ if(q.kind==='skin')return '<select data-q-skin="'+i+'" aria-label="World skin">'
+  +(q.skins||[]).map(s=>'<option value="'+esc(s.id)+'"'+(s.usable?'':' disabled')+(q.skin===s.id?' selected':'')+'>'+esc(s.name)+(s.usable?(s.warning?' — '+esc(s.warning):''):' — '+esc(s.reason||'not usable'))+'</option>').join('')+'</select>'
+  +'<span class="detail">World skin — one character. Equip Steve/default skin. Custom/Marketplace skins may override it. Not Dressing Room.</span>';
  return ''}
 function renderImportQueue(){
  $('importQueue').innerHTML=IMPORT_QUEUE.map((q,i)=>'<div class="queue-row"><span class="nm">'+esc(q.name)
@@ -6788,6 +6794,7 @@ function renderImportQueue(){
  document.querySelectorAll('[data-q-remove]').forEach(b=>b.onclick=()=>{IMPORT_QUEUE.splice(Number(b.dataset.qRemove),1);renderImportQueue()});
  document.querySelectorAll('[data-q-slot]').forEach(el=>el.onchange=()=>{IMPORT_QUEUE[Number(el.dataset.qSlot)].slot=el.value});
  document.querySelectorAll('[data-q-world]').forEach(el=>el.onchange=()=>{IMPORT_QUEUE[Number(el.dataset.qWorld)].world_mode=el.value});
+ document.querySelectorAll('[data-q-skin]').forEach(el=>el.onchange=()=>{IMPORT_QUEUE[Number(el.dataset.qSkin)].skin=el.value});
  document.querySelectorAll('[data-q-subpack]').forEach(el=>el.onchange=()=>{const q=IMPORT_QUEUE[Number(el.dataset.qSubpack)];q.subpacks=q.subpacks||{};q.subpacks[el.dataset.pack]=el.value})}
 async function addImportFiles(files){
  const list=[...files];if(!list.length)return;
@@ -6796,15 +6803,17 @@ async function addImportFiles(files){
  const j=await api('/api/import/detect',{files:payload});
  j.items.forEach((m,i)=>IMPORT_QUEUE.push(Object.assign(m,{file:list[i],
   slot:m.kind==='painting'?'baroque':m.kind==='disc'?'cat':undefined,
-  world_mode:'new',subpacks:{}})));
+  world_mode:'new',subpacks:{},
+  skin:m.kind==='skin'?(((m.skins||[]).find(s=>s.usable))||{}).id:undefined})));
  renderImportQueue();
  showToast(list.length+(list.length===1?' file':' files')+' queued.','ok',3000)}
 async function applyImportQueue(){
  const usable=IMPORT_QUEUE.filter(q=>q.kind!=='error');
  if(!usable.length)return false;
- if(usable.some(q=>q.kind==='structure'))toastExperimental();
+ if(usable.some(q=>q.kind==='skin'&&!q.skin))throw new Error('That skin pack has no usable skin. Remove it from the queue. Nothing was applied.');
+ if(usable.some(q=>q.kind==='structure'||q.kind==='skin'))toastExperimental();
  const items=[];
- for(const q of usable){const it={id:q.id,slot:q.slot,world_mode:q.world_mode,subpacks:q.subpacks||{}};
+ for(const q of usable){const it={id:q.id,slot:q.slot,world_mode:q.world_mode,subpacks:q.subpacks||{},skin:q.skin};
   if(q.kind==='painting'){const [w,h]=PAINTINGS[q.slot];it.data=bytesB64(await paintingPng(q.file,w,h))}
   items.push(it)}
  const j=await api('/api/import/apply',{items:items});

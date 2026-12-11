@@ -79,7 +79,7 @@ class T(unittest.TestCase):
   for x in ('netherite_sword','bow','shield','totem_of_undying','warden_spawn_egg'):
    self.assertIn('/art/items/%s.png'%x,card)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.46'); self.assertIn('v1.0.46',HTML)
+  self.assertEqual(app.VERSION,'1.0.47'); self.assertIn('v1.0.47',HTML)
   for p in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.46',(ROOT/p).read_text(encoding='utf-8'))
+   self.assertIn('1.0.47',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

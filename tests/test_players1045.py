@@ -106,9 +106,9 @@ class T(unittest.TestCase):
             'Icon diagnostic'):
    self.assertIn(x,HTML+(ROOT/'engine/app.py').read_text(encoding='utf-8'))
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.46'); self.assertIn('v1.0.46',HTML)
+  self.assertEqual(app.VERSION,'1.0.47'); self.assertIn('v1.0.47',HTML)
   for q in ['desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml']:
-   self.assertIn('1.0.46',(ROOT/q).read_text(encoding='utf-8'))
+   self.assertIn('1.0.47',(ROOT/q).read_text(encoding='utf-8'))
 
 @unittest.skipUnless(L.availability()['available'],'no native LevelDB here')
 class Native(unittest.TestCase):

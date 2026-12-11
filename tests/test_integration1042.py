@@ -249,11 +249,11 @@ class Shape(unittest.TestCase):
             self.assertIn('data-tab="%s"' % t, HTML)
         self.assertNotIn('experimental acknowledgement', HTML)
         self.assertIn('toastExperimental()', HTML)
-        self.assertEqual(app.VERSION, '1.0.46'); self.assertIn('v1.0.46', HTML)
+        self.assertEqual(app.VERSION, '1.0.47'); self.assertIn('v1.0.47', HTML)
         self.assertIn('## 1.0.42 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj'):
-            self.assertIn('1.0.46', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.47', (ROOT / p).read_text(encoding='utf-8'))
         for route in ('/api/import/detect', '/api/import/apply', '/api/give-items',
                       '/api/experiments', '/api/packs/reorder', '/api/packs/conflicts',
                       '/api/world/rename', '/api/world/icon', '/api/world/duplicate',

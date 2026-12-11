@@ -59,7 +59,7 @@ class Tests(unittest.TestCase):
                   'CLOUD_TIMESTAMP','CLOUD_WORLD_SAVE'):
             self.assertEqual(app.logical_name_for_atom(app.embedded_atom_name(n)), n)
         self.assertIn('packDiagnostic', HTML); self.assertIn('inCloudManifest', HTML)
-        self.assertEqual(app.VERSION, '1.0.46'); self.assertIn('v1.0.46', HTML)
+        self.assertEqual(app.VERSION, '1.0.47'); self.assertIn('v1.0.47', HTML)
         self.assertIn('## 1.0.35 additions', (ROOT/'README.md').read_text(encoding='utf-8'))
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
 

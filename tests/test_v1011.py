@@ -114,9 +114,9 @@ class V1011(unittest.TestCase):
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
         self.assertIn("Preview edits (recompile save)", html)
-        self.assertIn('v1.0.15', html)
+        self.assertIn('v1.0.16', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.15")
+        self.assertEqual(app.VERSION, "1.0.16")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

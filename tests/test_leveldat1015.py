@@ -67,10 +67,18 @@ class TolerantParseTests(unittest.TestCase):
         version, root, trail, _d = parse_level_dat_full(short)
         self.assertEqual((version, root["LevelName"].value, trail),
                          (10, "Tolerant World", b""))
+        # 1.0.16: a same-length edit leaves the header bytes verbatim --
+        # the game already accepts that header, so a wrong declared
+        # length is not rewritten on its own. (1.0.15 corrected it.)
         new, _ = minecraft.apply_quick_options(short, {"gamemode": "creative"})
-        hdr_v, hdr_len = struct.unpack("<II", new[:8])
-        self.assertEqual(hdr_len, len(new) - 8)
+        self.assertEqual(new[:8], short[:8])
         self.assertEqual(parse_level_dat(new)[1]["GameType"].value, 1)
+        # A length-changing edit rewrites only the length field, LE,
+        # keeping the version bytes as read.
+        renamed, _ = minecraft.apply_quick_options(
+            short, {"world_name": "A Much Longer World Name Than Before"})
+        self.assertEqual(renamed[:4], short[:4])
+        self.assertEqual(struct.unpack("<I", renamed[4:8])[0], len(renamed) - 8)
 
     def test_declared_length_too_large(self):
         data = level()
@@ -80,8 +88,8 @@ class TolerantParseTests(unittest.TestCase):
         self.assertEqual((version, root["LevelName"].value, trail),
                          (10, "Tolerant World", b""))
         new, _ = minecraft.apply_quick_options(long_declared, {})
-        hdr_v, hdr_len = struct.unpack("<II", new[:8])
-        self.assertEqual(hdr_len, len(new) - 8)
+        # 1.0.16: same-length edit, header bytes verbatim.
+        self.assertEqual(new[:8], long_declared[:8])
 
     def test_mismatched_length_plus_trailing(self):
         # Declared length wrong AND trailing bytes after the NBT: only the
@@ -145,9 +153,9 @@ class TolerantParseTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1015(self):
-        self.assertEqual(app.VERSION, "1.0.15")
+        self.assertEqual(app.VERSION, "1.0.16")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.15", html)
+        self.assertIn("v1.0.16", html)
 
 
 if __name__ == "__main__":

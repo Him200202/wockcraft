@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.15 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.16 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -251,3 +251,26 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.16 additions
+
+- level.dat weird-header fix (Professor's live error: "level.dat
+  could not be parsed (header version 512, declared length 65536,
+  3068 bytes after the header); world format not recognised"). The
+  header bytes `00 02 00 00 00 00 01 00` read LE as version 512 /
+  length 65536 and BE as version 131072 / length 256, and neither
+  length matches the payload -- so the header cannot be trusted to
+  locate the NBT. `parse_level_dat_detailed` now tries, in order:
+  the offset-8 declared-length slice (LE length, then BE length),
+  the whole payload, the NBT as a prefix, raw NBT at offset 0, and
+  a scan of the first 16 bytes for the 0x0A root-compound marker
+  (world-keys required, so a stray 0x0A cannot be mistaken for a
+  world). Any header version is accepted when the NBT itself parses.
+  Writes preserve the original header bytes verbatim when the NBT
+  length is unchanged; when it changed, the version bytes stay
+  exactly as read and only the length field is rewritten, as a
+  little-endian u32. Trailing bytes and any prefix bytes before the
+  NBT survive edits and rescue teleport, verified by round-trip.
+  Tests: `tests/test_leveldat1016.py` (Professor's exact header,
+  edit round-trip, changed-length version-bytes, offset-12 scan,
+  BE header, raw NBT, teleport, corrupt still refused).

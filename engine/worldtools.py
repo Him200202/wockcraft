@@ -59,7 +59,8 @@ def teleport_player_to_spawn(files):
     """Stuck-player rescue: set Player Pos to world spawn. Returns
     (new_files, changes). Skips plainly if player data is in LevelDB."""
     minecraft.validate_world_files(files)
-    version, root, trailing, _declared = minecraft.parse_level_dat_full(files['level.dat'])
+    version, root, trailing, _declared, _hb, _off, _nlen = \
+        minecraft.parse_level_dat_detailed(files['level.dat'])
     player = root.get('Player')
     if player is None or player.type != COMPOUND:
         raise MinecraftError('Player data is not in level.dat on this world '
@@ -76,7 +77,9 @@ def teleport_player_to_spawn(files):
     p['FallDistance'] = Tag(minecraft.FLOAT, 0.0)
     p['Motion'] = Tag(LIST, (DOUBLE, [Tag(DOUBLE, 0.0)] * 3))
     new = dict(files)
-    new['level.dat'] = minecraft.build_level_dat(version, root, trailing)
+    new['level.dat'] = minecraft.build_level_dat(version, root, trailing,
+                                                 header_bytes=_hb,
+                                                 original_nbt_len=_nlen)
     minecraft.validate_world_files(new)
     return new, ['Player teleported to spawn (%g, %g, %g)' % tuple(spawn)]
 

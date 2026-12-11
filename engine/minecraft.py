@@ -7,6 +7,12 @@ Fail-safe: anything unexpected raises MinecraftError and nothing is written.
 1.0.15: a declared payload length that disagrees with the bytes on disk,
 and trailing bytes after the NBT, are tolerated, not refusals -- see
 parse_level_dat_full. Trailing bytes are preserved verbatim on write.
+1.0.16: the header itself may be untrustworthy (live file: version 512,
+declared length 65536, 3068 payload bytes) -- LE and BE header readings,
+raw NBT at offset 0, and a scan for the root compound in the first 16
+bytes are all tried; the original header bytes are preserved verbatim
+on write when the NBT length is unchanged (see parse_level_dat_detailed
+and build_level_dat).
 """
 import struct
 try:
@@ -109,6 +115,97 @@ def _parse_nbt_prefix(payload):
         return None
     return root, r.i
 
+def _try_payload(payload, need_world_keys=False):
+    """Try to parse payload as NBT: exact whole, then prefix.
+
+    Returns (root, trailing, nbt_len) or None. When need_world_keys is
+    set (offset-scan candidates, where a stray 0x0A byte could parse as
+    a junk compound), the root must carry at least two characteristic
+    level.dat keys, so a false-positive compound is never accepted."""
+    root = _parse_nbt_exact(payload)
+    if root is not None:
+        if need_world_keys and len(LEVEL_DAT_KEYS & set(root)) < 2:
+            return None
+        return root, b"", len(payload)
+    parsed = _parse_nbt_prefix(payload)
+    if parsed is not None:
+        root, consumed = parsed
+        if need_world_keys and len(LEVEL_DAT_KEYS & set(root)) < 2:
+            return None
+        return root, payload[consumed:], consumed
+    return None
+
+def parse_level_dat_detailed(data):
+    """Full tolerant level.dat parse.
+
+    Returns (header_version, root, trailing_bytes, declared_length,
+    header_bytes, nbt_offset, nbt_len).
+
+    header_bytes is the original 8 bytes (or data[:nbt_offset] when the
+    NBT was found at another offset) -- callers that write the file back
+    must pass them to build_level_dat so the header is preserved
+    verbatim. nbt_offset is where the NBT root compound actually starts.
+
+    Bedrock level.dat is nominally an 8-byte header (version u32 LE,
+    payload length u32 LE) + little-endian NBT. Real Xbox files break
+    that in ways a strict parser refuses -- Professor's live file
+    reported header version 512, declared length 65536, with only 3068
+    bytes after the header. Those bytes are
+    ``00 02 00 00 00 00 01 00``: read little-endian they are version
+    512 / length 65536, read big-endian version 131072 / length 256,
+    and neither length matches the 3068 payload bytes -- so the header
+    as read cannot be trusted to locate the NBT. Candidates, in order:
+      1. offset 8, declared-length slice (LE length, then BE length),
+         exact, then whole payload, then prefix;
+      2. offset 0 (no header at all: scoreboard-style raw NBT);
+      3. scan offsets 1..16 for a 0x0A root-compound byte and parse
+         from there (world-keys required, see _try_payload).
+    The header version is never validated against a known list: 512
+    (or any u32) is accepted if the NBT itself parses. Only genuinely
+    unreadable NBT is refused, with an error that reports the header
+    bytes tried so the next failure is diagnosable, not a bare
+    length-mismatch refusal."""
+    if len(data) < 9:
+        raise MinecraftError("level.dat too small; world format not recognised, nothing was changed")
+    header_bytes = bytes(data[:8])
+    version_le, length_le = struct.unpack("<II", data[:8])
+    version_be, length_be = struct.unpack(">II", data[:8])
+    # 1. Standard offset-8 candidates, LE declared length then BE.
+    payload = data[8:]
+    for length in (length_le, length_be):
+        if 0 <= length <= len(payload):
+            root = _parse_nbt_exact(payload[:length])
+            if root is not None:
+                return version_le, root, payload[length:], length, header_bytes, 8, length
+    got = _try_payload(payload)
+    if got is not None:
+        root, trailing, nbt_len = got
+        return version_le, root, trailing, length_le, header_bytes, 8, nbt_len
+    # 2. No header: raw NBT at offset 0 (no header bytes to preserve).
+    # Exact-only: a prefix parse here would accept a junk compound
+    # (e.g. a header whose first byte happens to be 0x0A followed by
+    # 0x00 0x00 parses as an empty root), so trailing bytes are not
+    # tolerated for the headerless form.
+    root = _parse_nbt_exact(data)
+    if root is not None:
+        return version_le, root, b"", length_le, b"", 0, len(data)
+    # 3. Scan the first 16 bytes for the root-compound marker.
+    for offset in range(1, 17):
+        if offset >= len(data) or data[offset] != COMPOUND:
+            continue
+        got = _try_payload(data[offset:], need_world_keys=True)
+        if got is not None:
+            root, trailing, nbt_len = got
+            # Preserve everything before the NBT as the header/prefix.
+            return version_le, root, trailing, length_le, bytes(data[:offset]), offset, nbt_len
+    raise MinecraftError(
+        "level.dat could not be parsed (header bytes %s: LE version %d / "
+        "length %d, BE version %d / length %d, %d bytes after the 8-byte "
+        "header; no NBT root compound found at offset 0, 8, or in the "
+        "first 16 bytes); world format not recognised, nothing was "
+        "changed" % (header_bytes.hex(), version_le, length_le,
+                     version_be, length_be, len(payload)))
+
 def parse_level_dat_full(data):
     """Tolerant level.dat parse.
 
@@ -130,26 +227,15 @@ def parse_level_dat_full(data):
     Only if no candidate parses is the file refused, and then only
     because the NBT itself is unreadable, not because of the length.
     The header version is preserved as-is (any u32); it is not validated
-    against a known list, so old/newer versions are not refused."""
-    if len(data) < 9:
-        raise MinecraftError("level.dat too small; world format not recognised, nothing was changed")
-    version, length = struct.unpack("<II", data[:8])
-    payload = data[8:]
-    if 0 <= length <= len(payload):
-        root = _parse_nbt_exact(payload[:length])
-        if root is not None:
-            return version, root, payload[length:], length
-    root = _parse_nbt_exact(payload)
-    if root is not None:
-        return version, root, b"", length
-    parsed = _parse_nbt_prefix(payload)
-    if parsed is not None:
-        root, consumed = parsed
-        return version, root, payload[consumed:], length
-    raise MinecraftError(
-        "level.dat could not be parsed (header version %d, declared length %d, "
-        "%d bytes after the header); world format not recognised, nothing was "
-        "changed" % (version, length, len(payload)))
+    against a known list, so old/newer versions are not refused.
+    1.0.16: also tries the big-endian header reading, raw NBT at
+    offset 0, and a scan for the root compound in the first 16 bytes --
+    see parse_level_dat_detailed. Callers that write the file back
+    should use parse_level_dat_detailed + build_level_dat(...,
+    header_bytes=..., original_nbt_len=...) so the original header
+    bytes survive verbatim."""
+    version, root, trailing, declared, _hb, _off, _nlen = parse_level_dat_detailed(data)
+    return version, root, trailing, declared
 
 def parse_level_dat(data):
     """Return (header_version, root_compound_dict).
@@ -189,13 +275,49 @@ def _write_payload(out, t, v):
     else: raise MinecraftError("Cannot write unknown NBT tag")
     return out
 
-def build_level_dat(version, root, trailing=b""):
+def build_level_dat(version, root, trailing=b"", header_bytes=None,
+                    original_nbt_len=None):
     """Rebuild level.dat: same header version, header length set to the
     (new) NBT payload length, and any trailing bytes from the original
-    file preserved verbatim after the NBT, untouched."""
+    file preserved verbatim after the NBT, untouched.
+
+    1.0.16: when header_bytes (the original 8 header bytes, from
+    parse_level_dat_detailed) is given, those bytes are preserved
+    verbatim if the NBT payload length is unchanged from
+    original_nbt_len -- the game already accepts that header, so we
+    do not rewrite it, even when its declared length disagrees with
+    the bytes on disk (1.0.15 corrected a wrong declared length; the
+    Professor's live file proved the game tolerates its header, so
+    1.0.16 leaves a self-consistent-by-the-game header alone).
+    Only when the NBT length changed is the length field rewritten,
+    as a little-endian u32, keeping the original version bytes
+    (header_bytes[:4]) exactly as read. Without header_bytes the
+    standard LE header (version, new payload length) is written."""
     payload = bytearray(b"\x0a\x00\x00")
     payload = _write_payload(payload, COMPOUND, root)
-    return struct.pack("<II", version, len(payload)) + bytes(payload) + bytes(trailing or b"")
+    payload = bytes(payload)
+    if header_bytes is not None:
+        if len(header_bytes) == 0:
+            # Raw NBT, no header: write it back headerless.
+            return payload + bytes(trailing or b"")
+        if len(header_bytes) == 8:
+            if original_nbt_len is not None and len(payload) == original_nbt_len:
+                header = bytes(header_bytes)
+            else:
+                header = bytes(header_bytes[:4]) + struct.pack("<I", len(payload))
+            return header + payload + bytes(trailing or b"")
+        # Non-standard prefix (NBT found by offset scan): preserve it
+        # verbatim; if the NBT length changed and the prefix is long
+        # enough to hold a length field at bytes 4:8, rewrite that
+        # field little-endian, keeping the version bytes as read.
+        if (original_nbt_len is not None and len(payload) != original_nbt_len
+                and len(header_bytes) >= 8):
+            header = (bytes(header_bytes[:4]) + struct.pack("<I", len(payload))
+                      + bytes(header_bytes[8:]))
+        else:
+            header = bytes(header_bytes)
+        return header + payload + bytes(trailing or b"")
+    return struct.pack("<II", version, len(payload)) + payload + bytes(trailing or b"")
 
 # ---- Content identification (Xbox EMBEDDED_<sha1> atoms, 1.0.12) ----
 # Real Minecraft Xbox containers name atoms EMBEDDED_<sha1(logical path)>
@@ -389,7 +511,8 @@ def apply_quick_options(data, options):
         options = merged
         package_label = "Preset package: " + pkg["label"] + \
             (" [experimental]" if pkg.get("experimental") else "")
-    version, root, trailing, _declared = parse_level_dat_full(data)
+    version, root, trailing, _declared, _hb, _off, _nlen = \
+        parse_level_dat_detailed(data)
     changes = []
     if package_label:
         changes.append(package_label)
@@ -608,11 +731,14 @@ def apply_quick_options(data, options):
     if options.get("template_unlock"):
         require_exp("World template unlock")
         changes.extend(unlock_world_template(root))
-    new = build_level_dat(version, root, trailing)
+    new = build_level_dat(version, root, trailing, header_bytes=_hb,
+                          original_nbt_len=_nlen)
     # Round-trip verify before anything leaves this function, including
     # that the trailing bytes survive the repack byte-for-byte.
-    v2, root2, trailing2, _decl2 = parse_level_dat_full(new)
-    if trailing2 != trailing or build_level_dat(v2, root2, trailing2) != new:
+    v2, root2, trailing2, _decl2, hb2, _off2, nlen2 = parse_level_dat_detailed(new)
+    if trailing2 != trailing or build_level_dat(v2, root2, trailing2,
+                                                header_bytes=hb2,
+                                                original_nbt_len=nlen2) != new:
         raise MinecraftError("level.dat repack verification failed; nothing was changed")
     return new, changes
 

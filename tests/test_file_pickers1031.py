@@ -8,12 +8,12 @@ HTML=(ROOT/'ui'/'index.html').read_text(encoding='utf-8')
 class T(unittest.TestCase):
  def test_pickers(self):
   inputs=re.findall(r'<input type="file"[^>]*>',HTML)
-  self.assertEqual(len(inputs),3)
+  self.assertEqual(len(inputs),5)  # 1.0.34: + painting/disc
   for i in inputs:
    self.assertIn('class="wc-file"',i); self.assertNotIn('accept=',i); self.assertNotIn('disabled',i); self.assertNotIn('hidden',i)
-  for id in ('importFile','packFile','structureFile'): self.assertIn(f'id="{id}"',HTML)
+  for id in ('importFile','packFile','structureFile','paintingFile','discFile'): self.assertIn(f'id="{id}"',HTML)
   # gate never disables them or check buttons
-  self.assertIn("if(el.type==='file'||['importPreview','packPreview','structurePreview'].includes(el.id)){el.disabled=false;return}",HTML)
+  self.assertIn("if(el.type==='file'||['importPreview','packPreview','structurePreview','paintingPreview','discPreview'].includes(el.id)){el.disabled=false;return}",HTML)
   self.assertIn('input.wc-file { pointer-events: auto !important',HTML)
   self.assertIn('::file-selector-button',HTML)
   self.assertIn("showToast('Chosen: '+f.name",HTML)
@@ -32,7 +32,7 @@ class T(unittest.TestCase):
   self.assertIn('hasUnsavedEdits()||!pendingSendLabel',HTML)
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.33'); self.assertIn('v1.0.33',HTML)
-  self.assertIn('1.0.33',(ROOT/'desktop/WockcraftShell/Program.cs').read_text())
+  self.assertEqual(app.VERSION,'1.0.34'); self.assertIn('v1.0.34',HTML)
+  self.assertIn('1.0.34',(ROOT/'desktop/WockcraftShell/Program.cs').read_text())
   self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text())
 if __name__=='__main__': unittest.main()

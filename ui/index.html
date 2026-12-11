@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.33. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.33</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.34. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.34</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5873,7 +5873,9 @@ body{background:#000}
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
 <div id="worlds"></div>
 <div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
-<div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div></div>
+<div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div><div class="group"><div class="section-head"><h2>SETTINGS diagnostic (skins?)</h2><p>Read-only check of the cloud SETTINGS container: names, sizes, types and skin-related key names only, values redacted. No lock, nothing written. Skins are not claimed — this decides what SETTINGS holds.</p></div>
+<div class="row"><button class="btn" id="settingsDiagnostic" type="button">Run SETTINGS diagnostic</button><button class="btn" id="copySettingsDiagnostic" type="button">Copy report</button></div>
+<div class="fields"><div class="field"><span class="name">Report</span><div class="inputs"><textarea id="settingsReport" rows="8" readonly></textarea></div></div></div></div></div>
 <div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
@@ -6029,7 +6031,25 @@ body{background:#000}
 </div>
 <div class="row"><button class="btn" id="packPreview" type="button">Preview addon attach</button></div>
 <ul class="changes" id="packAttachChanges"></ul></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Custom painting</h2><p>Your own image only. It is centre-cropped to the painting's official pixel size — small, so low-resolution in game. Minecraft picks paintings at random; you may need to replace it a few times. Unproven on Xbox until you open the world.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Painting</span><div class="inputs"><select id="paintingSlot"></select></div></div>
+<div class="field"><span class="name">Image file</span><div class="inputs"><input type="file" class="wc-file" id="paintingFile"></div></div>
+</div>
+<div class="row"><button class="btn" id="paintingPreview" type="button">Preview painting attach</button></div>
+<ul class="changes" id="paintingChanges"></ul></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Custom disc music</h2><p>Your own Ogg Vorbis (.ogg) file replaces one music disc. MP3 will not work — convert to Ogg Vorbis first. Unproven on Xbox until you open the world and play the disc.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Music disc</span><div class="inputs"><select id="discSlot"></select></div></div>
+<div class="field"><span class="name">Ogg Vorbis file</span><div class="inputs"><input type="file" class="wc-file" id="discFile"></div></div>
+</div>
+<div class="row"><button class="btn" id="discPreview" type="button">Preview disc music attach</button></div>
+<ul class="changes" id="discChanges"></ul></div>
 <div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items or entities go missing — backup is already made, preview first, then use the Send back page.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Search packs</span><div class="inputs"><input type="text" id="packSearch" placeholder="Name, type or pack id"></div></div>
+<div class="field"><span class="name">Sort packs</span><div class="inputs"><select id="packSort"><option value="name">Name</option><option value="type">Type</option></select></div></div>
+</div>
 <div class="row"><button class="btn" id="listPacks" type="button">List attached packs</button></div>
 <div id="packList"></div><ul class="changes" id="packChanges"></ul>
 </div>
@@ -6077,7 +6097,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.33</span></span>
+      <span class="foot-actions"><span id="version">v1.0.34</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6377,14 +6397,25 @@ syncCards('inventory_preset','data-kit');
 document.querySelectorAll('[data-package]').forEach(b=>b.onclick=()=>{$('preset_package').value=b.dataset.package;$('editorSend').scrollIntoView({behavior:'smooth'})});
 $('copySeed').onclick=()=>{const t=$('seedDisplay').textContent;if(navigator.clipboard&&/^-?\d+$/.test(t))navigator.clipboard.writeText(t)};
 const escHtml=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',async()=>{const rp=await fetch('/api/packs');const j=await rp.json();
- if(!rp.ok||j.error){throw new Error(j.error||'Could not list attached packs.')}
- $('packList').innerHTML=(j.packs.length?j.packs.map(pk=>'<div class="list-row"><span class="nm">'+escHtml(pk.name||pk.pack_id)+'</span><span class="detail">'+escHtml(pk.kind)+' pack · '+escHtml(pk.pack_id)+(pk.version?' · v'+escHtml(pk.version.join('.')):'')+'</span><span class="row"><button class="btn" data-remove-pack="'+escHtml(pk.pack_id)+'" data-kind="'+escHtml(pk.kind)+'">Remove pack</button></span></div>').join(''):'<p class="detail">No behavior/resource packs attached to this world.</p>')
- +'<p class="callout">'+escHtml(j.warning)+'</p>';
+/* 1.0.34: attached packs library -- search + sort over the real
+   list the engine returned; file count/bytes only when the engine
+   could see the pack folder (never a made-up size or date). */
+let ATTACHED_PACKS=null,packWarning='';
+function renderPacks(){if(!ATTACHED_PACKS)return;const q=$('packSearch').value.trim().toLowerCase(),by=$('packSort').value;
+ const label=pk=>String(pk.name||pk.pack_id);
+ const hits=ATTACHED_PACKS.filter(pk=>!q||[label(pk),pk.kind,pk.pack_id].join(' ').toLowerCase().includes(q))
+  .sort((a,b)=>by==='type'?(a.kind.localeCompare(b.kind)||label(a).localeCompare(label(b))):label(a).localeCompare(label(b)));
+ $('packList').innerHTML=(hits.length?hits.map(pk=>'<div class="list-row"><span class="nm">'+escHtml(label(pk))+'</span><span class="detail">'+escHtml(pk.kind)+' pack · '+escHtml(pk.pack_id)+(pk.version?' · v'+escHtml(pk.version.join('.')):'')+(typeof pk.files==='number'?' · '+pk.files+' files · '+pk.bytes+' bytes':'')+'</span><span class="row"><button class="btn" data-remove-pack="'+escHtml(pk.pack_id)+'" data-kind="'+escHtml(pk.kind)+'">Remove pack</button></span></div>').join('')
+  :'<p class="detail">'+(ATTACHED_PACKS.length?'No attached pack matches that search.':'No behavior/resource packs attached to this world.')+'</p>')
+ +'<p class="callout">'+escHtml(packWarning)+'</p>';
  document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=()=>{if(!window.confirm('Remove this pack? Its blocks, items or entities may go missing in this world. A backup is kept.'))return;
   runBusy(btn,'Removing pack…',async()=>{
   const r=await api('/api/packs/remove',{kind:btn.dataset.kind,pack_id:btn.dataset.removePack});
-  $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})})});
+  $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})})}
+$('packSearch').addEventListener('input',renderPacks);$('packSort').addEventListener('change',renderPacks);
+$('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',async()=>{const rp=await fetch('/api/packs');const j=await rp.json();
+ if(!rp.ok||j.error){throw new Error(j.error||'Could not list attached packs.')}
+ ATTACHED_PACKS=j.packs;packWarning=j.warning;renderPacks()});
 $('structurePreview').onclick=()=>runBusy($('structurePreview'),'Checking structure…',async()=>{toastExperimental(); const f=$('structureFile').files[0];if(!f){showToast('Choose a structure file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then check it here.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/structure/preview',{data:btoa(bin),filename:f.name,experimental_ack:true});
@@ -6554,8 +6585,39 @@ function checkExperimentalToast(){const exp=!!(changed($('seed'),'seed')||queued
 document.addEventListener('change',checkExperimentalToast);
 document.addEventListener('input',checkExperimentalToast);
 
+/* 1.0.34: read-only SETTINGS diagnostic (values redacted server-side) */
+$('settingsDiagnostic').onclick=()=>runBusy($('settingsDiagnostic'),'Reading SETTINGS…',async()=>{const r=await fetch('/api/settings-diagnostic');const j=await r.json();
+ if(!r.ok||j.error)throw new Error(j.error||'SETTINGS diagnostic failed.');
+ $('settingsReport').value=j.report});
+$('copySettingsDiagnostic').onclick=()=>{const t=$('settingsReport');t.select();if(navigator.clipboard&&t.value)navigator.clipboard.writeText(t.value)};
+
+/* 1.0.34: custom painting + disc music. Painting sizes are the
+   official Microsoft ones (engine moblab.PAINTING_SLOTS re-checks the
+   PNG header); disc names are the verified Bedrock disc events. */
+const PAINTINGS={baroque:[32,32],humble:[32,32],meditative:[16,16],prairie_ride:[16,32],unpacked:[64,64],backyard:[48,64],bouquet:[48,48],cavebird:[48,48],changing:[64,32],cotan:[48,48],endboss:[48,48],fern:[48,48],finding:[64,32],lowmist:[64,32],orb:[64,64],owlemons:[48,48],passage:[64,32],pond:[48,64],sunflowers:[48,48],tides:[48,48]};
+const DISCS=['13','cat','blocks','chirp','far','mall','mellohi','stal','strad','ward','11','wait','pigstep','otherside','5','relic'];
+$('paintingSlot').innerHTML=Object.entries(PAINTINGS).map(([n,d])=>'<option value="'+n+'">'+n+' ('+d[0]+'x'+d[1]+')</option>').join('');
+$('discSlot').innerHTML=DISCS.map(n=>'<option value="'+n+'">'+n+'</option>').join('');
+function bytesB64(buf){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));return btoa(bin)}
+async function paintingPng(f,w,h){const url=URL.createObjectURL(f);
+ try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('That file is not an image this app can open. Nothing was uploaded.'));i.src=url});
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight),sw=w/scale,sh=h/scale;
+  c.getContext('2d').drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,w,h);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
+  if(!blob)throw new Error('The image could not be resized to a PNG. Nothing was uploaded.');
+  return new Uint8Array(await blob.arrayBuffer())}
+ finally{URL.revokeObjectURL(url)}}
+$('paintingPreview').onclick=()=>runBusy($('paintingPreview'),'Checking painting…',async()=>{const f=$('paintingFile').files[0];if(!f){showToast('Choose an image file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
+ const slot=$('paintingSlot').value,[w,h]=PAINTINGS[slot];
+ const j=await api('/api/painting/preview',{slot:slot,data:bytesB64(await paintingPng(f,w,h))});
+ $('paintingChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Custom painting');showState(j.state)});
+$('discPreview').onclick=()=>runBusy($('discPreview'),'Checking disc music…',async()=>{const f=$('discFile').files[0];if(!f){showToast('Choose an Ogg Vorbis file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
+ const j=await api('/api/disc/preview',{slot:$('discSlot').value,data:bytesB64(new Uint8Array(await f.arrayBuffer()))});
+ $('discChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Custom disc music');showState(j.state)});
+
 // 1.0.31: choosing a file visibly does something
-['importFile','packFile','structureFile'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',()=>{const f=el.files&&el.files[0];if(f)showToast('Chosen: '+f.name,'ok',3000)})});
+['importFile','packFile','structureFile','paintingFile','discFile'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',()=>{const f=el.files&&el.files[0];if(f)showToast('Chosen: '+f.name,'ok',3000)})});
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
 const STANDALONE_TABS=['import'];
@@ -6570,7 +6632,7 @@ function gateEditor(loaded){worldLoaded=!!loaded;
   pn.style.opacity=(worldLoaded||standalone)?'':'0.4';
   pn.querySelectorAll('input,select,button,textarea').forEach(el=>{
    /* 1.0.31: file pickers (and their check buttons) are NEVER disabled -- a greyed Choose File looks broken; the picker always opens, the file stays chosen, and checking without a world says so plainly. */
-   if(el.type==='file'||['importPreview','packPreview','structurePreview'].includes(el.id)){el.disabled=false;return}
+   if(el.type==='file'||['importPreview','packPreview','structurePreview','paintingPreview','discPreview'].includes(el.id)){el.disabled=false;return}
    el.disabled=el.hasAttribute('data-unavailable')||(!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed')))});});
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
  if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('import')}

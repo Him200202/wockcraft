@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.33 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.34 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,63 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.34 additions
+
+- Custom painting (Import tab, downloaded world required): your own
+  image replaces one of the newer individual paintings
+  (textures/painting/<name>.png), centre-cropped in the UI to the
+  exact official pixel size from Microsoft Learn's "Overwriting
+  paintings" (16x16 up to 64x64 — that is the real vanilla size, so
+  it looks low-resolution in game). The engine re-checks the PNG
+  signature and IHDR dimensions, builds a real resource pack with
+  fresh uuids (no guessed min_engine_version) and attaches it as a
+  pending send, on top of anything already previewed. Minecraft
+  picks a painting at random for the space, so it may need replacing
+  a few times before yours shows. Unproven on Xbox until the world
+  is opened there.
+- Custom disc music (Import tab, downloaded world required): your
+  own Ogg Vorbis file replaces one verified Bedrock disc
+  (sounds/music/game/records/<disc>.ogg, same-path overwrite; no
+  sound_definitions.json is invented). The engine checks the OggS
+  page and the Vorbis identification header, so MP3 (even renamed)
+  and Ogg Opus are refused plainly — convert to Ogg Vorbis first.
+  50 MB limit. Unproven on Xbox: whether a world resource pack wins
+  over the game's built-in music is not proven until the world is
+  opened there and the disc played.
+- Pack repair, deterministic only, reported in the attach changes:
+  leading ./ prefixes stripped, __MACOSX/.DS_Store junk ignored, a
+  manifest filename wrong only in letter case renamed to
+  manifest.json. Wrapper folders, nested archives and backslashes
+  already worked. A manifest, uuid or version is never invented, and
+  a repair that would collide with another file is refused.
+- Attached packs library: search by name/type/pack id, sort by name
+  or type, and the real file count and bytes when the pack folder is
+  visible in the world (omitted when it is not; no date is invented).
+  No removed-pack archive: the dated backups already put a removed
+  pack back, and nothing here is AES-encrypted.
+- SETTINGS diagnostic (Download page, read-only): GETs only — list,
+  manifest, bounded atoms, Xbox wrappers unwrapped — reporting
+  container/atom names, logical paths, sizes, types and skin-related
+  key names with every value redacted. No lock, upload or write, and
+  no options/account value is printed. Skins are not claimed: there
+  is no public evidence SETTINGS contains skins (real skin packs are
+  local com.mojang/skin_packs; a world carries behavior/resource
+  packs only), a world player-model resource pack is unproven and no
+  guessed player.entity.json ships — the diagnostic decides what
+  SETTINGS actually holds.
+- ModMate comparison, honestly (modmate.dev feature list): the Pack
+  Unlocker is NOT done and will not be — Wockcraft does not bypass a
+  paid entitlement or achievements. Skin editing is not done either,
+  for the reasons above; only the read-only diagnostic is. Painting/music are the basic
+  same-path replacements above, not full editors, and both are
+  unproven on Xbox. The addon splitter and auto repack were already
+  here (nested .mcaddon/.mcpack/.zip opened recursively, packs
+  re-wrapped as Xbox atoms at send). Downloads are the existing
+  creator/site links on the Import tab — download the file there,
+  then attach it; there is no in-app MEGA/ModBay downloader. Phone
+  transfer, Discord, masking, performance modes, notifications and
+  a stop switch are not in Wockcraft.
 
 ## 1.0.33 additions
 

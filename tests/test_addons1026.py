@@ -203,7 +203,7 @@ class HonestyTests(unittest.TestCase):
         self.assertNotIn('minecraftmaps.com/images', HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.33'); self.assertIn('v1.0.33', HTML)
+        self.assertEqual(app.VERSION, '1.0.34'); self.assertIn('v1.0.34', HTML)
 
 if __name__ == '__main__':
     unittest.main()

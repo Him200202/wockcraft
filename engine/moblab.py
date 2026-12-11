@@ -50,9 +50,18 @@ def _unsafe_pack_path(name):
             or any(ord(c) < 32 for c in name))
 
 def _collect_archives(data, depth, budget):
-    """Zip bytes -> list of {path: bytes}, one per (nested) archive.
-    Nested .mcpack/.mcaddon/.zip outside a claimed pack folder are
-    opened; an archive inside a pack stays that pack's file."""
+    """Zip bytes -> list of ({path: bytes}, repairs), one per (nested)
+    archive. Nested .mcpack/.mcaddon/.zip outside a claimed pack
+    folder are opened; an archive inside a pack stays that pack's file.
+
+    1.0.34 pack repair, deterministic only: strip leading ./ prefixes,
+    ignore __MACOSX/.DS_Store junk, and normalise a manifest filename
+    whose only fault is letter case to manifest.json. Wrapper-folder,
+    nested-archive and backslash handling are the existing ones. A
+    manifest, uuid or version is never invented, and a repair that
+    would collide with a file already present is refused, never an
+    overwrite. repairs is [(path or None, text)]; None means the
+    repair belongs to the archive as a whole."""
     if depth > PACK_MAX_DEPTH:
         raise MinecraftError('Pack archives are nested too deep (over %d '
                              'levels). Nothing was uploaded.' % PACK_MAX_DEPTH)
@@ -60,11 +69,17 @@ def _collect_archives(data, depth, budget):
         z = zipfile.ZipFile(io.BytesIO(data))
     except Exception:
         raise MinecraftError('That file is not a .mcpack/.mcaddon/zip. Nothing was uploaded.')
-    raw = {}
+    raw, repairs, repaired_names = {}, [], set()
+    dotted = junk = 0
     for info in z.infolist():
         if info.is_dir():
             continue
         name = info.filename.replace('\\', '/')
+        repaired = name.startswith('./')
+        if repaired:
+            dotted += 1
+            while name.startswith('./'):
+                name = name[2:]
         if _unsafe_pack_path(name):
             raise MinecraftError('Pack has an unsafe path: %s. Nothing was uploaded.' % name)
         budget['files'] += 1
@@ -74,17 +89,37 @@ def _collect_archives(data, depth, budget):
         if budget['bytes'] > PACK_MAX_UNCOMPRESSED:
             raise MinecraftError('Pack uncompresses to over 500 MB (zip-bomb '
                                  'guard). Nothing was uploaded.')
+        parts = name.split('/')
+        if '__MACOSX' in parts or parts[-1] == '.DS_Store':
+            junk += 1
+            continue
+        if parts[-1].lower() == 'manifest.json' and parts[-1] != 'manifest.json':
+            fixed = '/'.join(parts[:-1] + ['manifest.json'])
+            repairs.append((fixed, 'renamed %s to %s' % (name, fixed)))
+            name, repaired = fixed, True
+        if name in raw and (repaired or name in repaired_names):
+            raise MinecraftError('Pack has two files for %s after repair; '
+                                 'refusing to guess which one is real. '
+                                 'Nothing was uploaded.' % name)
         try:
             raw[name] = z.read(info)
         except Exception:
             raise MinecraftError('Pack file %s could not be read (corrupt or '
                                  'password-protected). Nothing was uploaded.' % name)
+        if repaired:
+            repaired_names.add(name)
         if len(raw[name]) != info.file_size:
             raise MinecraftError('Pack file %s size does not match its zip '
                                  'entry. Nothing was uploaded.' % name)
+    if dotted:
+        repairs.append((None, 'stripped a ./ prefix from %d path%s'
+                        % (dotted, '' if dotted == 1 else 's')))
+    if junk:
+        repairs.append((None, 'ignored %d __MACOSX/.DS_Store junk file%s'
+                        % (junk, '' if junk == 1 else 's')))
     prefixes = [n[:-len('manifest.json')] for n in raw
                 if n == 'manifest.json' or n.endswith('/manifest.json')]
-    out, nested = [raw], []
+    out, nested = [(raw, repairs)], []
     for name in list(raw):
         if name.lower().endswith(('.mcpack', '.mcaddon', '.zip')) \
                 and not any(name.startswith(px) for px in prefixes):
@@ -93,7 +128,7 @@ def _collect_archives(data, depth, budget):
         out.extend(_collect_archives(blob, depth + 1, budget))
     return out
 
-def _packs_in(raw):
+def _packs_in(raw, repairs=()):
     manifests = [n for n in raw if n == 'manifest.json' or n.endswith('/manifest.json')]
     packs = []
     for mpath in sorted(manifests):
@@ -137,7 +172,15 @@ def _packs_in(raw):
                       'dependencies': deps,
                       'min_engine_version': mev if isinstance(mev, list) else None,
                       'module_types': sorted(str(t) for t in types),
-                      '_prefix': prefix})
+                      'repairs': [], '_prefix': prefix})
+    for path, text in repairs:
+        # A repair with a path goes to the pack that owns that path
+        # (longest matching folder); archive-wide repairs are
+        # reported once, on the first pack, never duplicated.
+        owners = [p for p in packs if path and path.startswith(p['_prefix'])]
+        if packs:
+            (max(owners, key=lambda p: len(p['_prefix'])) if owners
+             else packs[0])['repairs'].append(text)
     for p in packs:
         del p['_prefix']
     return packs
@@ -149,8 +192,8 @@ def read_pack(data):
     if len(data) > 200 * 1024 * 1024:
         raise MinecraftError('Pack file is over 200 MB. Nothing was uploaded.')
     packs, seen = [], set()
-    for raw in _collect_archives(bytes(data), 0, {'files': 0, 'bytes': 0}):
-        for pack in _packs_in(raw):
+    for raw, repairs in _collect_archives(bytes(data), 0, {'files': 0, 'bytes': 0}):
+        for pack in _packs_in(raw, repairs):
             if pack['uuid'] not in seen:   # same pack twice in one upload
                 seen.add(pack['uuid']); packs.append(pack)
     if not packs:
@@ -202,7 +245,7 @@ def _detected(pack):
         found.append('a script module')
     return ', '.join(found) if found else 'no entities/items/blocks/scripts folders detected'
 
-def attach_packs(world_files, packs):
+def attach_packs(world_files, packs, creator_notes=True):
     """Return (new_files, change labels). Validates everything before
     changing anything: 10-char folders, 255-byte Xbox wrapper paths,
     wrapped binding files unwrapped, same UUID replaced cleanly.
@@ -276,6 +319,8 @@ def attach_packs(world_files, packs):
         if pack.get('min_engine_version'):
             label += '; min_engine_version %s' % '.'.join(
                 map(str, pack['min_engine_version']))
+        if pack.get('repairs'):
+            label += '; repaired: ' + '; '.join(pack['repairs'])
         changes.append(label)
         for dep in pack.get('dependencies') or []:
             if dep.get('uuid'):
@@ -299,15 +344,156 @@ def attach_packs(world_files, packs):
     if any(p['kind'] == 'behavior' for p in packs):
         changes.append('Achievements: behavior packs disable earning on '
                        'this world.')
-    changes.append('The creator may require experiment toggles or a '
-                   'specific Minecraft version — check their page. '
-                   'Wockcraft does not auto-enable unknown experiments.')
-    changes.append('Test on a backup/burner world first: the Xbox atom '
-                   'format is proven for world import, but Minecraft '
-                   'loading this addon on Xbox is not proven until you '
-                   'open the world.')
+    if creator_notes:
+        changes.append('The creator may require experiment toggles or a '
+                       'specific Minecraft version — check their page. '
+                       'Wockcraft does not auto-enable unknown experiments.')
+        changes.append('Test on a backup/burner world first: the Xbox atom '
+                       'format is proven for world import, but Minecraft '
+                       'loading this addon on Xbox is not proven until you '
+                       'open the world.')
     minecraft.validate_world_files(files)
     return files, changes
+
+# ------------------------------------------- custom painting / disc music
+# 1.0.34. Paintings: Microsoft Learn, "Overwriting paintings"
+# (learn.microsoft.com/en-us/minecraft/creator/documents/
+# overwritingpaintings) -- the newer paintings are individual
+# textures/painting/<file> textures and the replacement must match
+# the original pixel size, so the sizes below are the official ones,
+# not a choice. Minecraft picks a painting at random for the space,
+# so it may need replacing a few times before this one shows.
+PAINTING_SLOTS = {
+    'baroque': (32, 32), 'humble': (32, 32), 'meditative': (16, 16),
+    'prairie_ride': (16, 32), 'unpacked': (64, 64), 'backyard': (48, 64),
+    'bouquet': (48, 48), 'cavebird': (48, 48), 'changing': (64, 32),
+    'cotan': (48, 48), 'endboss': (48, 48), 'fern': (48, 48),
+    'finding': (64, 32), 'lowmist': (64, 32), 'orb': (64, 64),
+    'owlemons': (48, 48), 'passage': (64, 32), 'pond': (48, 64),
+    'sunflowers': (48, 48), 'tides': (48, 48)}
+# Music discs: Bedrock disc audio is Ogg Vorbis under
+# sounds/music/game/records/ (minecraft.wiki, Music Disc), and
+# Microsoft's overwriting-assets rule replaces a vanilla file by
+# shipping the same path in a resource pack. Slot names are the disc
+# sound events verified on bedrock.dev (1.20). No
+# sound_definitions.json is written: its parameters are not something
+# to invent, and same-path overwrite does not need one. Whether a
+# world pack beats the game's built-in vanilla_music on Xbox is
+# unproven until a world is opened there and the disc played.
+DISC_SLOTS = ('13', 'cat', 'blocks', 'chirp', 'far', 'mall', 'mellohi',
+              'stal', 'strad', 'ward', '11', 'wait', 'pigstep',
+              'otherside', '5', 'relic')
+PAINTING_MAX_BYTES = 1024 * 1024
+DISC_MAX_BYTES = 50 * 1024 * 1024
+_PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
+
+def _custom_resource_pack(name, files):
+    """One real resource pack: the manifest shape the existing pack
+    fixtures and Microsoft's pack docs use (format_version 2, header
+    name/uuid/version, one resources module), fresh uuids every time.
+    No min_engine_version: nothing here proves one is needed, and a
+    guessed one could lock the pack out of a real game version."""
+    header_uuid, module_uuid = str(uuid.uuid4()), str(uuid.uuid4())
+    manifest = {'format_version': 2,
+                'header': {'name': name, 'uuid': header_uuid,
+                           'version': [1, 0, 0]},
+                'modules': [{'type': 'resources', 'uuid': module_uuid,
+                             'version': [1, 0, 0]}]}
+    return {'kind': 'resource', 'name': name, 'uuid': header_uuid,
+            'version': [1, 0, 0], 'dependencies': [],
+            'min_engine_version': None, 'module_types': ['resources'],
+            'repairs': [],
+            'files': dict({'manifest.json':
+                           json.dumps(manifest, indent=2).encode()},
+                          **files)}
+
+def validate_painting_png(slot, data):
+    """(width, height) of a PNG that is exactly the official size for
+    this painting slot, or a plain refusal. The UI canvas already
+    centre-crops/resizes; the engine trusts nothing it was sent."""
+    if slot not in PAINTING_SLOTS:
+        raise MinecraftError('Unknown painting: %s. Nothing was uploaded.' % slot)
+    data = bytes(data or b'')
+    if len(data) > PAINTING_MAX_BYTES:
+        raise MinecraftError('Painting image is over 1 MB after resizing; '
+                             'that is not a %dx%d PNG. Nothing was uploaded.'
+                             % PAINTING_SLOTS[slot])
+    if len(data) < 33 or not data.startswith(_PNG_SIGNATURE) \
+            or int.from_bytes(data[8:12], 'big') != 13 \
+            or data[12:16] != b'IHDR':
+        raise MinecraftError('That image is not a PNG (no PNG signature / '
+                             'IHDR header). Nothing was uploaded.')
+    size = (int.from_bytes(data[16:20], 'big'),
+            int.from_bytes(data[20:24], 'big'))
+    if size != PAINTING_SLOTS[slot]:
+        raise MinecraftError('Painting image is %dx%d pixels; %s must be '
+                             'exactly %dx%d, the official size. '
+                             'Nothing was uploaded.'
+                             % (size + (slot,) + PAINTING_SLOTS[slot]))
+    return size
+
+def custom_painting_pack(slot, data):
+    validate_painting_png(slot, data)
+    return _custom_resource_pack(
+        'Wockcraft painting: ' + slot,
+        {'textures/painting/%s.png' % slot: bytes(data)})
+
+def attach_custom_painting(world_files, slot, data):
+    width, height = validate_painting_png(slot, data)
+    files, changes = attach_packs(world_files,
+                                  [custom_painting_pack(slot, data)],
+                                  creator_notes=False)
+    return files, changes + [
+        'Custom painting: your image replaces textures/painting/%s.png '
+        'at the official %dx%d pixels. That is the real vanilla size, '
+        'so it will look low-resolution in game.' % (slot, width, height),
+        'Minecraft picks a painting at random for the space, so you may '
+        'have to place and replace it a few times before this one shows.',
+        'Unproven on Xbox until you open the world there and see it. '
+        'Backup is kept; nothing is sent until Send to Xbox.']
+
+def validate_disc_ogg(slot, data):
+    """(channels, sample_rate) of a real Ogg Vorbis file, or a plain
+    refusal: OggS page header plus the Vorbis identification header
+    packet. An .mp3 renamed .ogg, or Ogg Opus, does not pass."""
+    if slot not in DISC_SLOTS:
+        raise MinecraftError('Unknown music disc: %s. Nothing was uploaded.' % slot)
+    data = bytes(data or b'')
+    if len(data) > DISC_MAX_BYTES:
+        raise MinecraftError('Disc music file is over 50 MB. Nothing was uploaded.')
+    refusal = ('That file is not Ogg Vorbis. Minecraft disc audio is '
+               'Ogg Vorbis (.ogg) only, so convert MP3 or other audio '
+               'to Ogg Vorbis first. Nothing was uploaded.')
+    if len(data) < 27 or not data.startswith(b'OggS') or data[4] != 0:
+        raise MinecraftError(refusal)
+    payload = 27 + data[26]   # page header + segment table
+    packet = data[payload:payload + 30]
+    if len(packet) < 30 or packet[:7] != b'\x01vorbis' \
+            or int.from_bytes(packet[7:11], 'little') != 0 \
+            or packet[11] == 0 \
+            or int.from_bytes(packet[12:16], 'little') == 0:
+        raise MinecraftError(refusal)
+    return packet[11], int.from_bytes(packet[12:16], 'little')
+
+def custom_disc_pack(slot, data):
+    validate_disc_ogg(slot, data)
+    return _custom_resource_pack(
+        'Wockcraft disc: ' + slot,
+        {'sounds/music/game/records/%s.ogg' % slot: bytes(data)})
+
+def attach_custom_disc(world_files, slot, data):
+    channels, rate = validate_disc_ogg(slot, data)
+    files, changes = attach_packs(world_files,
+                                  [custom_disc_pack(slot, data)],
+                                  creator_notes=False)
+    return files, changes + [
+        'Custom disc music: your Ogg Vorbis file (%d channel%s, %d Hz) '
+        'replaces sounds/music/game/records/%s.ogg.'
+        % (channels, '' if channels == 1 else 's', rate, slot),
+        'Unproven on Xbox: whether a world resource pack wins over the '
+        'game\'s built-in music is not proven until you open the world '
+        'there and play the %s disc. Backup is kept; nothing is sent '
+        'until Send to Xbox.' % slot]
 
 # ---------------------------------------------------------------- presets
 # 1.0.26: the generated buffed-boss pack is REMOVED. It replaced the
@@ -477,7 +663,11 @@ def _pack_folder_names(files):
     return out
 
 def list_attached_packs(files):
-    """[{kind, pack_id, version, name}] from world_*_packs.json."""
+    """[{kind, pack_id, version, name}] from world_*_packs.json.
+    1.0.34: real files/bytes too, but only when the pack folder is
+    actually visible in this world (Xbox atom wrappers unwrapped, so
+    the bytes are the pack's own). A bound pack whose folder is not
+    here gets no count, and no date is ever invented."""
     folders = _pack_folder_names(files)
     out = []
     for kind, bind, _folder in _PACK_BINDINGS:
@@ -486,9 +676,17 @@ def list_attached_packs(files):
         entries = _read_bindings(files, bind)
         for e in entries:
             if isinstance(e, dict) and e.get('pack_id'):
-                out.append({'kind': kind, 'pack_id': str(e['pack_id']),
-                            'version': e.get('version'),
-                            'name': folders.get(str(e['pack_id']), (None, None))[1]})
+                folder, name = folders.get(str(e['pack_id']), (None, None))
+                pack = {'kind': kind, 'pack_id': str(e['pack_id']),
+                        'version': e.get('version'), 'name': name}
+                if folder:
+                    owned = [data for fname, data in files.items()
+                             if fname.startswith(folder)]
+                    pack['files'] = len(owned)
+                    pack['bytes'] = sum(
+                        len((minecraft.unwrap_xbox_atom(data) or (None, data))[1])
+                        for data in owned)
+                out.append(pack)
     return out
 
 def remove_pack(files, kind, pack_id):

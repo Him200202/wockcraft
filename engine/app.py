@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.33'
+VERSION = '1.0.34'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -535,6 +535,111 @@ def fetch_world_preview(storage, container):
 def world_preview_url(container):
     return '/api/world-preview?container=' + quote(str(container), safe='')
 
+
+# 1.0.34: read-only SETTINGS diagnostic. Skin research found no
+# public evidence the cloud SETTINGS container holds skins (real skin
+# packs are local com.mojang/skin_packs; a world carries behavior/
+# resource packs only), and a world player-model resource pack is
+# unproven -- no guessed player.entity.json is shipped. This decides
+# what SETTINGS actually is on a real account, and nothing more:
+# GETs only (list, manifest, atoms), no lock, no upload, no write.
+# Bounded, and the report carries names/paths/sizes/types plus
+# skin-related KEY names only -- every value is redacted, and no
+# options or account value is ever printed.
+SETTINGS_MAX_ATOMS = 128
+SETTINGS_MAX_ATOM_BYTES = 2 * 1024 * 1024
+SETTINGS_MAX_TOTAL_BYTES = 16 * 1024 * 1024
+_SKIN_KEY = re.compile(r'skin|cape|persona|character|appearance', re.I)
+_SAFE_KEY = re.compile(r'^[A-Za-z0-9_.:-]{1,80}$')
+
+def _skin_keys(value, found=None, depth=0):
+    found = set() if found is None else found
+    if depth > 8:
+        return found
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if _SAFE_KEY.match(str(key)) and _SKIN_KEY.search(str(key)):
+                found.add(str(key))
+            _skin_keys(item, found, depth + 1)
+    elif isinstance(value, list):
+        for item in value[:200]:
+            _skin_keys(item, found, depth + 1)
+    return found
+
+def _diagnostic_type(data):
+    """(magic/type label, skin-related key names). Labels only, never
+    content bytes, so a text options file cannot leak its values."""
+    if not data:
+        return 'empty', []
+    for magic, label in ((b'\x89PNG\r\n\x1a\n', 'PNG'), (b'\xff\xd8\xff', 'JPEG'),
+                         (b'PK\x03\x04', 'zip'), (b'OggS', 'Ogg'),
+                         (b'\x1f\x8b', 'gzip')):
+        if data.startswith(magic):
+            return label, []
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return 'binary (unknown magic)', []
+    if sum(c.isprintable() or c in '\r\n\t' for c in text) < len(text) * 0.95:
+        return 'binary (unknown magic)', []
+    if text.lstrip()[:1] in ('{', '['):
+        try:
+            return 'JSON', sorted(_skin_keys(json.loads(text)))[:50]
+        except Exception:
+            pass
+    keys = set()
+    for line in text.splitlines():
+        m = re.match(r'\s*([A-Za-z0-9_.:-]{1,80})\s*[:=]', line)
+        if m and _SKIN_KEY.search(m.group(1)):
+            keys.add(m.group(1))
+    return 'text', sorted(keys)[:50]
+
+def settings_diagnostic(storage=None):
+    if storage is None:
+        require_connection()
+        storage = SESSION['storage']
+    containers, _pages = storage.list_containers()
+    names = [str(c.get('fileName') or '') for c in containers]
+    hits = [n for n in names if 'settings' in n.lower()][:4]
+    lines = ['Wockcraft SETTINGS diagnostic (read-only: no lock, no '
+             'upload, no write; all values redacted)']
+    if not hits:
+        lines += ['No container with SETTINGS in its file name.',
+                  'Containers (%d): %s' % (len(names), ', '.join(names[:64]))]
+        return {'report': '\n'.join(lines)}
+    total = 0
+    for name in hits:
+        lines.append('Container: ' + name)
+        manifest, _response = storage.manifest(name)
+        atoms = atoms_of(manifest)
+        lines.append('Atoms: %d%s' % (len(atoms), ' (first %d shown)'
+                     % SETTINGS_MAX_ATOMS if len(atoms) > SETTINGS_MAX_ATOMS else ''))
+        for atom in atoms[:SETTINGS_MAX_ATOMS]:
+            size = atom.get('size')
+            head = '- %s · %s' % (atom['name'],
+                                  '%d bytes' % size if isinstance(size, int)
+                                  else 'size not in manifest')
+            if not isinstance(size, int) or size > SETTINGS_MAX_ATOM_BYTES \
+                    or total + size > SETTINGS_MAX_TOTAL_BYTES:
+                lines.append(head + ' · not downloaded (diagnostic cap)')
+                continue
+            try:
+                data = storage.download(atom['atom'])
+            except Exception as e:
+                lines.append(head + ' · download failed: ' + plain_error(e)[:200])
+                continue
+            total += len(data)
+            unwrapped = minecraft.unwrap_xbox_atom(data)
+            logical, payload = unwrapped if unwrapped else (None, data)
+            kind, keys = _diagnostic_type(payload)
+            lines.append('%s · downloaded %d bytes · logical path: %s · '
+                         'type: %s%s' % (head, len(data),
+                             logical or '(no Xbox atom wrapper)', kind,
+                             ' · skin-related keys (values redacted): '
+                             + ', '.join(keys) if keys else ''))
+    lines.append('Skins are not claimed: this report only shows what '
+                 'SETTINGS contains.')
+    return {'report': '\n'.join(lines)}
 
 def sign_in():
     # Wockstar flow: account check loads ALL title metadata, then the
@@ -1393,6 +1498,48 @@ def preview_structure(body):
     STATE.update(stage='send', changes=changes)
     return {'changes': changes}
 
+def _attach_base():
+    """1.0.34: the world a new pack attaches to. A pending files send
+    (addon/import/structure/painting/music) is never overwritten --
+    the new pack builds on those exact pending files, keeping the
+    import flag; a pending level.dat edit is carried in too."""
+    files = SESSION.get('files')
+    if not files:
+        raise ToolError('Download a world first.')
+    if not STATE.get('backup'):
+        raise ToolError('No backup exists for this world; attach refused.')
+    if SESSION.get('pending_kind') == 'files' and SESSION.get('pending_files'):
+        return SESSION['pending_files'], bool(SESSION.get('pending_import')), True
+    if SESSION.get('pending_kind') == 'edit' and SESSION.get('edited'):
+        return dict(files, **{'level.dat': SESSION['edited']}), False, True
+    return files, False, False
+
+def _preview_custom_pack(body, attach, label, what):
+    base, import_world, chained = _attach_base()
+    try:
+        raw = base64.b64decode(body.get('data', ''), validate=True)
+    except Exception:
+        raise ToolError(what + ' file could not be read. Nothing was uploaded.')
+    try:
+        new_files, changes = attach(base, str(body.get('slot', '')), raw)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    if chained:
+        changes = changes + ['Built on the pending send, so nothing '
+                             'already previewed was overwritten.']
+    SESSION['pending_files'] = new_files
+    set_pending_send('files', label, import_world=import_world)
+    STATE.update(stage='send', changes=changes)
+    return {'changes': changes, 'files': len(new_files)}
+
+def preview_painting(body):
+    return _preview_custom_pack(body, moblab.attach_custom_painting,
+                                'Custom painting', 'Painting')
+
+def preview_disc(body):
+    return _preview_custom_pack(body, moblab.attach_custom_disc,
+                                'Custom disc music', 'Disc music')
+
 def send_pending(confirmed, options=None):
     """The single Send to Xbox button: sends the last previewed edit,
     whichever page previewed it. Confirmation still gates the send.
@@ -1548,6 +1695,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, list_packs())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path == '/api/settings-diagnostic':
+            try:
+                return self._send(200, settings_diagnostic())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/state':
             return self._send(200, public_state())
         if path == '/api/progress':
@@ -1583,6 +1735,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)
                 elif path == '/api/packs/remove': result = remove_pack_preview(body)
                 elif path == '/api/packs/send': result = send_import(body.get('confirmed') is True)
+                elif path == '/api/painting/preview': result = preview_painting(body)
+                elif path == '/api/disc/preview': result = preview_disc(body)
                 elif path == '/api/structure/preview': result = preview_structure(body)
                 elif path == '/api/structure/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/backups/schedule': result = set_backup_schedule(body.get('minutes', 0))

@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.38'
+VERSION = '1.0.39'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -142,15 +142,15 @@ XBOX_ERRORS = {
  'xbox_no_changes':'Nothing to send yet: you have not changed anything in this download.',
  'xbox_sent_already':'Nothing new to send: your Xbox has these edits already. Start Minecraft on the Xbox to load them.',
  'xbox_confirm_needed':'Confirm the send first.',
- 'xbox_cloud_failed':'The Xbox cloud step failed. Check that the Xbox app is signed in, close and reopen Wockcraft, then try again.',
+ 'xbox_cloud_failed':'Something failed without saying why. Try again; wockcraft.log has the details.',
  'xbox_app_missing':'Wockcraft could not start inside the Xbox app. Install or update the Xbox app from the Microsoft Store, open it once, then try again.',
  'xbox_gaming_services':'The Xbox app sign-in parts are missing or out of date. Update the Xbox app and Gaming Services in the Microsoft Store, restart the PC, then try again.',
  'xbox_signed_out':'No account is signed in to the Xbox app. Open the Xbox app, sign in with the account that plays Minecraft, then try again.',
  'xbox_account_changed':'The Xbox app is now signed in to a different account. Go back to Sign in and start again.',
- 'xbox_broker_timeout':'The Xbox app did not answer in time. Open the Xbox app, check that you are signed in, then try again.',
+ 'xbox_broker_timeout':'The Xbox app did not answer in time. This is a timeout, not a sign-in problem. Try again in a minute.',
  'xbox_broker_failed':'The Xbox app could not sign you in for Wockcraft. Open the Xbox app, sign out and back in, then try again.',
  'xbox_profile_check_failed':'The Xbox app is signed in, but Xbox Live did not accept its sign-in for Wockcraft. Sign out and back in in the Xbox app, check Windows sets the time automatically, restart the PC, then try again.',
- 'xbox_broker_closed':'The connection to the Xbox app closed. Go back to Sign in, then try again.',
+ 'xbox_broker_closed':'The connection to the Xbox app closed. You are still signed in; try again and Wockcraft will reconnect by itself.',
  'xbox_signin_expired':'The Xbox app could not sign the request. Open the Xbox app, sign out and back in, then try again.',
  'xbox_cloud_denied':'Xbox cloud storage refused this account. Check that it is the account that owns and plays Minecraft, then sign in again.',
  'xbox_cloud_not_found':'Xbox cloud storage has no Minecraft worlds for this account. Play Minecraft on the Xbox while online, save once, wait a minute for it to sync, then try again.',
@@ -167,6 +167,16 @@ def plain_error(e):
         if str(e).strip() == 'No local changes to upload':
             return 'Nothing changed in this world yet, so there is nothing to send. Make an edit or attach a pack on the Import tab first. Nothing was uploaded.'
         code, detail = cloud_errors.classify(e)
+        # 1.0.39: classify() falls back to xbox_cloud_failed for ANY
+        # unrecognised ToolError -- including purely local ones (pack
+        # preview touches no cloud at all: bad manifest, no backup,
+        # cloud world changed). That prefixed every real cause with
+        # "Check that the Xbox app is signed in, close and reopen",
+        # so Professor, already logged in, was told to relogin.
+        # Unrecognised now shows the exact cause alone; sign-in
+        # wording only ever comes from a real auth code.
+        if code == 'xbox_cloud_failed' and detail:
+            return detail
         if code in XBOX_ERRORS:
             return XBOX_ERRORS[code] + ((' (' + detail + ')') if detail and detail != code else '')
     # 1.0.14: never return an empty error string -- bare next() lookups
@@ -206,7 +216,37 @@ def close_session():
 def require_connection():
     if not SESSION.get('storage'):
         raise ToolError('xbox_not_connected')
-    SESSION['storage'].identity.validate()
+    try:
+        SESSION['storage'].identity.validate()
+    except ToolError:
+        # 1.0.39: a broker pipe poisoned by a timeout (1.0.33) or
+        # dropped mid-request stayed dead for the whole session, so
+        # every later cloud step failed "go back to Sign in" even
+        # though the Xbox app was still signed in. Reconnect here,
+        # at the START of an operation only (never a mid-operation
+        # retry, so an unknown-outcome request is never repeated):
+        # a fresh broker for the same target -- its connect refuses
+        # any account but the target's xuid -- and the operation's
+        # own manifest/etag checks still run before any write.
+        broker = SESSION.get('broker') or getattr(
+            SESSION['storage'].http, 'broker', None)
+        target = SESSION.get('target')
+        if broker is None or getattr(broker, 'stream', None) is not None \
+                or not target:
+            raise
+        try:
+            broker.close()
+        except Exception:
+            pass
+        fresh = broker_for(target)
+        try:
+            storage = Storage(Transport(fresh),
+                              native_bridge.NativeIdentity(fresh), target)
+        except Exception:
+            fresh.close(); raise
+        SESSION.update(broker=fresh, storage=storage)
+        log('Xbox app connection was closed; reconnected to the same '
+            'account without a new sign-in.')
 
 def broker_for(target=None):
     return native_bridge.start(target, data_dir=DATA / 'xbox-cloud',
@@ -1081,7 +1121,7 @@ def _verify_imported(storage, name, encoded, intended, changed=None):
     the intended references, and a reused reference is the one the
     downloaded, lock-checked manifest already had for bytes identical
     to the download. changed=None (a new container) verifies all."""
-    returned, _ = storage.manifest(name)
+    returned, response = storage.manifest(name)
     if reference_fingerprint(returned) != reference_fingerprint(intended):
         raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
     atoms = [a for a in atoms_of(returned)
@@ -1095,7 +1135,7 @@ def _verify_imported(storage, name, encoded, intended, changed=None):
                 or sha(raw) != sha(encoded[atom['name']]):
             raise ToolError('Read-back differs from imported world; backup kept.')
     set_progress('Checking the cloud copy… %d of %d files' % (total, total), 100)
-    return returned
+    return returned, response.headers.get('etag')
 
 _PACK_JSON = ('world_behavior_packs.json', 'world_resource_packs.json',
               'world_behavior_pack_history.json',
@@ -1320,11 +1360,34 @@ def _send_import_replace(storage, files, encoded, display_name=None, baseline=No
         update_attempted = True
         storage.update(container, intended, etag); updated = True
         set_progress('Checking the cloud copy…')
-        returned = _verify_imported(storage, name, encoded, intended, changed)
+        returned, new_etag = _verify_imported(storage, name, encoded, intended, changed)
         diagnostic = _pack_send_diagnostic(files, encoded, sent_names, returned)
+        # 1.0.39: adopt the verified send. Before, the session kept
+        # the pre-send files/manifest, so adding ANOTHER pack built
+        # on the old world and its send hit "Cloud world changed
+        # since download" -- changed by our own verified send -- and
+        # the generic mapping dressed that up as a relogin. The edit
+        # path already adopted (_adopt_after); this path never did.
+        old_backup = STATE['backup']
+        SESSION.update(files=dict(files), manifest=returned,
+                       etag=new_etag, level_data=files['level.dat'],
+                       atom_names=dict(sent_names or {}),
+                       unknown_atoms=[n for n in files
+                                      if EMBEDDED_RE.match(n)],
+                       edited=None, sent=True, pending_files=None,
+                       import_files=None)
+        try:
+            SESSION['level_atom'] = find_level_atom(returned)
+        except Exception:
+            pass
+        try:
+            STATE['backup'] = snapshot_backup()['backup']
+        except Exception as e:
+            log('Send verified; local snapshot of the new state '
+                'failed (%s). The pre-send backup is kept.' % e)
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
-        return {'verified': True, 'imported': len(files), 'backup': STATE['backup'],
+        return {'verified': True, 'imported': len(files), 'backup': old_backup,
                 'diagnostic': diagnostic,
                 'uploadedFiles': len(changed), 'totalFiles': len(encoded)}
     finally:
@@ -1408,7 +1471,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
         set_progress('Creating new world on Xbox…')
         storage.create(container, intended); created = True
         set_progress('Checking the cloud copy…')
-        verified = _verify_imported(storage, name, encoded, intended)
+        verified, _vetag = _verify_imported(storage, name, encoded, intended)
         returned, response = storage.manifest(name)
         diagnostic = _created_container_diagnostic(storage, name, display,
                                                    encoded)
@@ -1426,13 +1489,21 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
                        unknown_atoms=[n for n in files
                                       if EMBEDDED_RE.match(n)],
                        edited=None, sent=True)
+        # 1.0.39: local snapshot of exactly what was verified, so a
+        # pack attach right after import is not refused "No backup
+        # exists" (nothing was replaced, but edits still need one).
+        try:
+            STATE['backup'] = snapshot_backup()['backup']
+        except Exception as e:
+            log('World created; local snapshot failed (%s).' % e)
         STATE.update(stage='done', error=None,
                      selected={'container': name, 'levelName': display, **summary})
         finish_progress('Sent and checked')
-        return {'verified': True, 'imported': len(files), 'backup': None,
+        return {'verified': True, 'imported': len(files),
+                'backup': STATE.get('backup'),
                 'container': name, 'created': True,
                 'diagnostic': diagnostic,
-                'note': note or 'New world created on Xbox -- nothing was replaced, so there is no backup to restore.'}
+                'note': note or 'New world created on Xbox -- nothing was replaced; a local snapshot of the new world was kept.'}
     finally:
         if locked:
             try: storage.release_lock(uploaded=created)
@@ -1461,11 +1532,10 @@ def preview_moblab(body):
     if False:
         raise ToolError('Buffed boss pack is [experimental]; tick the '
                         'experimental acknowledgement first. Nothing was uploaded.')
-    files = SESSION.get('files')
-    if not files:
-        raise ToolError('Download a world first.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; Mob Lab refused.')
+    # 1.0.39: same base as painting/disc (_attach_base). This read
+    # SESSION files directly, so a second pack silently overwrote a
+    # pending first pack/import instead of building on it.
+    files, import_world, chained = _attach_base()
     pack_data = None
     if body.get('pack_data'):
         try:
@@ -1479,8 +1549,11 @@ def preview_moblab(body):
             boss_damage=body.get('boss_damage', 25))
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
+    if chained:
+        changes = changes + ['Built on the pending send, so nothing '
+                             'already previewed was overwritten.']
     SESSION['pending_files'] = new_files
-    set_pending_send('files', 'Mob Lab edit')
+    set_pending_send('files', 'Mob Lab edit', import_world=import_world)
     STATE.update(stage='send', changes=changes)
     return {'changes': changes, 'files': len(new_files)}
 

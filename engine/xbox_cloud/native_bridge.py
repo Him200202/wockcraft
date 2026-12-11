@@ -390,9 +390,11 @@ class NativeBroker:
                                  'the world again and check it before retrying.'
                                  % getattr(self, 'exchange_seconds', EXCHANGE_SECONDS))
             if 'error' in box:
+                self.stream = None   # 1.0.39: dead pipe, reconnectable
                 raise box['error']
             line = box.get('line')
             if not line:
+                self.stream = None
                 raise ToolError('Native broker disconnected; inspect the upload journal before retrying')
             result = json.loads(line)
             if result.get('native_error'):

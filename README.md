@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.38 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.39 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -595,6 +595,37 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1016.py` (Professor's exact header,
   edit round-trip, changed-length version-bytes, offset-12 scan,
   BE header, raw NBT, teleport, corrupt still refused).
+
+## 1.0.39 additions
+
+- No false relogin (Professor, already logged in, was told "failed,
+  check that the Xbox app is signed in" when adding a new pack).
+  Audited causes, all real: (1) errors.classify falls back to
+  xbox_cloud_failed for ANY unrecognised ToolError, including purely
+  local ones -- pack preview touches no cloud at all -- so every
+  exact cause was prefixed with sign-in/close-and-reopen wording.
+  Unrecognised errors now show the exact cause alone; sign-in wording
+  only comes from a real auth code, and a broker timeout says it is
+  a timeout, not a sign-in problem. (2) "Cloud world changed since
+  download" was not in the CHANGED list ("Cloud save..." was), so it
+  too became the generic relogin. (3) A verified pack/import replace
+  send was never adopted: the session kept the pre-send files and
+  manifest, so the NEXT pack built on the old world and its send hit
+  cloud-changed -- changed by our own verified send. The verified
+  read-back manifest, etag and files are now adopted (like the edit
+  path), with a local snapshot of the new state; a newly created
+  world gets that snapshot too, so a pack attach right after import
+  is not refused for no backup. (4) Pack preview read the downloaded
+  files directly, silently overwriting a pending pack/import; it now
+  shares _attach_base and chains. (5) A broker pipe poisoned by a
+  timeout or dropped mid-request stayed dead all session; at the
+  start of an operation only (never a mid-operation retry, so an
+  unknown-outcome request is never repeated) Wockcraft reconnects a
+  fresh broker for the same target, whose connect refuses any account
+  but that xuid, and manifest/etag checks still gate every write.
+  Honest caveat: which of these was Professor's exact live failure is
+  not proven (the old message hid it); each was a proven code path,
+  and the real cause will now be shown if anything else fails.
 
 ## 1.0.38 additions
 

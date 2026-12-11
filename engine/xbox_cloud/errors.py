@@ -54,7 +54,7 @@ TIMEOUT_TYPES = ('TaskCanceledException', 'TimeoutException', 'OperationCanceled
 TIMEOUT_HRESULTS = {'0x80072EE2', '0x8013153B', '0x80131505', '0x800705B4', '0x8007274C'}
 TIMEOUT_TEXT = re.compile(r'(?i)timed out|time-?out|task was canceled|operation was canceled')
 
-CHANGED = ('Cloud save changed since download', 'Concurrent cloud modification', 'Cloud changed while preparing',
+CHANGED = ('Cloud save changed since download', 'Cloud world changed since download', 'Concurrent cloud modification', 'Cloud changed while preparing',
            'Container changed while downloading', 'Container index changed during backup')
 
 

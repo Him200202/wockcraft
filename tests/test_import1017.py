@@ -84,7 +84,8 @@ class StandaloneImportTests(unittest.TestCase):
                            manifest=None, etag=None, container_record=None,
                            files={}, atom_names={}, embedded=False,
                            unknown_atoms=[], import_files=None,
-                           pending_files=None)
+                           pending_files=None, level_data=None,
+                           level_data_raw=None)
         app.STATE.update(backup=None, stage="download", error=None)
 
     def tearDown(self):
@@ -106,7 +107,7 @@ class StandaloneImportTests(unittest.TestCase):
         storage = app.SESSION["storage"]
         self.assertTrue(result["verified"])
         self.assertTrue(result["created"])
-        self.assertIsNone(result["backup"])
+        self.assertTrue(result["backup"])  # 1.0.39 local snapshot
         self.assertEqual(len(storage.created), 1)
         container, manifest = storage.created[0]
         self.assertTrue(container["fileName"].endswith(",savedgame"))
@@ -185,7 +186,7 @@ class StandaloneImportTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.38")
+        self.assertEqual(app.VERSION, "1.0.39")
 
 
 if __name__ == "__main__":

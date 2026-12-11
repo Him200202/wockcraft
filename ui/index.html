@@ -5846,7 +5846,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.38. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.38</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.39. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.39</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6097,7 +6097,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.38</span></span>
+      <span class="foot-actions"><span id="version">v1.0.39</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6601,7 +6601,7 @@ function runSettingsDiagnostic(btn){return runBusy(btn,'Reading SETTINGS…',asy
  try{const r=await fetch('/api/settings-diagnostic?t='+Date.now(),{cache:'no-store'});const j=await r.json();
   if(!r.ok||j.error)throw new Error(j.error||'SETTINGS diagnostic failed.');
   $('settingsReport').value=j.report}
- catch(e){$('settingsReport').value='SETTINGS diagnostic failed: '+((e&&e.message)||e)+'\nNothing was written. Check the Xbox app is signed in, then try again.';throw e}
+ catch(e){$('settingsReport').value='SETTINGS diagnostic failed: '+((e&&e.message)||e)+'\nNothing was written.';throw e}
  $('settingsReport').scrollIntoView({behavior:'smooth',block:'center'})})}
 $('settingsDiagnostic').onclick=()=>runSettingsDiagnostic($('settingsDiagnostic'));
 $('copySettingsDiagnostic').onclick=()=>{const t=$('settingsReport');t.select();if(navigator.clipboard&&t.value)navigator.clipboard.writeText(t.value)};

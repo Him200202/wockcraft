@@ -260,25 +260,16 @@ class ReplaceTests(SendBase):
 
 class SeededTests(SendBase):
     def test_seeded_world_real_format_and_diagnostic(self):
-        app.preview_seeded_world({"seed": "777", "name": "Fresh Seed"})
-        result = app.send_seeded(True)
-        storage = app.SESSION["storage"]
-        container, manifest = storage.created[0]
-        self.assertRegex(container["fileName"],
-                         r"^WORLD[A-Za-z0-9+/]{16},savedgame$")
-        self.assertEqual(container["displayName"], "Fresh Seed")
-        payloads = self._blobs_by_logical(storage, manifest)
-        self.assertEqual(set(payloads), {"level.dat", "levelname.txt"})
-        self.assertEqual(payloads["levelname.txt"], b"Fresh Seed")
-        self.assertEqual(minecraft.world_summary(payloads["level.dat"])["seed"],
-                         777)
-        self.assertTrue(result["diagnostic"]["listed"])
-
+        # 1.0.26: seeded upload disabled (invented template); real
+        # .mcworld import format tests above are unchanged.
+        with self.assertRaises(Exception) as cm:
+            app.preview_seeded_world({"seed": "777", "name": "Fresh Seed"})
+        self.assertIn("unavailable", str(cm.exception))
 
 class VersionAndUiTests(unittest.TestCase):
     def test_version_and_diagnostic_ui(self):
-        self.assertEqual(app.VERSION, '1.0.25')
-        self.assertIn('v1.0.25', HTML)
+        self.assertEqual(app.VERSION, '1.0.26')
+        self.assertIn('v1.0.26', HTML)
         self.assertIn('j.diagnostic', HTML)
         self.assertIn('check it is in your worlds', HTML)
         self.assertEqual(HTML.count(">Send to Xbox</button>"), 1)

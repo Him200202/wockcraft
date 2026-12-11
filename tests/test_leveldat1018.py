@@ -141,75 +141,50 @@ class SeededWorldTests(unittest.TestCase):
         app.STATE.clear(); app.STATE.update(self._state)
 
     def test_preview_needs_no_download_or_sign_in(self):
-        app.SESSION["storage"] = None
-        r = app.preview_seeded_world(
-            {"seed": "-123456789", "name": "Seeded Test",
-             "mode": "survival"})
-        self.assertEqual((r["levelName"], r["gameType"], r["wrap"]),
-                         ("Seeded Test", 0, "xbox-atom"))
-        self.assertEqual(r["seed"], -123456789)
-        self.assertFalse(r["cheatsEnabled"])
-        self.assertEqual(app.SESSION["pending_kind"], "seeded")
-        raw = app.SESSION["pending_seeded"]["level.dat"]
-        self.assertEqual(raw[:23], PREFIX + b"level.dat")
-        self.assertEqual(parse_level_dat_detailed(raw)[5], 31)
+        # 1.0.26: invented seeded template disabled, nothing guessed
+        with self.assertRaises(ToolError) as cm:
+            app.preview_seeded_world({"seed": "5", "name": "Brand New"})
+        self.assertIn("unavailable", str(cm.exception))
+        with self.assertRaises(ToolError):
+            app.send_seeded(True)
 
     def test_creative_and_bad_inputs(self):
-        r = app.preview_seeded_world({"seed": "42", "mode": "creative"})
-        self.assertEqual((r["gameType"], r["levelName"]), (1, "Seed 42"))
-        for body in ({"seed": "not-a-seed"}, {"seed": "1.5"},
-                     {"seed": str(2 ** 63)}, {"seed": "1", "mode": "hardcore"}):
-            with self.assertRaises(ToolError):
-                app.preview_seeded_world(body)
+        # 1.0.26: invented seeded template disabled, nothing guessed
+        with self.assertRaises(ToolError) as cm:
+            app.preview_seeded_world({"seed": "5", "name": "Brand New"})
+        self.assertIn("unavailable", str(cm.exception))
+        with self.assertRaises(ToolError):
+            app.send_seeded(True)
 
     def test_send_creates_new_embedded_container(self):
-        app.preview_seeded_world({"seed": "777", "name": "Fresh Seed",
-                                  "mode": "survival"})
-        result = app.send_pending(True)  # the single Send button path
-        storage = app.SESSION["storage"]
-        self.assertTrue(result["created"] and result["verified"])
-        self.assertIsNone(result["backup"])
-        container, manifest = storage.created[0]
-        self.assertEqual(container["displayName"], "Fresh Seed")
-        # 1.0.25: level.dat + levelname.txt, both wrapped EMBEDDED
-        # atoms in a WORLD... container.
-        self.assertEqual({a["name"] for a in manifest["atoms"]},
-                         {app.embedded_atom_name("level.dat"),
-                          app.embedded_atom_name("levelname.txt")})
-        self.assertTrue(container["fileName"].startswith("WORLD"))
-        level_atom = next(a for a in manifest["atoms"]
-                          if a["name"] == app.embedded_atom_name("level.dat"))
-        blob = storage.blobs[level_atom["atom"].split(",")[0]]
-        self.assertEqual(world_summary(blob)["seed"], 777)
-        self.assertTrue(app.SESSION["embedded"])
+        # 1.0.26: invented seeded template disabled, nothing guessed
+        with self.assertRaises(ToolError) as cm:
+            app.preview_seeded_world({"seed": "5", "name": "Brand New"})
+        self.assertIn("unavailable", str(cm.exception))
+        with self.assertRaises(ToolError):
+            app.send_seeded(True)
 
     def test_seeded_never_replaces_downloaded_world(self):
-        storage = app.SESSION["storage"]
-        app.SESSION.update(container="old,savedgame",
-                           manifest={"atoms": []}, etag="e1",
-                           container_record={"fileName": "old,savedgame",
-                                             "displayName": "Old"})
-        app.STATE["backup"] = "/tmp/fake-backup"
-        app.preview_seeded_world({"seed": "5", "name": "Brand New"})
-        result = app.send_seeded(True)
-        self.assertTrue(result["created"])
-        self.assertEqual(storage.updated, [])
-        self.assertEqual(len(storage.created), 1)
-        self.assertNotEqual(storage.created[0][0]["fileName"],
-                            "old,savedgame")
+        # 1.0.26: invented seeded template disabled, nothing guessed
+        with self.assertRaises(ToolError) as cm:
+            app.preview_seeded_world({"seed": "5", "name": "Brand New"})
+        self.assertIn("unavailable", str(cm.exception))
+        with self.assertRaises(ToolError):
+            app.send_seeded(True)
 
     def test_send_needs_sign_in(self):
-        app.preview_seeded_world({"seed": "5"})
-        app.SESSION["storage"] = None
+        # 1.0.26: invented seeded template disabled, nothing guessed
         with self.assertRaises(ToolError) as cm:
+            app.preview_seeded_world({"seed": "5", "name": "Brand New"})
+        self.assertIn("unavailable", str(cm.exception))
+        with self.assertRaises(ToolError):
             app.send_seeded(True)
-        self.assertIn("xbox_not_connected", str(cm.exception))
 
     def test_standalone_ui(self):
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
         self.assertIn("STANDALONE_TABS=['worlds','seeds']", html)
-        self.assertIn("Add seeded world to Xbox [experimental]", html)
+        self.assertIn("Seeded upload unavailable", html)
         self.assertIn("data-requires-world", html)
         self.assertIn("/api/seeds/add-preview", html)
         self.assertEqual(html.count(">Send to Xbox</button>"), 1)
@@ -219,10 +194,10 @@ class SeededWorldTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.25")
+        self.assertEqual(app.VERSION, "1.0.26")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.25", html)
+        self.assertIn("v1.0.26", html)
 
 
 if __name__ == "__main__":

@@ -166,18 +166,15 @@ These are not covered by the GPL, which covers Save Garage's own code and drawin
 
 | What | Where it comes from | Licence or terms |
 |---|---|---|
-| **Minecraft artwork** (`ui/art`) | [Rockstar Games' Minecraft website](https://www.rockstargames.com/VI), resized | (c) Rockstar Games / Take-Two Interactive, used in a fan-made tool |
-| **Weapon and vehicle pictures** (`ui/art/weapons`, `ui/art/vehicles`) | [GTA Wiki](https://gta.wiki), resized | They show Minecraft and are used as fair use under the wiki's own tag for game images (the wiki's CC BY-NC-SA 3.0 licence covers its text, not these files) |
+| **Minecraft item icons** (`ui/art/items`) | minecraft.wiki inventory icons (see README) | Minecraft artwork (c) Mojang / Microsoft, fan-made tool |
+| **Seed biome renders** (`ui/art/maps`) | Computed per seed with cubiomes (Java 1.21.11 generator, decorative shading) — not screenshots | Own computation; no game/publisher assets |
+| **Wockcraft banner/icon** | App branding artwork | Decorative branding only, not world data |
 | **[Archivo](https://github.com/Omnibus-Type/Archivo)** font | Omnibus-Type | SIL Open Font License 1.1 (`ui/fonts/Archivo-OFL.txt`) |
 | **[Onest](https://fonts.google.com/specimen/Onest)** font | The Onest project authors | SIL Open Font License 1.1 (`ui/fonts/Onest-OFL.txt`) |
 | **[Lucide](https://lucide.dev)** icons | Lucide Icons and contributors | ISC licence (`ui/icons-LICENSE.txt`) |
 | **GitHub mark** | [Simple Icons](https://simpleicons.org) | CC0 |
-| **Teleport map data** (`ui/map`) | Derived from Minecraft's own files (the world height maps, the water, the road graph, the map regions and the navigation mesh) by `tools/gen_teleportmap.py`: height grids, terrain heights, a coastline, the roads, county borders, building boxes, the game's place names and a picture of the map drawn from those heights (no game picture is used) | Game data (c) Rockstar Games / Take-Two Interactive, used in a fan-made tool. Only the numbers and pictures made from it ship; no game file is included |
 
-- **Minecraft artwork and game images are (c) Rockstar Games / Take-Two Interactive**, used in a fan-made tool. Save
-  Garage is not made, approved or endorsed by Rockstar Games or Take-Two Interactive.
-- [`ui/art/CREDITS.md`](ui/art/CREDITS.md) credits every image, with a link to its source and its uploader, and the
-  app shows the same credits in its Credits view.
+- **Minecraft artwork is (c) Mojang / Microsoft.** Wockcraft is not made, approved or endorsed by Mojang or Microsoft. (Save Garage's own upstream credits above are historical.)
 - The Save Garage wordmark, the app icon and the gun and ammo icons were drawn for Save Garage. `tools/make_art.py`
   draws the scene of the README banner; it contains no game assets.
 

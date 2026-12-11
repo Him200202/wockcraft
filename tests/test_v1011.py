@@ -14,7 +14,16 @@ def make_level(player=True):
     if player:
         root["Player"] = mc.Tag(mc.COMPOUND, {
             "PlayerLevel": mc.Tag(mc.INT, 3),
-            "Inventory": mc.Tag(mc.LIST, (mc.COMPOUND, []))})
+            "Inventory": mc.Tag(mc.LIST, (mc.COMPOUND, [])),
+            "Attributes": mc.Tag(mc.LIST, (mc.COMPOUND, [
+                mc.Tag(mc.COMPOUND, {"Name": mc.Tag(mc.STRING, n),
+                    "Base": mc.Tag(mc.FLOAT, 20.0), "Current": mc.Tag(mc.FLOAT, 20.0),
+                    "DefaultMax": mc.Tag(mc.FLOAT, 20.0), "DefaultMin": mc.Tag(mc.FLOAT, 0.0),
+                    "Max": mc.Tag(mc.FLOAT, 20.0), "Min": mc.Tag(mc.FLOAT, 0.0)})
+                for n in ("minecraft:health", "minecraft:player.hunger",
+                          "minecraft:player.saturation", "minecraft:movement",
+                          "minecraft:attack_damage",
+                          "minecraft:knockback_resistance", "minecraft:luck")]))})
     return mc.build_level_dat(10, root)
 
 class V1011(unittest.TestCase):
@@ -68,8 +77,8 @@ class V1011(unittest.TestCase):
         self.assertEqual(attrs["minecraft:health"]["Current"].value, 100)
         self.assertEqual(attrs["minecraft:health"]["DefaultMax"].value, 100)
         self.assertEqual(root["abilities"].value["mayfly"].value, 1)
-        self.assertEqual(len(p["ActiveEffects"].value[1]), 1)
-        self.assertIn("MAX", " ".join(changes).upper())
+        self.assertNotIn("ActiveEffects", p)  # 1.0.26 unverified write removed
+        self.assertIn("Effects skipped", " ".join(changes))
 
     def test_player_stats_individual(self):
         data, _c = mc.apply_quick_options(make_level(), {"player_stats": {
@@ -82,7 +91,7 @@ class V1011(unittest.TestCase):
 
     def test_seeds_catalog(self):
         j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 72)
+        self.assertEqual(len(j["entries"]), 75)
         cats = {e["category"] for e in j["entries"]}
         self.assertGreaterEqual(len(cats), 4)
         self.assertTrue(all(e["seed"].lstrip("-").isdigit()
@@ -104,7 +113,7 @@ class V1011(unittest.TestCase):
         self.assertNotIn("panel-mobs", html)
         self.assertIn("panel-seeds", html)
         self.assertIn("Seeds &amp; Maps", html)
-        self.assertIn("MAX STATS", html)
+        self.assertIn("Preset stats", html)
         self.assertIn("itemGrid", html)
         self.assertIn("Super Fast", html)
         self.assertIn("Insane", html)
@@ -114,9 +123,9 @@ class V1011(unittest.TestCase):
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
         self.assertIn("Preview edits — recompile save", html)
-        self.assertIn('v1.0.25', html)
+        self.assertIn('v1.0.26', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.25")
+        self.assertEqual(app.VERSION, "1.0.26")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

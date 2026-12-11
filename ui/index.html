@@ -5860,7 +5860,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.25. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.25</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.26. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.26</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5889,7 +5889,7 @@ body{background:#000}
 <div class="panel" id="editorCard" hidden>
 <div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps works standalone, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds">72</span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds">75</span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue"></span></span><span class="lbl">Rescue</span></button></div></div>
 
 <section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
@@ -5903,14 +5903,13 @@ body{background:#000}
 <div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
 <div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div>
 </div>
-<div class="group" data-requires-world><div class="section-head"><h2>Attach a pack</h2><p>Addon / texture / skin pack (.mcpack/.mcaddon). Packs disable achievements. Backup is already made; preview first, then the Send back page.</p></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Crazy addons — guns, cars, mobs</h2><p>Download a free addon from its creator, then attach the .mcaddon/.mcpack/.zip here (nested behavior + resource packs work). Behavior packs disable achievements. Skin packs don't work on Xbox — a world pack can't change your profile skin. Backup is already made; preview first, then the Send back page. Test on a backup/burner world first.</p><p class="detail">Creator pages: <a href="https://www.curseforge.com/minecraft-bedrock/addons/arsenal-guns" target="_blank" rel="noopener">Arsenal 3D Guns</a> · <a href="https://mcpedl.com/mo-guns-modern-firearms/" target="_blank" rel="noopener">Mo Guns</a> · <a href="https://www.curseforge.com/minecraft-bedrock/addons/wasteland-motors" target="_blank" rel="noopener">Wasteland Motors</a> · <a href="https://www.curseforge.com/minecraft-bedrock/addons/the-henderson-files" target="_blank" rel="noopener">The Henderson Files</a></p></div>
 <div class="fields">
-<div class="field"><span class="name">Pack type</span><div class="inputs"><select id="pack_kind"><option value="custom_pack">Addon / texture pack</option><option value="skin_pack">Skin pack</option></select></div></div>
-<div class="field"><span class="name">Pack file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
+<div class="field"><span class="name">Addon file</span><div class="inputs"><input type="file" id="packFile" accept=".mcpack,.mcaddon,.zip"></div></div>
 </div>
-<div class="row"><button class="btn" id="packPreview" type="button">Preview pack attach</button></div>
+<div class="row"><button class="btn" id="packPreview" type="button">Preview addon attach</button></div>
 <ul class="changes" id="packAttachChanges"></ul></div>
-<div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items, entities or skins go missing — backup is already made, preview first, then use the Send back page.</p></div>
+<div class="group" data-requires-world><div class="section-head"><h2>Attached packs</h2><p>Behavior/resource packs bound to this world. Removing one can make its blocks, items or entities go missing — backup is already made, preview first, then use the Send back page.</p></div>
 <div class="row"><button class="btn" id="listPacks" type="button">List attached packs</button></div>
 <div id="packList"></div><ul class="changes" id="packChanges"></ul>
 </div>
@@ -5989,7 +5988,7 @@ body{background:#000}
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Full health (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health (if player data is in level.dat)</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/cooked_beef.png">Full hunger (if player data is in level.dat)</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger (if player data is in level.dat)</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/experience_bottle.png">XP level</span><div class="inputs"><input type="number" id="xp_level" min="0" max="10000"></div></div>
-<div class="field"><span class="name">MAX STATS [experimental]</span><div class="inputs"><button class="btn primary" id="maxStats" type="button">MAX STATS</button><span class="detail">Health/max 100, hunger+saturation full, XP 100, fly+invulnerable+instant build, speed/damage/knockback/luck up. Fills the fields below; Preview edits applies.</span></div></div>
+<div class="field"><span class="name">Preset stats [experimental]</span><div class="inputs"><button class="btn primary" id="maxStats" type="button">Fill preset stats</button><span class="detail">Chosen preset values, not game maximums: health/max 100, hunger/saturation 20, XP 100, fly+invulnerable+instant build, speed/damage/knockback/luck up. Only fields already in level.dat are written. Fills the fields below; Preview edits applies.</span></div></div>
 <div class="field"><span class="name">Health [experimental]</span><div class="inputs"><input type="number" id="ps_health" min="0" max="1024" step="0.5" value="20"></div></div>
 <div class="field"><span class="name">Max health [experimental]</span><div class="inputs"><input type="number" id="ps_max_health" min="1" max="1024" step="0.5" value="20"></div></div>
 <div class="field"><span class="name">Hunger [experimental]</span><div class="inputs"><input type="number" id="ps_hunger" min="0" max="20" step="0.5" value="20"></div></div>
@@ -6001,7 +6000,7 @@ body{background:#000}
 <div class="field"><span class="name">Luck [experimental]</span><div class="inputs"><input type="number" id="ps_luck" min="-100" max="1024" step="0.5" value="0"></div></div>
 <div class="field"><span class="name">Player position [experimental]</span><div class="inputs"><span class="lbl">X</span><input type="number" id="ps_pos_x" step="0.5"><span class="lbl">Y</span><input type="number" id="ps_pos_y" step="0.5"><span class="lbl">Z</span><input type="number" id="ps_pos_z" step="0.5"></div></div>
 <div class="field"><span class="name">Player spawn [experimental]</span><div class="inputs"><span class="lbl">X</span><input type="number" id="ps_spawn_x"><span class="lbl">Y</span><input type="number" id="ps_spawn_y"><span class="lbl">Z</span><input type="number" id="ps_spawn_z"></div></div>
-<div class="field"><span class="name">Effect [experimental]</span><div class="inputs"><select id="ps_effect"><option value="">None</option></select><span class="lbl">Amp</span><input type="number" id="ps_effect_amp" min="0" max="10" value="1"><span class="lbl">Ticks</span><input type="number" id="ps_effect_dur" min="1" max="1000000" value="12000"></div></div>
+<div class="field"><span class="name">Effect (unavailable — unverified write removed)</span><div class="inputs"><select id="ps_effect" disabled data-unavailable><option value="">None</option></select><span class="lbl">Amp</span><input type="number" id="ps_effect_amp" min="0" max="10" value="1"><span class="lbl">Ticks</span><input type="number" id="ps_effect_dur" min="1" max="1000000" value="12000"></div></div>
 <p class="callout">Player stats [experimental]: written to the level.dat Player tag. On Xbox, player data often lives in LevelDB (~local_player) and may override or ignore these — unproven until live-tested. Backup is made first; nothing sends until the Send back page.</p>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/feather.png">May fly [experimental]</span><div class="inputs"><select id="ab_mayfly" data-ability="mayfly"><option value="1">On</option><option value="0">Off</option></select></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/elytra.png">Flying</span><div class="inputs"><select id="ab_flying" data-ability="flying"><option value="1">On</option><option value="0">Off</option></select></div></div>
@@ -6023,7 +6022,8 @@ body{background:#000}
 </div></section>
 
 <section class="tab-panel" id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
-<div class="section-head"><h2>Inventory — any item [experimental]</h2><p>Pick literally any Bedrock item, count, slot and enchantments. Queued items apply on Preview edits. Written to the level.dat Player tag; if Xbox player data lives in LevelDB this is skipped plainly. Backup first, Send back page gates the send.</p></div>
+<div class="section-head"><h2>Inventory [experimental]</h2><p>Pick from the verified Bedrock item catalog (unverified pattern-filled ids were removed, so it is not claimed complete), count, slot and enchantments. Queued items apply on Preview edits. Written to the level.dat Player tag; if Xbox player data lives in LevelDB this is skipped plainly. Backup first, Send back page gates the send.</p></div>
+<p class="callout" id="inventoryStatus">Download a world to read its real inventory.</p>
 <div class="fields">
 <div class="field"><span class="name">Search items</span><div class="inputs"><input type="text" id="itemSearch" placeholder="Search name or id, e.g. netherite, spawn egg, minecraft:diamond"><select id="itemCat"><option value="">All categories</option></select><span class="detail" id="itemCount"></span></div></div>
 <div class="kit-grid" id="itemGrid"></div>
@@ -6036,21 +6036,21 @@ body{background:#000}
 <ul class="changes" id="itemQueue"></ul>
 </div>
 <div class="section-head"><h2>Kit shortcuts</h2></div><div class="fields">
-<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/chest.png">Inventory preset</span><div class="inputs"><select id="inventory_preset"><option value="">None</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="max_tools">Max tools</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option><option value="redstone_kit">Redstone kit</option><option value="nether_kit">Nether kit</option><option value="ocean_kit">Ocean kit</option></select></div></div><div class="kit-grid" id="kitGrid"><button type="button" class="kit-card" data-kit="starter_kit" aria-pressed="false"><span class="kit-name">Starter kit</span><span class="kit-items"><span class="kit-item" title="Diamond Sword"><img loading="lazy" alt="Diamond Sword" src="/art/items/diamond_sword.png"><b>1</b></span><span class="kit-item" title="Diamond Pickaxe"><img loading="lazy" alt="Diamond Pickaxe" src="/art/items/diamond_pickaxe.png"><b>1</b></span><span class="kit-item" title="Diamond Axe"><img loading="lazy" alt="Diamond Axe" src="/art/items/diamond_axe.png"><b>1</b></span><span class="kit-item" title="Shield"><img loading="lazy" alt="Shield" src="/art/items/shield.png"><b>1</b></span><span class="kit-item" title="Cooked Beef"><img loading="lazy" alt="Cooked Beef" src="/art/items/cooked_beef.png"><b>64</b></span><span class="kit-item" title="Torch"><img loading="lazy" alt="Torch" src="/art/items/torch.png"><b>64</b></span><span class="kit-item" title="Oak Planks"><img loading="lazy" alt="Oak Planks" src="/art/items/oak_planks.png"><b>64</b></span><span class="kit-item" title="Red Bed"><img loading="lazy" alt="Red Bed" src="/art/items/red_bed.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="enchanted_gear" aria-pressed="false"><span class="kit-name">Enchanted gear</span><span class="kit-items"><span class="kit-item" title="Netherite Sword ✦"><img loading="lazy" alt="Netherite Sword" src="/art/items/netherite_sword.png"><b>1</b></span><span class="kit-item" title="Netherite Pickaxe ✦"><img loading="lazy" alt="Netherite Pickaxe" src="/art/items/netherite_pickaxe.png"><b>1</b></span><span class="kit-item" title="Netherite Helmet ✦"><img loading="lazy" alt="Netherite Helmet" src="/art/items/netherite_helmet.png"><b>1</b></span><span class="kit-item" title="Netherite Chestplate ✦"><img loading="lazy" alt="Netherite Chestplate" src="/art/items/netherite_chestplate.png"><b>1</b></span><span class="kit-item" title="Netherite Leggings ✦"><img loading="lazy" alt="Netherite Leggings" src="/art/items/netherite_leggings.png"><b>1</b></span><span class="kit-item" title="Netherite Boots ✦"><img loading="lazy" alt="Netherite Boots" src="/art/items/netherite_boots.png"><b>1</b></span><span class="kit-item" title="Elytra ✦"><img loading="lazy" alt="Elytra" src="/art/items/elytra.png"><b>1</b></span><span class="kit-item" title="Totem Of Undying"><img loading="lazy" alt="Totem Of Undying" src="/art/items/totem_of_undying.png"><b>3</b></span></span></button><button type="button" class="kit-card" data-kit="max_tools" aria-pressed="false"><span class="kit-name">Max tools</span><span class="kit-items"><span class="kit-item" title="Netherite Axe ✦"><img loading="lazy" alt="Netherite Axe" src="/art/items/netherite_axe.png"><b>1</b></span><span class="kit-item" title="Netherite Shovel ✦"><img loading="lazy" alt="Netherite Shovel" src="/art/items/netherite_shovel.png"><b>1</b></span><span class="kit-item" title="Netherite Hoe ✦"><img loading="lazy" alt="Netherite Hoe" src="/art/items/netherite_hoe.png"><b>1</b></span><span class="kit-item" title="Bow ✦"><img loading="lazy" alt="Bow" src="/art/items/bow.png"><b>1</b></span><span class="kit-item" title="Arrow"><img loading="lazy" alt="Arrow" src="/art/items/arrow.png"><b>64</b></span><span class="kit-item" title="Crossbow ✦"><img loading="lazy" alt="Crossbow" src="/art/items/crossbow.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="spawn_eggs" aria-pressed="false"><span class="kit-name">Spawn eggs</span><span class="kit-items"><span class="kit-item" title="Zombie Spawn Egg"><img loading="lazy" alt="Zombie Spawn Egg" src="/art/items/zombie_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Skeleton Spawn Egg"><img loading="lazy" alt="Skeleton Spawn Egg" src="/art/items/skeleton_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Creeper Spawn Egg"><img loading="lazy" alt="Creeper Spawn Egg" src="/art/items/creeper_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Villager Spawn Egg"><img loading="lazy" alt="Villager Spawn Egg" src="/art/items/villager_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Cow Spawn Egg"><img loading="lazy" alt="Cow Spawn Egg" src="/art/items/cow_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Pig Spawn Egg"><img loading="lazy" alt="Pig Spawn Egg" src="/art/items/pig_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Warden Spawn Egg"><img loading="lazy" alt="Warden Spawn Egg" src="/art/items/warden_spawn_egg.png"><b>4</b></span><span class="kit-item" title="Ender Dragon Spawn Egg"><img loading="lazy" alt="Ender Dragon Spawn Egg" src="/art/items/ender_dragon_spawn_egg.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="builder_blocks" aria-pressed="false"><span class="kit-name">Builder blocks</span><span class="kit-items"><span class="kit-item" title="Diamond Block"><img loading="lazy" alt="Diamond Block" src="/art/items/diamond_block.png"><b>64</b></span><span class="kit-item" title="Netherite Block"><img loading="lazy" alt="Netherite Block" src="/art/items/netherite_block.png"><b>16</b></span><span class="kit-item" title="Beacon"><img loading="lazy" alt="Beacon" src="/art/items/beacon.png"><b>4</b></span><span class="kit-item" title="Enchanting Table"><img loading="lazy" alt="Enchanting Table" src="/art/items/enchanting_table.png"><b>1</b></span><span class="kit-item" title="Anvil"><img loading="lazy" alt="Anvil" src="/art/items/anvil.png"><b>4</b></span><span class="kit-item" title="Ender Chest"><img loading="lazy" alt="Ender Chest" src="/art/items/ender_chest.png"><b>4</b></span></span></button><button type="button" class="kit-card" data-kit="redstone_kit" aria-pressed="false"><span class="kit-name">Redstone kit</span><span class="kit-items"><span class="kit-item" title="Redstone"><img loading="lazy" alt="Redstone" src="/art/items/redstone.png"><b>64</b></span><span class="kit-item" title="Repeater"><img loading="lazy" alt="Repeater" src="/art/items/repeater.png"><b>16</b></span><span class="kit-item" title="Comparator"><img loading="lazy" alt="Comparator" src="/art/items/comparator.png"><b>16</b></span><span class="kit-item" title="Piston"><img loading="lazy" alt="Piston" src="/art/items/piston.png"><b>16</b></span><span class="kit-item" title="Sticky Piston"><img loading="lazy" alt="Sticky Piston" src="/art/items/sticky_piston.png"><b>16</b></span><span class="kit-item" title="Observer"><img loading="lazy" alt="Observer" src="/art/items/observer.png"><b>16</b></span><span class="kit-item" title="Hopper"><img loading="lazy" alt="Hopper" src="/art/items/hopper.png"><b>16</b></span><span class="kit-item" title="Tnt"><img loading="lazy" alt="Tnt" src="/art/items/tnt.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="nether_kit" aria-pressed="false"><span class="kit-name">Nether kit</span><span class="kit-items"><span class="kit-item" title="Obsidian"><img loading="lazy" alt="Obsidian" src="/art/items/obsidian.png"><b>64</b></span><span class="kit-item" title="Flint And Steel"><img loading="lazy" alt="Flint And Steel" src="/art/items/flint_and_steel.png"><b>1</b></span><span class="kit-item" title="Golden Apple"><img loading="lazy" alt="Golden Apple" src="/art/items/golden_apple.png"><b>8</b></span><span class="kit-item" title="Potion Of Fire Resistance"><img loading="lazy" alt="Potion Of Fire Resistance" src="/art/items/potion_of_fire_resistance.png"><b>3</b></span><span class="kit-item" title="Ender Pearl"><img loading="lazy" alt="Ender Pearl" src="/art/items/ender_pearl.png"><b>16</b></span><span class="kit-item" title="Blaze Rod"><img loading="lazy" alt="Blaze Rod" src="/art/items/blaze_rod.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="ocean_kit" aria-pressed="false"><span class="kit-name">Ocean kit</span><span class="kit-items"><span class="kit-item" title="Conduit"><img loading="lazy" alt="Conduit" src="/art/items/conduit.png"><b>1</b></span><span class="kit-item" title="Heart Of The Sea"><img loading="lazy" alt="Heart Of The Sea" src="/art/items/heart_of_the_sea.png"><b>1</b></span><span class="kit-item" title="Nautilus Shell"><img loading="lazy" alt="Nautilus Shell" src="/art/items/nautilus_shell.png"><b>8</b></span><span class="kit-item" title="Trident"><img loading="lazy" alt="Trident" src="/art/items/trident.png"><b>1</b></span><span class="kit-item" title="Turtle Helmet"><img loading="lazy" alt="Turtle Helmet" src="/art/items/turtle_helmet.png"><b>1</b></span><span class="kit-item" title="Sponge"><img loading="lazy" alt="Sponge" src="/art/items/sponge.png"><b>16</b></span></span></button></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/chest.png">Inventory preset</span><div class="inputs"><select id="inventory_preset"><option value="">None</option><option value="starter_kit">Starter kit</option><option value="enchanted_gear">Enchanted gear</option><option value="max_tools">Max tools</option><option value="spawn_eggs">Spawn eggs</option><option value="builder_blocks">Builder blocks</option><option value="redstone_kit">Redstone kit</option><option value="nether_kit">Nether kit</option><option value="ocean_kit">Ocean kit</option></select></div></div><div class="kit-grid" id="kitGrid"><button type="button" class="kit-card" data-kit="starter_kit" aria-pressed="false"><span class="kit-name">Starter kit</span><span class="kit-items"><span class="kit-item" title="Diamond Sword"><img loading="lazy" alt="Diamond Sword" src="/art/items/diamond_sword.png"><b>1</b></span><span class="kit-item" title="Diamond Pickaxe"><img loading="lazy" alt="Diamond Pickaxe" src="/art/items/diamond_pickaxe.png"><b>1</b></span><span class="kit-item" title="Diamond Axe"><img loading="lazy" alt="Diamond Axe" src="/art/items/diamond_axe.png"><b>1</b></span><span class="kit-item" title="Shield"><img loading="lazy" alt="Shield" src="/art/items/shield.png"><b>1</b></span><span class="kit-item" title="Cooked Beef"><img loading="lazy" alt="Cooked Beef" src="/art/items/cooked_beef.png"><b>64</b></span><span class="kit-item" title="Torch"><img loading="lazy" alt="Torch" src="/art/items/torch.png"><b>64</b></span><span class="kit-item" title="Oak Planks"><img loading="lazy" alt="Oak Planks" src="/art/items/oak_planks.png"><b>64</b></span><span class="kit-item" title="Red Bed"><img loading="lazy" alt="Red Bed" src="/art/items/red_bed.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="enchanted_gear" aria-pressed="false"><span class="kit-name">Enchanted gear</span><span class="kit-items"><span class="kit-item" title="Netherite Sword ✦"><img loading="lazy" alt="Netherite Sword" src="/art/items/netherite_sword.png"><b>1</b></span><span class="kit-item" title="Netherite Pickaxe ✦"><img loading="lazy" alt="Netherite Pickaxe" src="/art/items/netherite_pickaxe.png"><b>1</b></span><span class="kit-item" title="Netherite Helmet ✦"><img loading="lazy" alt="Netherite Helmet" src="/art/items/netherite_helmet.png"><b>1</b></span><span class="kit-item" title="Netherite Chestplate ✦"><img loading="lazy" alt="Netherite Chestplate" src="/art/items/netherite_chestplate.png"><b>1</b></span><span class="kit-item" title="Netherite Leggings ✦"><img loading="lazy" alt="Netherite Leggings" src="/art/items/netherite_leggings.png"><b>1</b></span><span class="kit-item" title="Netherite Boots ✦"><img loading="lazy" alt="Netherite Boots" src="/art/items/netherite_boots.png"><b>1</b></span><span class="kit-item" title="Elytra ✦"><img loading="lazy" alt="Elytra" src="/art/items/elytra.png"><b>1</b></span><span class="kit-item" title="Totem Of Undying"><img loading="lazy" alt="Totem Of Undying" src="/art/items/totem_of_undying.png"><b>3</b></span></span></button><button type="button" class="kit-card" data-kit="max_tools" aria-pressed="false"><span class="kit-name">Max tools</span><span class="kit-items"><span class="kit-item" title="Netherite Axe ✦"><img loading="lazy" alt="Netherite Axe" src="/art/items/netherite_axe.png"><b>1</b></span><span class="kit-item" title="Netherite Shovel ✦"><img loading="lazy" alt="Netherite Shovel" src="/art/items/netherite_shovel.png"><b>1</b></span><span class="kit-item" title="Netherite Hoe ✦"><img loading="lazy" alt="Netherite Hoe" src="/art/items/netherite_hoe.png"><b>1</b></span><span class="kit-item" title="Bow ✦"><img loading="lazy" alt="Bow" src="/art/items/bow.png"><b>1</b></span><span class="kit-item" title="Arrow"><img loading="lazy" alt="Arrow" src="/art/items/arrow.png"><b>64</b></span><span class="kit-item" title="Crossbow ✦"><img loading="lazy" alt="Crossbow" src="/art/items/crossbow.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="spawn_eggs" aria-pressed="false"><span class="kit-name">Spawn eggs</span><span class="kit-items"><span class="kit-item" title="Zombie Spawn Egg"><img loading="lazy" alt="Zombie Spawn Egg" src="/art/items/zombie_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Skeleton Spawn Egg"><img loading="lazy" alt="Skeleton Spawn Egg" src="/art/items/skeleton_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Creeper Spawn Egg"><img loading="lazy" alt="Creeper Spawn Egg" src="/art/items/creeper_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Villager Spawn Egg"><img loading="lazy" alt="Villager Spawn Egg" src="/art/items/villager_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Cow Spawn Egg"><img loading="lazy" alt="Cow Spawn Egg" src="/art/items/cow_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Pig Spawn Egg"><img loading="lazy" alt="Pig Spawn Egg" src="/art/items/pig_spawn_egg.png"><b>16</b></span><span class="kit-item" title="Warden Spawn Egg"><img loading="lazy" alt="Warden Spawn Egg" src="/art/items/warden_spawn_egg.png"><b>4</b></span><span class="kit-item" title="Ender Dragon Spawn Egg"><img loading="lazy" alt="Ender Dragon Spawn Egg" src="/art/items/ender_dragon_spawn_egg.png"><b>1</b></span></span></button><button type="button" class="kit-card" data-kit="builder_blocks" aria-pressed="false"><span class="kit-name">Builder blocks</span><span class="kit-items"><span class="kit-item" title="Diamond Block"><img loading="lazy" alt="Diamond Block" src="/art/items/diamond_block.png"><b>64</b></span><span class="kit-item" title="Netherite Block"><img loading="lazy" alt="Netherite Block" src="/art/items/netherite_block.png"><b>16</b></span><span class="kit-item" title="Beacon"><img loading="lazy" alt="Beacon" src="/art/items/beacon.png"><b>4</b></span><span class="kit-item" title="Enchanting Table"><img loading="lazy" alt="Enchanting Table" src="/art/items/enchanting_table.png"><b>1</b></span><span class="kit-item" title="Anvil"><img loading="lazy" alt="Anvil" src="/art/items/anvil.png"><b>4</b></span><span class="kit-item" title="Ender Chest"><img loading="lazy" alt="Ender Chest" src="/art/items/ender_chest.png"><b>4</b></span></span></button><button type="button" class="kit-card" data-kit="redstone_kit" aria-pressed="false"><span class="kit-name">Redstone kit</span><span class="kit-items"><span class="kit-item" title="Redstone"><img loading="lazy" alt="Redstone" src="/art/items/redstone.png"><b>64</b></span><span class="kit-item" title="Repeater"><img loading="lazy" alt="Repeater" src="/art/items/repeater.png"><b>16</b></span><span class="kit-item" title="Comparator"><img loading="lazy" alt="Comparator" src="/art/items/comparator.png"><b>16</b></span><span class="kit-item" title="Piston"><img loading="lazy" alt="Piston" src="/art/items/piston.png"><b>16</b></span><span class="kit-item" title="Sticky Piston"><img loading="lazy" alt="Sticky Piston" src="/art/items/sticky_piston.png"><b>16</b></span><span class="kit-item" title="Observer"><img loading="lazy" alt="Observer" src="/art/items/observer.png"><b>16</b></span><span class="kit-item" title="Hopper"><img loading="lazy" alt="Hopper" src="/art/items/hopper.png"><b>16</b></span><span class="kit-item" title="Tnt"><img loading="lazy" alt="Tnt" src="/art/items/tnt.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="nether_kit" aria-pressed="false"><span class="kit-name">Nether kit</span><span class="kit-items"><span class="kit-item" title="Obsidian"><img loading="lazy" alt="Obsidian" src="/art/items/obsidian.png"><b>64</b></span><span class="kit-item" title="Flint And Steel"><img loading="lazy" alt="Flint And Steel" src="/art/items/flint_and_steel.png"><b>1</b></span><span class="kit-item" title="Golden Apple"><img loading="lazy" alt="Golden Apple" src="/art/items/golden_apple.png"><b>8</b></span><span class="kit-item" title="Ender Pearl"><img loading="lazy" alt="Ender Pearl" src="/art/items/ender_pearl.png"><b>16</b></span><span class="kit-item" title="Blaze Rod"><img loading="lazy" alt="Blaze Rod" src="/art/items/blaze_rod.png"><b>16</b></span></span></button><button type="button" class="kit-card" data-kit="ocean_kit" aria-pressed="false"><span class="kit-name">Ocean kit</span><span class="kit-items"><span class="kit-item" title="Conduit"><img loading="lazy" alt="Conduit" src="/art/items/conduit.png"><b>1</b></span><span class="kit-item" title="Heart Of The Sea"><img loading="lazy" alt="Heart Of The Sea" src="/art/items/heart_of_the_sea.png"><b>1</b></span><span class="kit-item" title="Nautilus Shell"><img loading="lazy" alt="Nautilus Shell" src="/art/items/nautilus_shell.png"><b>8</b></span><span class="kit-item" title="Trident"><img loading="lazy" alt="Trident" src="/art/items/trident.png"><b>1</b></span><span class="kit-item" title="Turtle Helmet"><img loading="lazy" alt="Turtle Helmet" src="/art/items/turtle_helmet.png"><b>1</b></span><span class="kit-item" title="Sponge"><img loading="lazy" alt="Sponge" src="/art/items/sponge.png"><b>16</b></span></span></button></div>
 </div>
 <div class="group"><div class="section-head"><h2>Enchant + armor editor</h2><p>Adds an armor set + sword + pickaxe with your enchant levels, when player data is in level.dat (skipped plainly if it lives in LevelDB). Over the vanilla cap is [experimental] and needs the acknowledgement below.</p></div>
 <div class="fields"><div class="field"><span class="name">Armor set material</span><div class="inputs"><select id="armor_material"><option value="">None</option><option value="leather">Leather</option><option value="chainmail">Chainmail</option><option value="iron">Iron</option><option value="golden">Golden</option><option value="diamond">Diamond</option><option value="netherite">Netherite</option></select></div></div>
 <div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></section>
 
 <section class="tab-panel" id="panel-seeds" role="tabpanel" aria-labelledby="tab-seeds" hidden>
-<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Pick a map — no download needed.</p></div>
+<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Pick a map — no download needed. Seeded-world upload is unavailable: its template was invented, not a real proven world. Copy a seed, apply it to a downloaded world, or import a real .mcworld. <a href="https://www.minecraftmaps.com/search" target="_blank" rel="noopener">Browse MinecraftMaps</a> — mostly Java; only download listings labelled Bedrock Edition/.mcworld.</p></div>
 <div class="fields"><div class="field"><span class="name">Search maps</span><div class="inputs"><input type="text" id="seedSearch" placeholder="Mansion, cherry, village…"><select id="seedCat"><option value="">All categories</option></select><span class="detail" id="seedCount"></span></div></div></div>
 <div id="seedDetail"></div>
 <div class="map-grid" id="seedList"><p class="detail">Loading maps…</p></div>
 <div class="section-head"><h2>Custom seed</h2></div>
 <div class="fields">
 <div class="field"><span class="name">New seeded world name</span><div class="inputs"><input type="text" id="seededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="seededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></div></div>
-<div class="field"><span class="name">Custom seed</span><div class="inputs"><input type="text" id="customSeed" placeholder="Any whole-number seed"><button class="btn primary" id="addCustomSeed" type="button">Add seeded world to Xbox [experimental]</button></div></div>
+<div class="field"><span class="name">Custom seed</span><div class="inputs"><input type="text" id="customSeed" placeholder="Any whole-number seed"><button class="btn primary" id="addCustomSeed" type="button" disabled data-unavailable title="Unavailable: the seeded template was invented, not real">Seeded upload unavailable</button></div></div>
 </div><p class="detail" id="seededInfo"></p>
 <div class="section-head"><h2>Seed-map tools</h2><p id="mapsInfo"></p></div>
 <div id="mapList"></div>
@@ -6075,7 +6075,7 @@ body{background:#000}
 
 
 <div class="editor-foot">
-<p class="callout"><b>Survival worlds:</b> achievement-safe edits are the default. Cheats, creative, inventory presets and packs are an achievement grey area and can disable achievements.</p>
+<p class="callout"><b>Survival worlds:</b> no edit here is proven achievement-safe. Cheats, creative, inventory presets and behavior packs can disable achievements.</p>
 <div class="row"><button class="btn primary" id="preview" type="button" disabled>Preview edits — recompile save</button><span class="detail">Or just press Send to Xbox: it recompiles your current edits automatically.</span></div>
 <ul class="changes" id="changes"></ul>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
@@ -6102,7 +6102,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.25</span></span>
+      <span class="foot-actions"><span id="version">v1.0.26</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6181,7 +6181,7 @@ function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;$('updat
  if(s.selected){const sel=s.selected,mode=sel.gameMode||'Mode unknown';
   $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup;
   $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here and Preview edits shows the change before anything is sent.';
-  if(sel.achievements){const el=$('achievementStatus');if(!el.dataset.base)el.dataset.base=el.textContent;el.textContent=(sel.achievements.eligibleLikely?'Achievements: no blockers in level.dat (packs/profile can still block). ':'Achievements blocked by: '+sel.achievements.blockers.join(', ')+'. ')+el.dataset.base}
+  if(sel.achievements){const el=$('achievementStatus');if(!el.dataset.base)el.dataset.base=el.textContent;el.textContent=(!sel.achievements.blockers.length?'Achievements: no blockers found in level.dat (that is not a guarantee — packs/profile are not visible here). ':'Blockers in level.dat: '+sel.achievements.blockers.join(', ')+'. ')+el.dataset.base}
   $('editorTitle').textContent=(sel.levelName||sel.container)+' — '+mode;
   if(s.selected.seed!==undefined&&s.selected.seed!==null)$('seedDisplay').textContent=String(s.selected.seed)}}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6193,7 +6193,7 @@ function worldDetails(w){const bits=[];
  if(w.metaKnown){bits.push('Last played: '+(fmtWhen(w.lastPlayed)||'unknown'));
   if(w.difficultyLabel)bits.push(w.difficultyLabel);
   bits.push('Cheats: '+(w.cheatsEnabled?'on':'off'));
-  if(w.achievements)bits.push(w.achievements.eligibleLikely?'Achievements: no blockers in level.dat':'Achievements blocked ('+w.achievements.blockers.join(', ')+')');
+  if(w.achievements)bits.push(!w.achievements.blockers.length?'No achievement blockers in level.dat':'Blockers in level.dat ('+w.achievements.blockers.join(', ')+')');
  }else{bits.push('Mode/details load when you download this world')}
  const size=fmtSize(w.sizeBytes);if(size)bits.push(size);
  const cloud=fmtWhen(w.cloudAt);if(cloud)bits.push('Cloud: '+cloud);
@@ -6259,7 +6259,7 @@ $('preview').onclick=()=>runBusy($('preview'),'Recompiling…',async()=>{
 $('importPreview').onclick=()=>runBusy($('importPreview'),'Checking import file…',async()=>{const f=$('importFile').files[0];if(!f){showToast('Choose a world file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/import/preview',{data:btoa(bin)});
- $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below — it will be sent as a new world on Xbox.';readyToSend('Imported world')});
+ $('importInfo').textContent='Valid world: '+(j.levelName||'')+' · '+j.files+' files · '+j.bytes+' bytes. Ready on the Send back page below — '+(j.target||'check the target before sending')+'.';readyToSend('Imported world')});
 function readyToSend(label){$('sendCard').hidden=false;$('sendStatus').textContent='Preview ready: '+label+'. Press Send to Xbox here when you are ready — nothing is sent until then.'}
 async function sendToXbox(btn){
  /* 1.0.19: no dead end -- if a world is downloaded and nothing is
@@ -6418,7 +6418,7 @@ $('listPacks').onclick=()=>runBusy($('listPacks'),'Loading attached packs…',as
  if(!rp.ok||j.error){throw new Error(j.error||'Could not list attached packs.')}
  $('packList').innerHTML=(j.packs.length?j.packs.map(pk=>'<div class="list-row"><span class="nm">'+escHtml(pk.name||pk.pack_id)+'</span><span class="detail">'+escHtml(pk.kind)+' pack · '+escHtml(pk.pack_id)+(pk.version?' · v'+escHtml(pk.version.join('.')):'')+'</span><span class="row"><button class="btn" data-remove-pack="'+escHtml(pk.pack_id)+'" data-kind="'+escHtml(pk.kind)+'">Remove pack</button></span></div>').join(''):'<p class="detail">No behavior/resource packs attached to this world.</p>')
  +'<p class="callout">'+escHtml(j.warning)+'</p>';
- document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=()=>{if(!window.confirm('Remove this pack? Its blocks, items, entities or skins may go missing in this world. A backup is kept.'))return;
+ document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=()=>{if(!window.confirm('Remove this pack? Its blocks, items or entities may go missing in this world. A backup is kept.'))return;
   runBusy(btn,'Removing pack…',async()=>{
   const r=await api('/api/packs/remove',{kind:btn.dataset.kind,pack_id:btn.dataset.removePack});
   $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';readyToSend('Pack removal');showState(r.state);$('listPacks').click()})})});
@@ -6433,56 +6433,68 @@ $('backupSchedule').onchange=()=>runBusy($('backupSchedule'),'Saving schedule…
 
 // ---- 1.0.11: prefilled fields (no Keep), presets, item picker, seeds ----
 let INITIAL={}, prefillKey=null;
-const GR_DEFAULT_OFF=new Set(['dolimitedcrafting','doimmediaterespawn','showcoordinates','commandblockoutput']);
-const AB_DEFAULT_ON=new Set(['build','mine','doorsandswitches','opencontainers','attackmobs','attackplayers']);
-const FLAG_DEFAULT_ON=new Set(['MultiplayerGame','XBLBroadcast','LANBroadcast','spawnMobs']);
+/* 1.0.26: nothing fake, generated or guessed. A field absent from
+   level.dat shows blank / "Not in level.dat", never an invented
+   current value. Time only shows a preset on an exact tick match. */
 function snap(el,key){INITIAL[key]=el.type==='checkbox'?el.checked:el.value}
-function changed(el,key){const v=el.type==='checkbox'?el.checked:el.value;return INITIAL[key]!==undefined&&String(v)!==String(INITIAL[key])}
-function setField(id,val){const el=$(id);if(!el||val===undefined||val===null)return;el.value=val;snap(el,id)}
+function changed(el,key){const v=el.type==='checkbox'?el.checked:el.value;return INITIAL[key]!==undefined&&String(v)!==String(INITIAL[key])&&v!==''}
+function blankField(el){
+ if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value==='')){
+  const o=document.createElement('option');o.value='';o.textContent='Not in level.dat';el.prepend(o)}
+ el.value='';el.placeholder='Not in level.dat'}
+function setField(id,val){const el=$(id);if(!el)return;
+ if(val===undefined||val===null)blankField(el);else el.value=val;snap(el,id)}
+function setEl(el,key,val){if(val===undefined||val===null)blankField(el);else el.value=val;snap(el,key)}
+function clearStaleEdits(){
+ queuedItems=[];pendingEnchants=[];chosenItem=null;savedOneShot=null;
+ renderQueue();$('enchantList').textContent='';$('chosenItem').textContent='None yet — tap an item above';
+ ['inventory_preset','preset_package','armor_material','ps_effect'].forEach(id=>{if($(id))$(id).value=''});
+ ['full_health','full_hunger','template_unlock','achievements_reenable'].forEach(id=>{if($(id))$(id).checked=false});
+ document.querySelectorAll('[data-enchant]').forEach(el=>el.value=0);
+ $('packList').innerHTML='';$('packChanges').innerHTML='';$('packAttachChanges').innerHTML='';$('changes').innerHTML=''}
 function prefill(sel){
- const key=(sel.container||'')+'|'+(sel.levelName||'')+'|'+(sel.lastPlayed||'');
- if(key===prefillKey)return; prefillKey=key; INITIAL={};
- const c=sel.current||{}, ab=c.abilities||{}, pl=c.player||{}, at=pl.Attributes||{};
- const mode={0:'survival',1:'creative',2:'adventure'}[sel.gameType]||'survival';
- setField('gamemode',mode);
- setField('difficulty',['peaceful','easy','normal','hard'][sel.difficulty]||'normal');
- setField('world_name',sel.levelName||'');
- setField('spawn_x',c.SpawnX??0);setField('spawn_y',c.SpawnY??64);setField('spawn_z',c.SpawnZ??0);
- setField('seed',sel.seed??0);
- const tick=((c.Time??1000)%24000+24000)%24000;
- const presets=[['sunrise',0],['day',1000],['noon',6000],['sunset',12000],['night',13000],['midnight',18000]];
- setField('time_preset',presets.reduce((a,b)=>Math.abs(b[1]-tick)<Math.abs(a[1]-tick)?b:a)[0]);
- setField('weather',(c.lightningLevel>0)?'thunder':(c.rainLevel>0?'rain':'clear'));
- $('enable_cheats').checked=!!sel.cheatsEnabled;snap($('enable_cheats'),'enable_cheats');
- $('time_lock').checked=c.dodaylightcycle===0;snap($('time_lock'),'time_lock');
- $('weather_lock').checked=c.doweathercycle===0;snap($('weather_lock'),'weather_lock');
+ const key=sel.downloadId||((sel.container||'')+'|'+(sel.levelName||'')+'|'+(sel.lastPlayed||''));
+ if(key===prefillKey)return; prefillKey=key; INITIAL={}; clearStaleEdits();
+ const c=sel.current||{}, ab=c.abilities||{}, pl=c.player||null, at=(pl&&pl.Attributes)||{};
+ const inv=sel.inventory;
+ $('inventoryStatus').textContent=inv?(inv.available?('Real inventory: '+inv.detail+(inv.items.length?' '+inv.items.map(i=>'slot '+i.slot+': '+i.name+' x'+i.count).join(' · '):' Empty.')):inv.detail):"Inventory unavailable — Wockcraft can't read it for this world.";
+ setField('gamemode',{0:'survival',1:'creative',2:'adventure'}[sel.gameType]);
+ setField('difficulty',['peaceful','easy','normal','hard'][sel.difficulty]);
+ setField('world_name',sel.levelName);
+ setField('spawn_x',c.SpawnX);setField('spawn_y',c.SpawnY);setField('spawn_z',c.SpawnZ);
+ setField('seed',sel.seed);
+ const tick=c.Time===undefined?null:((c.Time%24000+24000)%24000);
+ setField('time_preset',{0:'sunrise',1000:'day',6000:'noon',12000:'sunset',13000:'night',18000:'midnight'}[tick]);
+ setField('weather',(c.rainLevel===undefined&&c.lightningLevel===undefined)?undefined:((c.lightningLevel>0)?'thunder':(c.rainLevel>0?'rain':'clear')));
+ const cheats=c.commandsEnabled!==undefined?c.commandsEnabled:c.cheatsEnabled;
+ $('enable_cheats').checked=!!cheats;$('enable_cheats').indeterminate=cheats===undefined;snap($('enable_cheats'),'enable_cheats');
+ $('time_lock').checked=c.dodaylightcycle===0;$('time_lock').indeterminate=c.dodaylightcycle===undefined;snap($('time_lock'),'time_lock');
+ $('weather_lock').checked=c.doweathercycle===0;$('weather_lock').indeterminate=c.doweathercycle===undefined;snap($('weather_lock'),'weather_lock');
  document.querySelectorAll('[data-gr]').forEach(el=>{const t=el.dataset.gr;
-  el.value=String(c[t]!==undefined?(c[t]?1:0):(GR_DEFAULT_OFF.has(t)?0:1));snap(el,'gr_'+t)});
- document.querySelectorAll('[data-grint]').forEach(el=>{const t=el.dataset.grint;
-  el.value=c[t]??({spawnradius:5,randomtickspeed:1,maxcommandchainlength:10000,functioncommandlimit:10000}[t]??0);snap(el,'grint_'+t)});
+  setEl(el,'gr_'+t,c[t]===undefined?undefined:String(c[t]?1:0))});
+ document.querySelectorAll('[data-grint]').forEach(el=>setEl(el,'grint_'+el.dataset.grint,c[el.dataset.grint]));
  document.querySelectorAll('[data-flag]').forEach(el=>{const t=el.dataset.flag;
-  el.value=String(c[t]!==undefined?(c[t]?1:0):(FLAG_DEFAULT_ON.has(t)?1:0));snap(el,'flag_'+t)});
- setField('nether_scale',c.NetherScale??8);
- setField('server_chunk_tick_range',c.serverChunkTickRange??4);
+  setEl(el,'flag_'+t,c[t]===undefined?undefined:String(c[t]?1:0))});
+ setField('nether_scale',c.NetherScale);
+ setField('server_chunk_tick_range',c.serverChunkTickRange);
  document.querySelectorAll('[data-ability]').forEach(el=>{const t=el.dataset.ability;
-  el.value=String(ab[t]!==undefined?(ab[t]?1:0):(AB_DEFAULT_ON.has(t)?1:0));snap(el,'ab_'+t)});
- document.querySelectorAll('[data-ability-num]').forEach(el=>{const t=el.dataset.abilityNum;
-  el.value=ab[t]??({flySpeed:0.05,walkSpeed:0.1,permissionsLevel:1,playerPermissionsLevel:1}[t]??0);snap(el,'abn_'+t)});
- setField('xp_level',pl.PlayerLevel??0);
- const attr=(n,d)=>at[n]&&at[n].Current!==undefined?at[n].Current:d;
- const attrMax=(n,d)=>at[n]&&(at[n].DefaultMax??at[n].Max)!==undefined?(at[n].DefaultMax??at[n].Max):d;
- setField('ps_health',attr('minecraft:health',20));
- setField('ps_max_health',attrMax('minecraft:health',20));
- setField('ps_hunger',attr('minecraft:player.hunger',20));
- setField('ps_saturation',attr('minecraft:player.saturation',5));
- setField('ps_xp_progress',pl.PlayerLevelProgress??0);
- setField('ps_movement_speed',attr('minecraft:movement',0.1));
- setField('ps_attack_damage',attr('minecraft:attack_damage',1));
- setField('ps_knockback_resistance',attr('minecraft:knockback_resistance',0));
- setField('ps_luck',attr('minecraft:luck',0));
- const pos=pl.Pos||[c.SpawnX??0,c.SpawnY??64,c.SpawnZ??0];
+  setEl(el,'ab_'+t,ab[t]===undefined?undefined:String(ab[t]?1:0))});
+ document.querySelectorAll('[data-ability-num]').forEach(el=>setEl(el,'abn_'+el.dataset.abilityNum,ab[el.dataset.abilityNum]));
+ setField('xp_level',pl?pl.PlayerLevel:undefined);
+ const attr=n=>at[n]?at[n].Current:undefined;
+ const attrMax=n=>at[n]?(at[n].DefaultMax??at[n].Max):undefined;
+ setField('ps_health',attr('minecraft:health'));
+ setField('ps_max_health',attrMax('minecraft:health'));
+ setField('ps_hunger',attr('minecraft:player.hunger'));
+ setField('ps_saturation',attr('minecraft:player.saturation'));
+ setField('ps_xp_progress',pl?pl.PlayerLevelProgress:undefined);
+ setField('ps_movement_speed',attr('minecraft:movement'));
+ setField('ps_attack_damage',attr('minecraft:attack_damage'));
+ setField('ps_knockback_resistance',attr('minecraft:knockback_resistance'));
+ setField('ps_luck',attr('minecraft:luck'));
+ const pos=(pl&&pl.Pos)||[];
  setField('ps_pos_x',pos[0]);setField('ps_pos_y',pos[1]);setField('ps_pos_z',pos[2]);
- setField('ps_spawn_x',pl.SpawnX??c.SpawnX??0);setField('ps_spawn_y',pl.SpawnY??c.SpawnY??64);setField('ps_spawn_z',pl.SpawnZ??c.SpawnZ??0);
+ setField('ps_spawn_x',pl?pl.SpawnX:undefined);setField('ps_spawn_y',pl?pl.SpawnY:undefined);setField('ps_spawn_z',pl?pl.SpawnZ:undefined);
 }
 const _showState2=showState;showState=function(s){_showState2(s);if(s&&s.selected)prefill(s.selected)};
 // Preset buttons instead of typing (typing stays as advanced)
@@ -6512,7 +6524,7 @@ Object.entries(PRESETS).forEach(([id,list])=>{const el=$(id);if(!el)return;
 $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger:20,ps_saturation:20,xp_level:100,ps_xp_progress:0.99,ps_movement_speed:0.2,ps_attack_damage:20,ps_knockback_resistance:1,ps_luck:10};
  Object.entries(vals).forEach(([id,v])=>{if($(id))$(id).value=v});
  [['ab_mayfly','1'],['ab_invulnerable','1'],['ab_instabuild','1'],['ab_build','1'],['ab_mine','1']].forEach(([id,v])=>{if($(id))$(id).value=v});
- $('error').textContent='MAX STATS filled in. Then Preview edits.'};
+ $('error').textContent='Preset stats filled in (chosen values, not game maximums). Then Preview edits.'};
 // Item picker
 let ITEMS=[],chosenItem=null,queuedItems=[],pendingEnchants=[];
 async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;
@@ -6572,9 +6584,9 @@ async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'
  $('seededInfo').textContent=j.changes.join(' ')+' Ready on the Send back page — sign in and choose Minecraft if you have not yet, then the one Send to Xbox button creates it.';
  readyToSend('Seeded world');showState(j.state)})}
 let chosenSeed=null;
-function buildArt(e){return '<span class="build-art" aria-hidden="true"><span>'+esc(e.name)+'</span></span>'}
+function buildArt(e){return '<span class="build-art"><span>'+esc(e.name)+'<br><small>No image in Wockcraft — screenshots are on the creator page</small></span></span>'}
 function seedCard(e){const build=e.kind==='build';return '<button type="button" class="map-card" data-map="'+esc(e.id)+'" aria-pressed="'+String(chosenSeed===e.id)+'">'
- +(build?buildArt(e):'<img loading="lazy" alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">')
+ +(build?buildArt(e):'<img loading="lazy" alt="'+esc(e.name)+' computed biome render (not a screenshot)" src="'+esc(e.image)+'">')
  +'<span class="map-body"><span class="map-chip">'+esc(e.category)+'</span>'
  +'<span class="map-name">'+esc(e.name)+'</span><span class="map-seed">'+esc(build?('.mcworld · '+(e.creator||e.source)):e.seed)+'</span>'
  +'<span class="map-hl">'+esc(e.highlights)+'</span></span></button>'}
@@ -6587,12 +6599,12 @@ function showSeedDetail(e){chosenSeed=e.id;
   $('buildImport').onclick=()=>{selectTab('worlds');$('importFile').scrollIntoView({behavior:'smooth',block:'center'})};
   document.querySelectorAll('[data-map]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.map===chosenSeed)));
   $('seedDetail').scrollIntoView({behavior:'smooth',block:'nearest'});return}
- $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">'
+ $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' computed biome render (not a screenshot)" src="'+esc(e.image)+'">'
  +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2>'
  +'<span class="map-seed">Seed '+esc(e.seed)+'</span><p>'+esc(e.highlights)+'</p>'
- +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+(e.sourceUrl?'<a href="'+esc(e.sourceUrl)+'" target="_blank" rel="noopener">'+esc(e.source)+'</a>':esc(e.source))+'<br>Picture: this seed\'s real biome map, 2560×1440 blocks around spawn (red marker).</p>'
+ +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+(e.sourceUrl?'<a href="'+esc(e.sourceUrl)+'" target="_blank" rel="noopener">'+esc(e.source)+'</a>':esc(e.source))+'<br>Picture: computed biome render of this seed, 2560×1440 blocks (cubiomes Java 1.21.11 generator with decorative shading; Bedrock can differ in detail, centre may be origin when spawn is far out). Not a screenshot. Highlights are the source page\'s claims, not verified in game.</p>'
  +'<span class="row"><input type="text" id="detailSeededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="detailSeededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></span>'
-  +'<span class="row"><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button>'
+  +'<span class="row"><button class="btn primary" type="button" disabled data-unavailable title="Unavailable: the seeded template was invented, not real">Seeded upload unavailable</button>'
  +'<button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button>'
  +'<button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'"'+(worldLoaded?'':' disabled title="Download a world first"')+'>Apply to downloaded world [experimental]</button>'
  +'<a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div></div>';
@@ -6613,7 +6625,7 @@ $('addCustomSeed').onclick=e=>{const v=$('customSeed').value.trim();if(!v){showT
 // Pack attach (Worlds tab)
 $('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{const f=$('packFile').files[0];if(!f){showToast('Choose a pack file first.','error');return}
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
- const j=await api('/api/moblab/preview',{preset:$('pack_kind').value,pack_data:btoa(bin),experimental_ack:true});
+ const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
  readyToSend('Pack attach');showState(j.state)});
 
@@ -6642,7 +6654,7 @@ function gateEditor(loaded){worldLoaded=!!loaded;
   const standalone=STANDALONE_TABS.includes(pn.id.replace('panel-',''));
   pn.style.opacity=(worldLoaded||standalone)?'':'0.4';
   pn.querySelectorAll('input,select,button,textarea').forEach(el=>{
-   el.disabled=!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed'))})});
+   el.disabled=el.hasAttribute('data-unavailable')||(!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed')))});});
  $('preview').disabled=!worldLoaded;
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
  if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('worlds')}

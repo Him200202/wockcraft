@@ -81,7 +81,7 @@ class FrozenLayoutTests(unittest.TestCase):
         self.assertIn('Verify bundled runtime data', WF)
         self.assertIn('SEEDS.md', WF)
 
-    def test_frozen_internal_serves_72_maps_and_pictures(self):
+    def test_frozen_internal_serves_75_maps_and_pictures(self):
         self.assertTrue((self.internal / 'SEEDS.md').is_file())
         self.assertEqual(
             len(list((self.internal / 'ui/art/maps').glob('*.jpg'))), 59)
@@ -89,7 +89,7 @@ class FrozenLayoutTests(unittest.TestCase):
             status, body = self.get('/api/seeds')
             self.assertEqual(status, 200, body[:300])
             j = json.loads(body)
-            self.assertEqual(len(j['entries']), 72)
+            self.assertEqual(len(j['entries']), 75)
             for e in [x for x in j['entries'] if x['kind']=='seed']:
                 self.assertTrue(
                     (self.internal / 'ui'
@@ -144,17 +144,17 @@ class LayoutTests(unittest.TestCase):
             self.assertNotIn(gone, HTML)
         self.assertIn('minmax(min(20rem,100%),1fr)', HTML)  # big cards
 
-    def test_badge_72_and_exact_error_in_grid(self):
-        self.assertIn('data-count="seeds">72</span>', HTML)
-        self.assertEqual(len(app.seeds_catalog()['entries']), 72)
+    def test_badge_75_and_exact_error_in_grid(self):
+        self.assertIn('data-count="seeds">75</span>', HTML)
+        self.assertEqual(len(app.seeds_catalog()['entries']), 75)
         for hook in ('Maps could not load: ', "/api/seeds failed: HTTP ",
                      "/api/seeds returned no maps", 'role="alert"',
                      'detailSeededName', 'detailSeededMode'):
             self.assertIn(hook, HTML)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.25')
-        self.assertIn('v1.0.25', HTML)
+        self.assertEqual(app.VERSION, '1.0.26')
+        self.assertIn('v1.0.26', HTML)
 
 
 if __name__ == '__main__':

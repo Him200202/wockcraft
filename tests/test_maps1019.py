@@ -26,7 +26,7 @@ def level():
 class MapMenuTests(unittest.TestCase):
     def test_every_map_has_image_name_seed(self):
         j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 72)
+        self.assertEqual(len(j["entries"]), 75)
         seeds=[e for e in j["entries"] if e["kind"]=="seed"]
         self.assertEqual(len({e["seed"] for e in seeds}), len(seeds))
         for e in seeds:
@@ -40,7 +40,7 @@ class MapMenuTests(unittest.TestCase):
 
     def test_menu_ui(self):
         for hook in ('map-grid', 'map-card', 'seedDetail', 'showSeedDetail',
-                     'data-map', 'Add seeded world to Xbox [experimental]',
+                     'data-map', 'Seeded upload unavailable',
                      'Copy seed', "STANDALONE_TABS=['worlds','seeds']"):
             self.assertIn(hook, HTML)
         self.assertIn("/art/maps/", (ROOT / 'engine' / 'app.py').read_text())
@@ -102,8 +102,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.25")
-        self.assertIn("v1.0.25", HTML)
+        self.assertEqual(app.VERSION, "1.0.26")
+        self.assertIn("v1.0.26", HTML)
 
 
 if __name__ == '__main__':

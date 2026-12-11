@@ -118,26 +118,19 @@ def enrich(entries):
         e["theme"] = theme_of(e.get("highlights"))
         e["features"] = features_of(e.get("highlights"))[:4]
         if not e.get("name"):
-            base = THEME_NAMES[e["theme"]]
-            head = next((f for f in e["features"]
-                         if f.lower() not in base.lower()), None)
-            name = "%s %s" % (base, head) if head else base
-            seen[name] = seen.get(name, 0) + 1
-            if seen[name] > 1:
-                name = "%s %d" % (name, seen[name])
-            e["name"] = name
+            e["name"] = "Seed " + str(e.get("seed") or "unnamed in source")
         if e.get("kind") == "build":
             # 1.0.23 Custom Builds: creator .mcworld maps, no seed
             # render and no publisher screenshot -- clean themed
             # CSS card in the UI, link to the creator page.
             e["image"] = None
-            e["imageKind"] = "themed card"
+            e["imageKind"] = "no image (creator page has screenshots)"
             e["id"] = "build-" + hashlib.sha1(
                 e["downloadUrl"].encode()).hexdigest()[:12]
         else:
             e["kind"] = "seed"
             e["image"] = "/art/maps/" + image_name(e["seed"])
-            e["imageKind"] = "real biome map"
+            e["imageKind"] = "computed biome render"
             e["id"] = e["seed"]
             e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
     return entries

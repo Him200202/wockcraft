@@ -35,7 +35,7 @@ def rescue_report(files):
                 str(root[field].value) if field in root else 'missing')
         player = root.get('Player')
         add('player data in level.dat', player is not None and player.type == COMPOUND,
-            'present' if player is not None else 'not here (likely LevelDB ~local_player)')
+            'present' if player is not None else 'not in level.dat (Wockcraft cannot read LevelDB player data)')
         if player is not None and player.type == COMPOUND:
             p = player.value
             pos = p.get('Pos')
@@ -48,7 +48,9 @@ def rescue_report(files):
         if bind in files:
             import json
             try:
-                entries = json.loads(files[bind].decode('utf-8-sig'))
+                data = files[bind]
+                unwrapped = minecraft.unwrap_xbox_atom(data)
+                entries = json.loads((unwrapped[1] if unwrapped else data).decode('utf-8-sig'))
                 add(bind, isinstance(entries, list), '%d packs bound' % len(entries))
             except Exception:
                 add(bind, False, 'invalid JSON — packs will not load')
@@ -66,10 +68,10 @@ def teleport_player_to_spawn(files):
         raise MinecraftError('Player data is not in level.dat on this world '
                              '(it lives in LevelDB); teleport needs the native '
                              'LevelDB route. Nothing was changed.')
-    spawn = []
-    for axis, default in (('SpawnX', 0), ('SpawnY', 64), ('SpawnZ', 0)):
-        t = root.get(axis)
-        spawn.append(float(t.value) if t is not None else float(default))
+    if any(root.get(a) is None for a in ('SpawnX', 'SpawnY', 'SpawnZ')):
+        raise MinecraftError('World spawn is not in level.dat; Wockcraft '
+                             'will not guess it. Nothing was changed.')
+    spawn = [float(root[a].value) for a in ('SpawnX', 'SpawnY', 'SpawnZ')]
     p = player.value
     p['Pos'] = Tag(LIST, (DOUBLE, [Tag(DOUBLE, spawn[0]), Tag(DOUBLE, spawn[1] + 1),
                                    Tag(DOUBLE, spawn[2])]))

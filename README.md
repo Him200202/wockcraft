@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.25 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.26 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,48 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.26 additions
+
+- Crazy addons — guns, cars, mobs: real .mcaddon import. Nested
+  .mcpack/.mcaddon/.zip archives open recursively (depth/file-count/
+  uncompressed-size/unsafe-path guards), Xbox-wrapped binding files
+  are unwrapped before parsing, pack folders are deterministic
+  10 characters or shorter (Microsoft Learn Xbox long-path rule),
+  paths over the 255-byte atom wrapper are refused at preview, and
+  the preview shows BP/RP names, file counts, detected
+  entities/items/blocks/scripts, missing dependencies, script-module
+  dependencies, min_engine_version, achievements, experiments and a
+  burner/backup test note. Same UUID replaces cleanly. Skin packs are
+  refused plainly: a world pack cannot change an Xbox profile skin.
+  No paid content or entitlements are touched.
+- Inventory fixed: Bedrock placeholder slots (empty Name / air /
+  Count 0) no longer count as full. The real level.dat inventory is
+  shown, or plainly unavailable when player data is in LevelDB.
+  Downloading a world clears stale edits/queues (unique downloadId).
+- Nothing fake, generated or guessed (Professor, 2026-12-10),
+  highest-priority pass: 89 unverified pattern-filled item ids
+  removed (bundles/trial keys/wind_charge verified and kept), fake
+  fire_resistance_potion removed, generated Buffed Bosses override
+  removed, fake XP-points conversion removed, unverified effects
+  write removed, missing attributes never invented, full health uses
+  the existing max, cheats/time/weather toggles work both ways,
+  absent level.dat fields show blank/"Not in level.dat", achievement
+  "likely" claims replaced with blockers actually present, biome
+  pictures labelled computed renders (cubiomes Java 1.21.11, not
+  screenshots), custom builds show no image, static badges/progress
+  percentages removed, import target stated honestly, and
+  seeded-world upload DISABLED until a real proven template exists
+  (browsing/copy/apply-seed/real .mcworld import still work).
+  Remaining explicitly: content-scan fallback for hash-unknown
+  unwrapped atoms, opaque atoms in .mcworld export, identity
+  overwrite path, catalog/seed highlights are source claims not
+  verified in game, inherited upstream credits/CSS, and unproven
+  experimental level.dat edits remain labelled experimental.
+- Three verified MinecraftMaps Bedrock Custom Builds, link-only
+  (personal non-commercial; screenshots on their pages, none bundled
+  or hotlinked) + Browse MinecraftMaps link. 75 maps (59 seeds + 16
+  builds). Tests: `tests/test_addons1026.py`.
 
 ## 1.0.25 additions
 

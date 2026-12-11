@@ -62,9 +62,8 @@ class PackTests(unittest.TestCase):
         files, changes = moblab.apply_mob_preset(world(), 'passive_mobs')
         _v, root = minecraft.parse_level_dat(files['level.dat'])
         self.assertEqual(root['Difficulty'].value, 0)
-        files, changes = moblab.apply_mob_preset(world(), 'buffed_boss', boss_health=500)
-        self.assertIn('world_behavior_packs.json', files)
-        self.assertTrue(any('experimental' in c for c in changes))
+        with self.assertRaises(minecraft.MinecraftError):  # 1.0.26 guessed override removed
+            moblab.apply_mob_preset(world(), 'buffed_boss', boss_health=500)
         files, _ = moblab.apply_mob_preset(world(), 'custom_pack', pack_data=pack_zip('resources'))
         self.assertIn('world_resource_packs.json', files)
 
@@ -129,7 +128,7 @@ class InventoryAchievementTests(unittest.TestCase):
                     'saved_with_toggled_experiments': Tag(BYTE, 1),
                     'cameras': Tag(BYTE, 1)})}
         data = build_level_dat(3, root)
-        self.assertFalse(achievement_status(root)['eligibleLikely'])
+        self.assertTrue(achievement_status(root)['blockers'])
         minecraft.apply_quick_options(data, {'achievements_reenable': True})  # no ack gate
         with self.assertRaises(Exception):  # cheats conflict
             minecraft.apply_quick_options(data, {'achievements_reenable': True,

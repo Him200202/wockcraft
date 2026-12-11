@@ -15,7 +15,7 @@ class WeirdBuildsTests(unittest.TestCase):
    self.assertEqual(x['kind'],'seed');self.assertTrue(x['sourceUrl'])
    self.assertTrue((ROOT/'ui'/x['image'].lstrip('/')).is_file())
  def test_builds(self):
-  b=[x for x in self.e if x['category']=='Custom Builds'];self.assertEqual(len(b),13)
+  b=[x for x in self.e if x['category']=='Custom Builds'];self.assertEqual(len(b),16)
   names={x['name'] for x in b}
   for n in ("Shrek's Swamp Meme",'Bikini Bottom','Springfield Simpsons Town','RMS Titanic Triple Scale','Disneyland Resort'):self.assertIn(n,names)
   for x in b:
@@ -24,9 +24,9 @@ class WeirdBuildsTests(unittest.TestCase):
   self.assertIn('no serious Bedrock Shrek house',b[0]['highlights'])
  def test_ui_and_bundle(self):
   for h in ('build-art','Creator download page','Import .mcworld','does not rehost','buildImport'):self.assertIn(h,HTML)
-  self.assertEqual(len(self.e),72)
+  self.assertEqual(len(self.e),75)
   self.assertEqual(len(list((ROOT/'ui'/'art'/'maps').glob('*.jpg'))),59)
   self.assertIn('$maps -ne 59',(ROOT/'.github'/'workflows'/'build-windows-exe.yml').read_text())
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.25');self.assertIn('v1.0.25',HTML)
+  self.assertEqual(app.VERSION,'1.0.26');self.assertIn('v1.0.26',HTML)
 if __name__=='__main__':unittest.main()

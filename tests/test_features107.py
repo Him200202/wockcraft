@@ -33,15 +33,13 @@ def pack_zip(module_type, name='Pack', extra_files=None):
 
 class SkinPackTests(unittest.TestCase):
     def test_skin_pack_attach(self):
+        # 1.0.26: a world pack cannot change an Xbox profile skin
         data = pack_zip('skin_pack', 'Cool Skins', {'skins.json': '{"skins":[]}'})
-        packs = moblab.read_pack(data)
-        self.assertEqual(packs[0]['kind'], 'skin')
-        files, changes = moblab.apply_mob_preset(world(), 'skin_pack', pack_data=data)
-        entries = json.loads(files['world_resource_packs.json'])
-        self.assertEqual(entries[0]['pack_id'], packs[0]['uuid'])
-        self.assertTrue(any(k.startswith('resource_packs/') and k.endswith('skins.json')
-                            for k in files))
-        self.assertTrue(any('skin pack' in c for c in changes))
+        with self.assertRaises(minecraft.MinecraftError) as cm:
+            moblab.read_pack(data)
+        self.assertIn('profile skin', str(cm.exception))
+        with self.assertRaises(minecraft.MinecraftError):
+            moblab.apply_mob_preset(world(), 'skin_pack', pack_data=data)
     def test_skin_pack_refusals(self):
         with self.assertRaises(minecraft.MinecraftError):  # no skins.json
             moblab.read_pack(pack_zip('skin_pack'))
@@ -128,13 +126,13 @@ class ScoreboardTests(unittest.TestCase):
 class TemplateUnlockTests(unittest.TestCase):
     def test_unlock(self):
         data = synthetic({'isWorldTemplate': Tag(BYTE, 1),
-                          'lockedTemplate': Tag(BYTE, 1)})
+                          'isFromLockedTemplate': Tag(BYTE, 1)})
         minecraft.apply_quick_options(data, {'template_unlock': True})
         new, changes = minecraft.apply_quick_options(
             data, {'template_unlock': True, 'experimental_ack': True})
         _v, root = minecraft.parse_level_dat(new)
         self.assertEqual(root['isWorldTemplate'].value, 0)
-        self.assertEqual(root['lockedTemplate'].value, 0)
+        self.assertEqual(root['isFromLockedTemplate'].value, 0)
         _n, changes = minecraft.apply_quick_options(
             synthetic(), {'template_unlock': True, 'experimental_ack': True})
         self.assertTrue(any('skipped' in c for c in changes))
@@ -182,10 +180,10 @@ class Ui107Tests(unittest.TestCase):
         for hook in ('preset_package', 'packFile', 'listPacks',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'scoreboardBtn', 'template_unlock', 'structureFile',
-                     'backupSchedule', 'v1.0.25'):
+                     'backupSchedule', 'v1.0.26'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.25')
+        self.assertEqual(app.VERSION, '1.0.26')
 
 if __name__ == '__main__':
     unittest.main()

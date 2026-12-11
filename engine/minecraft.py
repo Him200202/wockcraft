@@ -1019,8 +1019,9 @@ def game_mode(root):
     return GAME_MODES.get(gt.value, "Unknown mode (GameType %s)" % gt.value), False
 
 def achievement_status(root):
-    """Likely eligibility from level.dat only. Packs in the world files and
-    Xbox profile state are not visible here, so this is never a guarantee."""
+    """Blockers actually present in level.dat, nothing more. No
+    eligibility claim: packs, templates and Xbox profile state are
+    not visible here (1.0.26, nothing guessed)."""
     blockers = []
     for name in ACHIEVEMENT_BLOCKER_FLAGS:
         t = root.get(name)
@@ -1039,7 +1040,7 @@ def achievement_status(root):
         for name, t in exp.value.items():
             if t.type in (BYTE, INT) and t.value:
                 blockers.append("experiments." + name)
-    return {"eligibleLikely": not blockers, "blockers": blockers,
+    return {"blockers": blockers,
             "note": "level.dat only; behavior packs, templates and Xbox "
                     "profile state can still block earning. Earned "
                     "achievements are Xbox-profile-side and cannot be "
@@ -1087,10 +1088,13 @@ def apply_quick_options(data, options):
     if options.get("gamemode") in ("creative", "survival", "adventure"):
         mode = {"survival": 0, "creative": 1, "adventure": 2}[options["gamemode"]]
         _set(root, "GameType", INT, mode, changes, "Gamemode: " + options["gamemode"])
-    if options.get("enable_cheats"):
-        _set(root, "commandsEnabled", BYTE, 1, changes, "Cheats/commands enabled")
+    if "enable_cheats" in options and options.get("enable_cheats") is not None:
+        on = 1 if options["enable_cheats"] else 0
+        _set(root, "commandsEnabled", BYTE, on, changes,
+             "Cheats/commands " + ("enabled" if on else "disabled"))
         if "cheatsEnabled" in root:
-            _set(root, "cheatsEnabled", BYTE, 1, changes, "Cheats enabled")
+            _set(root, "cheatsEnabled", BYTE, on, changes,
+                 "Cheats " + ("enabled" if on else "disabled"))
     for key, (tag, val) in GAMERULES.items():
         if options.get(key):
             _set(root, tag, BYTE, val, changes, "Gamerule %s=%d" % (tag, val))
@@ -1119,8 +1123,12 @@ def apply_quick_options(data, options):
                 for item in attrs.value[1]:
                     if item.type == COMPOUND and item.value.get("Name") and \
                        item.value["Name"].value == "minecraft:health":
-                        _set(item.value, "Current", FLOAT, 20.0, changes, "Health full")
-                        _set(item.value, "DefaultMax", FLOAT, 20.0, changes, "Health max 20")
+                        top = item.value.get("DefaultMax") or item.value.get("Max")
+                        if top is not None:
+                            _set(item.value, "Current", FLOAT, float(top.value),
+                                 changes, "Health full (existing max %g)" % top.value)
+                        else:
+                            changes.append("Health skipped: no max health in level.dat to fill to")
     elif options.get("xp_level") is not None or options.get("full_health"):
         changes.append("XP/health skipped: player data is not in level.dat on this world")
     if options.get("difficulty") in ("peaceful", "easy", "normal", "hard"):
@@ -1161,8 +1169,10 @@ def apply_quick_options(data, options):
         base = (t.value // 24000) * 24000 if t is not None and t.type == LONG else 0
         _set(root, "Time", LONG, base + tick, changes,
              "Time set to " + options["time_preset"])
-    if options.get("time_lock"):
-        _set(root, "dodaylightcycle", BYTE, 0, changes, "Time locked (daylight cycle off)")
+    if "time_lock" in options and options.get("time_lock") is not None:
+        _set(root, "dodaylightcycle", BYTE, 0 if options["time_lock"] else 1,
+             changes, "Time locked (daylight cycle off)" if options["time_lock"]
+             else "Time unlocked (daylight cycle on)")
     if options.get("weather") in ("clear", "rain", "thunder"):
         w = options["weather"]
         vals = {"clear": (0, 0, 0.0, 0.0), "rain": (12000, 0, 1.0, 0.0),
@@ -1170,8 +1180,10 @@ def apply_quick_options(data, options):
         for nm, tp, v in zip(("rainTime", "lightningTime", "rainLevel", "lightningLevel"),
                              (INT, INT, FLOAT, FLOAT), vals):
             _set(root, nm, tp, v, changes, "Weather: " + w)
-    if options.get("weather_lock"):
-        _set(root, "doweathercycle", BYTE, 0, changes, "Weather locked (weather cycle off)")
+    if "weather_lock" in options and options.get("weather_lock") is not None:
+        _set(root, "doweathercycle", BYTE, 0 if options["weather_lock"] else 1,
+             changes, "Weather locked (weather cycle off)" if options["weather_lock"]
+             else "Weather unlocked (weather cycle on)")
     if options.get("seed") is not None and str(options["seed"]).strip() != "":
         require_exp("Seed change")
         _set(root, "RandomSeed", LONG, int(options["seed"]), changes,
@@ -1359,6 +1371,7 @@ def world_summary(data):
             "cheatsEnabled": cheats,
             "lastPlayed": val("LastPlayed"), "seed": val("RandomSeed"),
             "achievements": achievement_status(root),
+            "inventory": inventory_summary(root),
             "wrap": getattr(_d, "codec", None) or
                     ("xbox-atom" if getattr(_d, "wrapper_prefix", b"") else None)}
 
@@ -1368,7 +1381,8 @@ def new_seeded_level_dat(seed, name, mode="survival", last_played=0):
     Only the fields a new world needs to be identified and generated
     (name, seed, mode, difficulty, spawn, generator); Minecraft is
     expected to fill in the rest and create db/ on first load, which
-    is UNPROVEN on Xbox cloud -- callers must label it experimental.
+    is UNPROVEN and INVENTED, so 1.0.26 disables seeded-world upload
+    until a real proven template exists (nothing guessed).
     Survival keeps cheats off and never-loaded-in-creative, so the
     level.dat itself carries no achievement blockers."""
     if mode not in ("survival", "creative"):
@@ -1504,7 +1518,11 @@ def build_mcworld(files, require_db=True):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
-            z.writestr(name, files[name])
+            data = files[name]
+            unwrapped = unwrap_xbox_atom(data)
+            if unwrapped is not None and unwrapped[0] == name:
+                data = unwrapped[1]   # .mcworld holds raw files, not Xbox atoms
+            z.writestr(name, data)
     return buf.getvalue()
 
 
@@ -1553,7 +1571,7 @@ INVENTORY_PRESETS = {
                      ("minecraft:sticky_piston", 16, None), ("minecraft:observer", 16, None),
                      ("minecraft:hopper", 16, None), ("minecraft:tnt", 16, None)],
     "nether_kit": [("minecraft:obsidian", 64, None), ("minecraft:flint_and_steel", 1, None),
-                   ("minecraft:golden_apple", 8, None), ("minecraft:fire_resistance_potion", 3, None),
+                   ("minecraft:golden_apple", 8, None),
                    ("minecraft:ender_pearl", 16, None), ("minecraft:blaze_rod", 16, None)],
     "ocean_kit": [("minecraft:conduit", 1, None), ("minecraft:heart_of_the_sea", 1, None),
                   ("minecraft:nautilus_shell", 8, None), ("minecraft:trident", 1, None),
@@ -1567,6 +1585,60 @@ INVENTORY_PRESETS = {
                        ("minecraft:beacon", 4, None), ("minecraft:enchanting_table", 1, None),
                        ("minecraft:anvil", 4, None), ("minecraft:ender_chest", 4, None)],
 }
+
+# 1.0.26: Bedrock Player.Inventory commonly carries a placeholder
+# compound for EVERY slot (empty Name / minecraft:air / Count 0).
+# Counting any compound with a Slot made a fresh survival world look
+# 36/36 full. Only a real named item with Count > 0 occupies a slot.
+def _item_slot(it):
+    if it is None or it.type != COMPOUND:
+        return None
+    t = it.value.get("Slot")
+    return t.value if t is not None and isinstance(t.value, int) else None
+
+def _item_occupied(it):
+    if _item_slot(it) is None:
+        return False
+    name_t, count_t = it.value.get("Name"), it.value.get("Count")
+    name = str(name_t.value).strip().lower() if name_t is not None else ""
+    count = count_t.value if count_t is not None and isinstance(count_t.value, (int, float)) else 0
+    return name not in ("", "air", "minecraft:air") and count > 0
+
+def _occupied_slots(items):
+    return {_item_slot(it) for it in items if _item_occupied(it)}
+
+def _place_item(items, slot, item):
+    """Put item in slot, removing any placeholder/old entry there first
+    so a slot is never duplicated."""
+    items[:] = [it for it in items if _item_slot(it) != slot]
+    items.append(item)
+
+def inventory_summary(root):
+    """Real level.dat inventory, or plainly unavailable. Never a
+    default/fake inventory."""
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return {"available": False, "occupied": None, "free": None, "items": [],
+                "detail": "Player data is not in level.dat on this world "
+                          "(LevelDB) — Wockcraft can't read the inventory."}
+    inv = player.value.get("Inventory")
+    if inv is None or inv.type != LIST:
+        return {"available": False, "occupied": None, "free": None, "items": [],
+                "detail": "No Inventory list in the level.dat Player tag — "
+                          "Wockcraft can't read the inventory."}
+    items = []
+    for it in inv.value[1]:
+        if _item_occupied(it) and 0 <= _item_slot(it) <= 35:
+            items.append({"slot": _item_slot(it),
+                          "name": str(it.value["Name"].value),
+                          "count": int(it.value["Count"].value)})
+    items.sort(key=lambda x: x["slot"])
+    used = {x["slot"] for x in items}
+    return {"available": True, "occupied": len(used), "free": 36 - len(used),
+            "items": items,
+            "detail": "%d of 36 slots used, %d free (level.dat Player tag)."
+                      % (len(used), 36 - len(used))}
+
 
 def apply_inventory_preset(root, preset):
     if preset not in INVENTORY_PRESETS:
@@ -1582,15 +1654,14 @@ def apply_inventory_preset(root, preset):
     if inv.type != LIST:
         raise MinecraftError("Player Inventory has an unexpected type; nothing was changed")
     items = inv.value[1]
-    used = {it.value["Slot"].value for it in items
-            if it.type == COMPOUND and "Slot" in it.value}
+    used = _occupied_slots(items)
     free = [s for s in range(36) if s not in used]
     wanted = INVENTORY_PRESETS[preset]
     if len(free) < len(wanted):
         raise MinecraftError("Not enough free inventory slots (%d free, %d needed); "
                              "nothing was changed" % (len(free), len(wanted)))
     for slot, (name, count, ench) in zip(free, wanted):
-        items.append(_item(name, count, slot, ench))
+        _place_item(items, slot, _item(name, count, slot, ench))
     return ["Inventory preset added: %s (%d items). WARNING: inventory edits are "
             "an achievement grey area" % (preset, len(wanted))]
 
@@ -1681,14 +1752,13 @@ def apply_gear(root, material, enchants, experimental_ack=False):
     gear.append(("minecraft:%s_pickaxe" % tool_mat,
                  pick(("efficiency", "silk_touch", "fortune", "unbreaking", "mending"))))
     items = inv.value[1]
-    used = {it.value["Slot"].value for it in items
-            if it.type == COMPOUND and "Slot" in it.value}
+    used = _occupied_slots(items)
     free = [s for s in range(36) if s not in used]
     if len(free) < len(gear):
         raise MinecraftError("Not enough free inventory slots (%d free, %d needed); "
                              "nothing was changed" % (len(free), len(gear)))
     for slot, (name, ench) in zip(free, gear):
-        items.append(_item(name, 1, slot, ench or None))
+        _place_item(items, slot, _item(name, 1, slot, ench or None))
     over = [n for n, l in clean.items() if l > ENCHANT_CAPS[n]]
     label = "Gear added: %s armor set + %s sword/pickaxe" % (material, tool_mat)
     if clean:
@@ -1697,10 +1767,9 @@ def apply_gear(root, material, enchants, experimental_ack=False):
         label += " [experimental over-cap: %s; game may clamp]" % ", ".join(sorted(over))
     return [label + ". WARNING: inventory edits are an achievement grey area"]
 
-TEMPLATE_FLAGS = ("isWorldTemplate", "IsWorldTemplate", "isTemplate",
-                  "lockedTemplate", "isLockedTemplate", "worldTemplateLocked",
-                  "templateLocked", "lockedWorldTemplate",
-                  "isWorldTemplateOptionLocked", "worldTemplateOptionLocked")
+TEMPLATE_FLAGS = ("isWorldTemplate", "isWorldTemplateOptionLocked",
+                  "isFromLockedTemplate", "hasLockedBehaviorPack",
+                  "hasLockedResourcePack")  # present-only; guessed spellings removed 1.0.26
 def unlock_world_template(root):
     """[experimental] Clear template/locked flags present in level.dat."""
     cleared = []
@@ -1865,8 +1934,7 @@ def apply_inventory_items(root, picks, experimental_ack=False):
                                  "was changed" % name)
         return lst.value[1]
     inv = get_list("Inventory")
-    used = {it.value["Slot"].value for it in inv
-            if it.type == COMPOUND and "Slot" in it.value}
+    used = _occupied_slots(inv)
     # validate auto capacity first so failure changes nothing
     autos = sum(1 for _i, _c, s_, _e, _d in clean if s_ == "auto")
     explicit = {s_ for _i, _c, s_, _e, _d in clean if isinstance(s_, int)}
@@ -1958,12 +2026,10 @@ def apply_player_stats(root, stats, experimental_ack=False):
         return v
     # attributes helper
     attrs_tag = p.get("Attributes")
-    if attrs_tag is None:
-        attrs_tag = Tag(LIST, (COMPOUND, [])); p["Attributes"] = attrs_tag
-    if attrs_tag.type != LIST:
+    if attrs_tag is not None and attrs_tag.type != LIST:
         raise MinecraftError("Player Attributes has an unexpected type; "
                              "nothing was changed")
-    attrs = attrs_tag.value[1]
+    attrs = attrs_tag.value[1] if attrs_tag is not None else []
     def set_attr(attr_name, current=None, maxv=None):
         entry = None
         for it in attrs:
@@ -1971,42 +2037,40 @@ def apply_player_stats(root, stats, experimental_ack=False):
                it.value["Name"].value == attr_name:
                 entry = it.value; break
         if entry is None:
-            entry = {"Name": Tag(STRING, attr_name),
-                     "Base": Tag(FLOAT, float(current or 0)),
-                     "Current": Tag(FLOAT, float(current or 0)),
-                     "DefaultMax": Tag(FLOAT, float(maxv or current or 0)),
-                     "DefaultMin": Tag(FLOAT, 0.0),
-                     "Max": Tag(FLOAT, float(maxv or current or 0)),
-                     "Min": Tag(FLOAT, 0.0)}
-            attrs.append(Tag(COMPOUND, entry))
+            # 1.0.26: never invent an attribute (Base/Min/Max guessed)
+            labels.append("%s skipped: not in level.dat" % attr_name)
+            return False
         if maxv is not None:
             for k in ("DefaultMax", "Max"):
-                entry[k] = Tag(FLOAT, float(maxv))
+                if k in entry:
+                    entry[k] = Tag(FLOAT, float(maxv))
         if current is not None:
             entry["Current"] = Tag(FLOAT, float(current))
-            entry["Base"] = Tag(FLOAT, float(current))
+            if "Base" in entry:
+                entry["Base"] = Tag(FLOAT, float(current))
+        return True
     if "max_health" in stats:
         mh = num("max_health", 1, 1024)
-        set_attr("minecraft:health", maxv=mh); labels.append("Max health %g" % mh)
+        labels.append("Max health %g" % mh) if set_attr("minecraft:health", maxv=mh) else None
     if "health" in stats:
         h = num("health", 0, 1024)
-        set_attr("minecraft:health", current=h); labels.append("Health %g" % h)
+        labels.append("Health %g" % h) if set_attr("minecraft:health", current=h) else None
     if "hunger" in stats:
         v = num("hunger", 0, 20)
-        set_attr("minecraft:player.hunger", current=v, maxv=20)
-        labels.append("Hunger %g" % v)
+        if set_attr("minecraft:player.hunger", current=v):
+            labels.append("Hunger %g" % v)
     if "saturation" in stats:
         v = num("saturation", 0, 20)
-        set_attr("minecraft:player.saturation", current=v, maxv=20)
-        labels.append("Saturation %g" % v)
+        if set_attr("minecraft:player.saturation", current=v):
+            labels.append("Saturation %g" % v)
     for key, val in (stats.get("attributes") or {}).items():
         if key not in PLAYER_ATTRIBUTES or key in ("health","hunger","saturation"):
             raise MinecraftError("Unknown attribute: %s; nothing was changed" % key)
         v = float(val)
         if not -100 <= v <= 1024:
             raise MinecraftError("Attribute %s out of range" % key)
-        set_attr(PLAYER_ATTRIBUTES[key], current=v, maxv=max(v, 0))
-        labels.append("%s %g" % (key, v))
+        if set_attr(PLAYER_ATTRIBUTES[key], current=v):
+            labels.append("%s %g" % (key, v))
     if "xp_level" in stats:
         lvl = int(stats["xp_level"])
         if not 0 <= lvl <= 10000:
@@ -2016,13 +2080,10 @@ def apply_player_stats(root, stats, experimental_ack=False):
         v = num("xp_progress", 0, 1)
         p["PlayerLevelProgress"] = Tag(FLOAT, v)
         labels.append("XP progress %g" % v)
-    if "xp_points" in stats:  # convenience: progress fraction stored; label honest
-        pts = int(stats["xp_points"])
-        if not 0 <= pts <= 1000000:
-            raise MinecraftError("XP points out of range")
-        p["PlayerLevelProgress"] = Tag(FLOAT, min(0.99, pts / 100.0) if pts else 0.0)
-        labels.append("XP points ~%d (stored as level progress; Bedrock "
-                      "keeps level+progress, not raw points)" % pts)
+    if "xp_points" in stats:
+        raise MinecraftError("XP points are not stored in level.dat "
+                             "(level + progress are); Wockcraft will not "
+                             "invent a conversion. Nothing was changed")
     pos = [stats.get(k) for k in ("pos_x","pos_y","pos_z")]
     if any(v is not None for v in pos):
         if any(v is None for v in pos):
@@ -2038,23 +2099,9 @@ def apply_player_stats(root, stats, experimental_ack=False):
             if not -30000000 <= v <= 30000000:
                 raise MinecraftError("Player spawn out of range")
             p[tag] = Tag(INT, v); labels.append("Player %s=%d" % (tag, v))
-    effects = stats.get("effects") or []
-    if effects:
-        pass  # effects experimental: toast in UI, no ack gate
-        lst = []
-        for e in effects:
-            name = str(e.get("name","")).lower()
-            if name not in EFFECT_IDS:
-                raise MinecraftError("Unknown effect: %s" % name)
-            amp = int(e.get("amplifier", 0)); dur = int(e.get("duration", 12000))
-            if not 0 <= amp <= 10 or not 1 <= dur <= 1000000:
-                raise MinecraftError("Effect amplifier/duration out of range")
-            lst.append(Tag(COMPOUND, {
-                "Id": Tag(BYTE, EFFECT_IDS[name]),
-                "Amplifier": Tag(BYTE, amp), "Duration": Tag(INT, dur),
-                "ShowParticles": Tag(BYTE, 1), "Ambient": Tag(BYTE, 0)}))
-            labels.append("Effect %s amp %d for %d ticks" % (name, amp, dur))
-        p["ActiveEffects"] = Tag(LIST, (COMPOUND, lst))
+    if stats.get("effects"):
+        labels.append("Effects skipped: the ActiveEffects write was "
+                      "unverified and was removed in 1.0.26 (nothing guessed)")
     if not labels:
         return ["Player stats: nothing chosen"]
     return ["Player stats [experimental]: " + "; ".join(labels) +

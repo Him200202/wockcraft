@@ -6,7 +6,9 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 
 1.0.23: added Weird (crazy/glitched seeds) and Custom Builds (creator .mcworld maps — download from the creator page, then Worlds → Import; Wockcraft does not rehost files). No serious Bedrock Shrek house was found; the Shrek pick is a meme swamp, labelled as such.
 
-**Total: 72 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 13.
+**Total: 75 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 16.
+
+1.0.26: three MinecraftMaps Bedrock builds added, link-only (creators retain all rights; personal non-commercial use, no redistribution without creator permission — no screenshots bundled or hotlinked, screenshots live on their pages). MinecraftMaps is mostly Java; only listings labelled Bedrock Edition/.mcworld were added. Seed highlights are source-page claims, not verified in game.
 
 
 ## Spawn starts (11)
@@ -95,7 +97,7 @@ Crazy/glitched generation. Version risk: several sources state no version (Beebo
 | The Igloo Stronghold | `331476055` | PS4/Xbox console list; no version stated | An igloo basement connects to a stronghold, separated by only one shared wall. | Beebom — PS4 and Xbox |
 | The Igloo With No Secrets | `-7579317736739329164` | Minecraft 1.21 Bedrock | An igloo atop a hollow hill, leaving the path to its normally hidden basement fully visible. | Pro Game Guides |
 
-## Custom Builds (13)
+## Custom Builds (16)
 
 Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download from the creator page, then Worlds → Import as a new world. Old-version and huge-file caveats are in the version column. Fan recreations belong to their creators; credit kept.
 
@@ -114,6 +116,9 @@ Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download fr
 | Avengers Tower | StarkyOficial | Bedrock .mcworld, 100% complete | An Avengers Tower built in Survival during Twitch streams. | Planet Minecraft | https://www.planetminecraft.com/project/avengers-tower-starky-version/ |
 | Modern Mansion Woodland House | Arcstudios | Bedrock, 1.16-1.17 era (old, ad-link download) | A massive two-story forest-and-river mansion with detailed interior and an underground garage. | MCPEDL | https://mcpedl.com/modern-mansion-7-woodland-house-map-1/ |
 | Immersion Earth | Outfitsoft | Bedrock .mcworld v2.3.8, hundreds of MB | A medium-scale Earth recreating over 100 cities with landmarks, buildings, houses and denser roads. | MCPEDL | https://mcpedl.com/immersion-earth/ |
+| 30 Ways to Die 2 | YZBWDLT | Bedrock 1.18.30 or higher, .mcworld, CC-BY-SA-4.0 stated on page | 30+ rooms where dying is winning, plus Easter egg and time-limited levels, advancements, DIY levels and speedrun mode; uses experimental gameplay. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/49663-30-ways-to-die-2 |
+| The Last Fortress | Parsa_Sf | Bedrock Edition (version not stated on page) | Automated Red vs Blue team PvP: 10-life system, command-block resets, kit armory, fortress and naval ships; page credits third-party add-ons. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/51837-minecraft-bedrock-pvp-map-the-last-fortress |
+| Hospitals Echo: The Tombs Curse | Vojin_Production | Bedrock horror, 1.20.40 recommended on page | Horror map with two endings, loud noises and jumpscares, multiplayer support and experimental camera controls. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/52063-hospitals-echo-the-tombs-curse |
 
 
 ## Maps — seed-map tools
@@ -150,7 +155,7 @@ Seed lists (URLs copied verbatim from search results):
 - Game Rant — weirdest seeds: https://gamerant.com/minecraft-best-weirdest-seeds/
 - CraftMC — top seeds February 2025: https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025
 - Beebom — PS4 and Xbox seeds: https://beebom.com/best-minecraft-seeds-ps4-xbox-one/
-- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock); files are not rehosted.
+- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock, MinecraftMaps); files and screenshots are not rehosted. Browse MinecraftMaps: https://www.minecraftmaps.com/search — mostly Java, only download listings labelled Bedrock Edition/.mcworld.
 
 Map tools and guides:
 

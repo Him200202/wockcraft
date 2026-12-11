@@ -34,6 +34,7 @@ def root():
             "GameType": Tag(INT, 0), "Difficulty": Tag(INT, 2),
             "commandsEnabled": Tag(BYTE, 0),
             "LastPlayed": Tag(LONG, 1765000000), "RandomSeed": Tag(LONG, 42),
+            "SpawnX": Tag(INT, 0), "SpawnY": Tag(INT, 64), "SpawnZ": Tag(INT, 0),
             "Player": Tag(minecraft.COMPOUND, {
                 "Pos": Tag(minecraft.LIST, (minecraft.DOUBLE,
                                             [Tag(minecraft.DOUBLE, 100.0),
@@ -135,9 +136,9 @@ class WeirdHeaderTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1016(self):
-        self.assertEqual(app.VERSION, "1.0.25")
+        self.assertEqual(app.VERSION, "1.0.26")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text()
-        self.assertIn("v1.0.25", html)
+        self.assertIn("v1.0.26", html)
 
 
 if __name__ == "__main__":

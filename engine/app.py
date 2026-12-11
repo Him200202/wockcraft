@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.25'
+VERSION = '1.0.26'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -124,7 +124,7 @@ def set_progress(label, pct=None):
     PROGRESS.update(label=label, pct=pct, done=False, error=None)
 
 def finish_progress(label=None, error=None):
-    PROGRESS.update(label=label, pct=100 if error is None else PROGRESS.get('pct'),
+    PROGRESS.update(label=label, pct=None,  # 1.0.26: no invented percentages
                     done=True, error=error)
 
 def get_progress():
@@ -269,6 +269,13 @@ def decode_atom_files(raw_files):
     pending = []
     for name, data in raw_files.items():
         logical = logical_name_for_atom(name)
+        if logical is None:
+            # 1.0.26: the Xbox atom wrapper itself carries the real
+            # logical path; trust it only when its sha1 IS this atom
+            # name (pack files included) -- never a content guess.
+            unwrapped = minecraft.unwrap_xbox_atom(data)
+            if unwrapped is not None and embedded_atom_name(unwrapped[0]) == name:
+                logical = unwrapped[0]
         if logical is None or logical in files:
             pending.append((name, data))
             continue
@@ -650,6 +657,31 @@ def level_diagnostic_bytes():
     return files.get('level.dat')
 
 
+def _store_downloaded_world(container_name, files, folder, manifest, record,
+                            level, atom_names, embedded, unknown,
+                            level_data, summary):
+    """Adopt a freshly downloaded world, clearing EVERY stale edit
+    from the previous world first (1.0.26: pending/import/seeded/
+    edited/diagnostic/previews), with a unique downloadId so the UI
+    re-prefills and clears its queues even for a re-download."""
+    clear_pending_send()
+    SESSION.update(pending_files=None, import_files=None,
+                   pending_seeded=None, edited=None, level_data_raw=None,
+                   previews={})
+    STATE['levelDiagnostic'] = None
+    summary = dict(summary)
+    summary['downloadId'] = uuid.uuid4().hex
+    SESSION.update(files=files, folder=folder, manifest=manifest,
+                   etag=record.get('etag'), container=container_name,
+                   container_record=record['container'], level_atom=level,
+                   atom_names=atom_names, embedded=embedded,
+                   unknown_atoms=unknown,
+                   edited=None, level_data=level_data, sent=False)
+    STATE.update(stage='edit', selected={'container': container_name, **summary},
+                 backup=str(folder), changes=[], error=None)
+    return STATE['selected']
+
+
 def download_world(container_name):
     # Wockstar Controller.download: verified backup of the CHOSEN
     # container only (backup.backup) + editable workspace, under
@@ -664,9 +696,9 @@ def download_world(container_name):
     storage = SESSION['storage']
     folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
     folder.parent.mkdir(parents=True, exist_ok=True)
-    set_progress('Backing up world…', 10)
+    set_progress('Backing up world…')
     b = cloud_backup.backup(storage, folder, only=[container_name])
-    set_progress('Reading world files…', 55)
+    set_progress('Reading world files…')
     w = workspaces.create(folder)
     record = cloud_backup.select_container(b, container_name)
     manifest = json.loads(safe_file(folder, record['manifest_path']).read_text())
@@ -676,7 +708,7 @@ def download_world(container_name):
     raw_files = {f['name']: safe_file(folder, f['path']).read_bytes() for f in files_entry}
     # EMBEDDED_<sha1> atoms decode to logical paths (level.dat, db/...);
     # unknown atoms stay opaque and round-trip byte-for-byte.
-    set_progress('Reading level.dat…', 80)
+    set_progress('Reading level.dat…')
     files, atom_names, embedded, unknown = decode_atom_files(raw_files)
     level = find_level_atom(manifest, raw_files)
     if 'level.dat' not in files:
@@ -702,15 +734,9 @@ def download_world(container_name):
                 summary['preview'] = True
                 summary['previewUrl'] = world_preview_url(container_name)
             break
-    clear_pending_send()
-    SESSION.update(files=files, folder=folder, manifest=manifest,
-                   etag=record.get('etag'), container=container_name,
-                   container_record=record['container'], level_atom=level,
-                   atom_names=atom_names, embedded=embedded,
-                   unknown_atoms=unknown,
-                   edited=None, level_data=level_data, sent=False)
-    STATE.update(stage='edit', selected={'container': container_name, **summary},
-                 backup=str(folder), changes=[], error=None)
+    _store_downloaded_world(container_name, files, folder, manifest,
+                            record, level, atom_names, embedded, unknown,
+                            level_data, summary)
     finish_progress('Download complete')
     return STATE['selected']
 
@@ -773,13 +799,13 @@ def send_back(confirmed):
     safe_file(folder, level_file['path']).write_bytes(SESSION['edited'])
     directory = DATA / 'xbox-cloud' / 'transfers' / uuid.uuid4().hex
     directory.parent.mkdir(parents=True, exist_ok=True)
-    set_progress('Preparing send…', 10)
+    set_progress('Preparing send…')
     uploads.prepare(folder, [SESSION['container']], 'edited', directory)
-    set_progress('Sending to Xbox…', 40)
+    set_progress('Sending to Xbox…')
     journal = uploads.execute(SESSION['storage'], directory, directory / 'after-upload')
     if not journal.get('cloud_verified'):
         raise ToolError('xbox_readback_failed')
-    set_progress('Checking the cloud copy…', 80)
+    set_progress('Checking the cloud copy…')
     try:
         _adopt_after(journal)
     except Exception as e:
@@ -808,7 +834,11 @@ def preview_import(data_b64):
     SESSION['pending_files'] = files
     set_pending_send('files', 'Imported world', import_world=True)
     summary = minecraft.world_summary(files['level.dat'])
-    return {'files': len(files), 'bytes': sum(len(v) for v in files.values()), **summary}
+    replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
+    return {'files': len(files), 'bytes': sum(len(v) for v in files.values()),
+            'target': ('replaces the downloaded world (backup already made)'
+                       if replacing else 'sent as a new world on Xbox'),
+            **summary}
 
 def _upload_import_atoms(storage, encoded):
     """Upload every encoded atom; returns the intended manifest."""
@@ -923,7 +953,7 @@ def _send_import_replace(storage, files, encoded, display_name=None):
     name = SESSION['container']
     locked = updated = update_attempted = False
     try:
-        set_progress('Checking cloud…', 10)
+        set_progress('Checking cloud…')
         storage.acquire_lock(); locked = True
         current, response = storage.manifest(name)
         etag = response.headers.get('etag') or SESSION['etag']
@@ -931,7 +961,7 @@ def _send_import_replace(storage, files, encoded, display_name=None):
             raise ToolError('The server returned no version; upload refused. Nothing was uploaded.')
         if canonical(current) != canonical(manifest) or (SESSION['etag'] and etag != SESSION['etag']):
             raise ToolError('Cloud world changed since download; download a fresh copy. Nothing was uploaded.')
-        set_progress('Sending to Xbox…', 40)
+        set_progress('Sending to Xbox…')
         intended = _upload_import_atoms(storage, encoded)
         again, rr = storage.manifest(name)
         if canonical(again) != canonical(current) or (rr.headers.get('etag') and rr.headers['etag'] != etag):
@@ -945,7 +975,7 @@ def _send_import_replace(storage, files, encoded, display_name=None):
             container['displayName'] = str(display_name)
         update_attempted = True
         storage.update(container, intended, etag); updated = True
-        set_progress('Checking the cloud copy…', 80)
+        set_progress('Checking the cloud copy…')
         _verify_imported(storage, name, encoded, intended)
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
@@ -1025,12 +1055,12 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
     container = {'fileName': name, 'displayName': display}
     locked = created = False
     try:
-        set_progress('Sending to Xbox…', 40)
+        set_progress('Sending to Xbox…')
         storage.acquire_lock(); locked = True
         intended = _upload_import_atoms(storage, encoded)
-        set_progress('Creating new world on Xbox…', 70)
+        set_progress('Creating new world on Xbox…')
         storage.create(container, intended); created = True
-        set_progress('Checking the cloud copy…', 80)
+        set_progress('Checking the cloud copy…')
         _verify_imported(storage, name, encoded, intended)
         returned, response = storage.manifest(name)
         diagnostic = _created_container_diagnostic(storage, name, display,
@@ -1068,6 +1098,12 @@ def preview_seeded_world(body):
     level.dat + levelname.txt (1.0.25, both wrapped Xbox atoms in a
     WORLD... container like an import), with Minecraft expected to
     generate db/ on first load, is unproven on the live service."""
+    raise ToolError('Seeded-world upload is unavailable: its level.dat '
+                    'was an invented minimal template, not a real proven '
+                    'world, so 1.0.26 removed the send (nothing fake, '
+                    'generated or guessed). Browsing, copying a seed, '
+                    'applying a seed to a downloaded world, and importing '
+                    'a real .mcworld still work. Nothing was uploaded.')
     body = body or {}
     raw_seed = str(body.get('seed', '')).strip()
     try:
@@ -1104,6 +1140,8 @@ def send_seeded(confirmed):
     """Create the previewed seeded world as a NEW Xbox container.
     Sign-in + chosen game only; no download, no backup, and never a
     replace -- even when a world is downloaded."""
+    raise ToolError('Seeded-world upload is unavailable in 1.0.26: the '
+                    'template was invented, not real. Nothing was uploaded.')
     if confirmed is not True:
         raise ToolError('xbox_confirm_needed')
     require_connection()
@@ -1191,14 +1229,20 @@ def seeds_catalog():
             'Maps data in this build parsed to 0 maps: %s. '
             'Reinstall Wockcraft; if it happens again, report this '
             'exact message.' % path)
+    seeds = [e for e in entries if e.get('kind') != 'build']
+    builds = [e for e in entries if e.get('kind') == 'build']
     return {'entries': entries, 'maps': maps,
-            'guidance': 'Standalone: 72 hand-picked maps (59 seeds + 13 custom builds), pick any with no download. Custom Builds link to creator pages, not rehosted. '
-                        'Real sourced Bedrock seeds; each picture is that '
-                        'seed\'s real biome map around spawn, rendered '
-                        'with cubiomes, not screenshots. '
-                        'Add seeded world to Xbox creates a fresh world '
-                        'from a seed [experimental], gated only on '
-                        'sign-in + Minecraft.'}
+            'guidance': 'Standalone: %d maps (%d sourced seeds + %d custom '
+                        'builds), pick any with no download. Custom Builds '
+                        'link to creator pages (screenshots live there; none '
+                        'bundled or hotlinked), not rehosted. Seed pictures '
+                        'are computed biome renders (cubiomes Java 1.21.11 '
+                        'generator, decorative shading; Bedrock can differ '
+                        'in detail), not screenshots. Highlights are the '
+                        'source pages\' claims, not verified in game. '
+                        'Seeded-world upload is unavailable until a real '
+                        'proven template exists.'
+                        % (len(entries), len(seeds), len(builds))}
 
 def rescue(body):
     if False:
@@ -1325,7 +1369,7 @@ def list_packs():
     try:
         return {'packs': moblab.list_attached_packs(files),
                 'warning': 'Removing a pack can make its blocks, items, '
-                           'entities or skins go missing in this world.'}
+                           'entities go missing in this world.'}
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
 

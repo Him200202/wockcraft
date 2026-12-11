@@ -5856,7 +5856,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.40. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.40</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.41. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.41</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6107,7 +6107,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.40</span></span>
+      <span class="foot-actions"><span id="version">v1.0.41</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6594,7 +6594,7 @@ $('applyCustomSeed').onclick=()=>{const v=customSeedValue();if(!v)return;
 // Pack attach (Import tab)
 async function attachChosenPack(){const f=$('packFile').files[0];if(!f)return false;
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
- const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),experimental_ack:true});
+ const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),pack_name:f.name,experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
  packAttachedKey=packFileKey();readyToSend('Pack attach');showState(j.state);return true}
 $('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{if(!$('packFile').files[0]){showToast('Choose a pack file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}

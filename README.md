@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.40 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.41 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -815,3 +815,8 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - A chosen pack file is never silently skipped at Send when another files send is pending; it chains onto the pending files. Full .mcaddon attach counts both behavior and resource halves.
 - Pack history is backfilled at send time from bound packs' own manifests for downloaded/imported/restored worlds.
 - Clean Send back: short pack summary and file-proven usage note (craft / Creative category / /give example), missing-half warnings, full diagnostic collapsed behind Details, proper Send to Xbox spacing. Survival does not auto-give addon items.
+
+## 1.0.41 additions
+
+- "Pack manifest.json is not valid JSON" at Send: that message only came from parsing the uploaded archive (in-world manifests were already unwrapped and skipped on failure), and Professor's exact Arsenal file is strict-valid, so the live chosen file or a stray inner manifest was the trigger -- not proven which. Creator JSON Minecraft tolerates (comments, trailing commas, BOM/UTF-16, raw control characters) now parses and is normalised to strict JSON with the repair reported; a pack's inner manifest.json (e.g. dialogue/) is its file, not a second pack; genuinely broken JSON names the chosen file, the manifest inside it, and the line.
+- History/diagnostic parsing never blocks a valid attach or send: unreadable pack history is preserved untouched with a warning (superseding the 1.0.38 refusal), and send-time backfill is best-effort.

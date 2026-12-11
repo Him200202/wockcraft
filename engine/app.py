@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.40'
+VERSION = '1.0.41'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1290,8 +1290,8 @@ def send_import(confirmed):
         files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
     try:
         files = moblab.ensure_pack_histories(files)  # 1.0.40, see moblab
-    except minecraft.MinecraftError as e:
-        raise ToolError(str(e))
+    except Exception as e:   # 1.0.41: history backfill never blocks a send
+        log('pack history backfill skipped: %s' % e)
     replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
     is_import = bool(SESSION.get('pending_import')
                      or files is SESSION.get('import_files'))
@@ -1566,7 +1566,8 @@ def preview_moblab(body):
         new_files, changes = moblab.apply_mob_preset(
             files, body.get('preset', ''), pack_data=pack_data,
             boss_health=body.get('boss_health', 1000),
-            boss_damage=body.get('boss_damage', 25))
+            boss_damage=body.get('boss_damage', 25),
+            pack_name=str(body.get('pack_name') or '')[:200] or None)
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     if chained:

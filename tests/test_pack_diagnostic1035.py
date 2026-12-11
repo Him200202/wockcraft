@@ -44,7 +44,7 @@ class Tests(unittest.TestCase):
                               for n, v in encoded.items()]}
         d = app._pack_send_diagnostic(wrapped, encoded, names, returned)
         self.assertIn('2 of 2 pack atoms', d['text'])
-        self.assertIn('history world_behavior_pack_history.json', d['text'])  # 1.0.40: written + read back
+        self.assertIn('history world_behavior_pack_history.json', d['text'])  # 1.0.41: written + read back
         self.assertTrue(all(x['inCloudManifest'] for x in d['packAtoms']))
         self.assertIn(key, [x['path'] for x in d['packAtoms']])
         self.assertEqual(len(d['packs']), 1)
@@ -59,7 +59,7 @@ class Tests(unittest.TestCase):
                   'CLOUD_TIMESTAMP','CLOUD_WORLD_SAVE'):
             self.assertEqual(app.logical_name_for_atom(app.embedded_atom_name(n)), n)
         self.assertIn('packDiagnostic', HTML); self.assertIn('inCloudManifest', HTML)
-        self.assertEqual(app.VERSION, '1.0.40'); self.assertIn('v1.0.40', HTML)
+        self.assertEqual(app.VERSION, '1.0.41'); self.assertIn('v1.0.41', HTML)
         self.assertIn('## 1.0.35 additions', (ROOT/'README.md').read_text())
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
 

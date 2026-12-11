@@ -49,7 +49,70 @@ def _unsafe_pack_path(name):
             or ':' in name.split('/')[0]
             or any(ord(c) < 32 for c in name))
 
-def _collect_archives(data, depth, budget):
+
+def _bedrock_json(data):
+    """(object, repaired) for creator JSON. 1.0.41: Bedrock's own
+    parser tolerates // and /* */ comments in pack JSON (vanilla
+    files carry them), and creators ship manifests with trailing
+    commas, UTF-8/UTF-16 BOMs and raw control characters in strings
+    that Minecraft accepts but strict json.loads refused -- with a
+    bare "manifest.json is not valid JSON" at Send. Strict parse is
+    tried first and untouched when it passes; only then are comments
+    and trailing commas (outside strings, positions preserved so
+    error line/column stay real) blanked. Nothing else is repaired:
+    single quotes, unquoted keys and truncated files still fail."""
+    data = bytes(data or b'')
+    encoding, repaired = 'utf-8-sig', False
+    if data.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+        encoding, repaired = 'utf-32', True
+    elif data.startswith((b'\xff\xfe', b'\xfe\xff')):
+        encoding, repaired = 'utf-16', True
+    elif data[:2] in (b'{\x00', b'[\x00'):
+        encoding, repaired = 'utf-16-le', True
+    elif data[:2] in (b'\x00{', b'\x00['):
+        encoding, repaired = 'utf-16-be', True
+    elif data.startswith(b'\xef\xbb\xbf'):
+        repaired = True
+    text = data.decode(encoding)
+    try:
+        return json.loads(text), repaired
+    except Exception:
+        pass
+    out, i, n, in_str = list(text), 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            if c == '\\': i += 2; continue
+            if c == '"': in_str = False
+            i += 1; continue
+        if c == '"': in_str = True; i += 1; continue
+        if text.startswith('//', i):
+            while i < n and text[i] not in '\r\n':
+                out[i] = ' '; i += 1
+            continue
+        if text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            end = n if end < 0 else end + 2
+            for j in range(i, end):
+                if out[j] not in '\r\n': out[j] = ' '
+            i = end; continue
+        i += 1
+    text, i, in_str = ''.join(out), 0, False
+    out = list(text)
+    while i < n:
+        c = text[i]
+        if in_str:
+            if c == '\\': i += 2; continue
+            if c == '"': in_str = False
+        elif c == '"': in_str = True
+        elif c == ',':
+            j = i + 1
+            while j < n and text[j] in ' \t\r\n': j += 1
+            if j < n and text[j] in ']}': out[i] = ' '
+        i += 1
+    return json.loads(''.join(out), strict=False), True
+
+def _collect_archives(data, depth, budget, label=None):
     """Zip bytes -> list of ({path: bytes}, repairs), one per (nested)
     archive. Nested .mcpack/.mcaddon/.zip outside a claimed pack
     folder are opened; an archive inside a pack stays that pack's file.
@@ -119,26 +182,35 @@ def _collect_archives(data, depth, budget):
                         % (junk, '' if junk == 1 else 's')))
     prefixes = [n[:-len('manifest.json')] for n in raw
                 if n == 'manifest.json' or n.endswith('/manifest.json')]
-    out, nested = [(raw, repairs)], []
+    out, nested = [(raw, repairs, label)], []
     for name in list(raw):
         if name.lower().endswith(('.mcpack', '.mcaddon', '.zip')) \
                 and not any(name.startswith(px) for px in prefixes):
-            nested.append(raw.pop(name))
-    for blob in nested:
-        out.extend(_collect_archives(blob, depth + 1, budget))
+            nested.append((name, raw.pop(name)))
+    for name, blob in nested:
+        out.extend(_collect_archives(
+            blob, depth + 1, budget,
+            '%s > %s' % (label, name) if label else name))
     return out
 
-def _packs_in(raw, repairs=()):
+def _packs_in(raw, repairs=(), source=None):
     manifests = [n for n in raw if n == 'manifest.json' or n.endswith('/manifest.json')]
     packs = []
-    for mpath in sorted(manifests):
+    # 1.0.41: shallowest root first, so a pack's own inner
+    # manifest.json (e.g. dialogue/manifest.json, which sorts before
+    # manifest.json) is that pack's file, never a second "pack".
+    for mpath in sorted(manifests, key=lambda m: (m.count('/'), m)):
         prefix = mpath[:-len('manifest.json')]
         if any(prefix.startswith(p['_prefix']) and prefix != p['_prefix'] for p in packs):
             continue
         try:
-            manifest = json.loads(raw[mpath].decode('utf-8-sig'))
-        except Exception:
-            raise MinecraftError('Pack manifest.json is not valid JSON. Nothing was uploaded.')
+            manifest, manifest_repaired = _bedrock_json(raw[mpath])
+        except Exception as e:
+            detail = ('line %d column %d: %s' % (e.lineno, e.colno, e.msg)
+                      if isinstance(e, json.JSONDecodeError) else str(e))
+            raise MinecraftError(
+                '%s%s is not valid JSON (%s). Nothing was uploaded.'
+                % ((source + ': ') if source else '', mpath, detail))
         if not isinstance(manifest, dict):
             raise MinecraftError('Pack manifest.json is not an object. Nothing was uploaded.')
         header = manifest.get('header') or {}
@@ -179,6 +251,14 @@ def _packs_in(raw, repairs=()):
                  if n.startswith(prefix) and n != prefix}
         if 'manifest.json' not in files:
             raise MinecraftError('Pack layout not recognised. Nothing was uploaded.')
+        pack_repairs = []
+        if manifest_repaired:
+            # Sent as strict UTF-8 JSON, same data, so Xbox never has
+            # to tolerate what the creator shipped.
+            files['manifest.json'] = json.dumps(
+                manifest, indent=2, ensure_ascii=False).encode()
+            pack_repairs.append('%s comments/trailing commas/encoding '
+                                'normalised to strict JSON' % mpath)
         deps = [d for d in (manifest.get('dependencies') or [])
                 if isinstance(d, dict)]
         mev = header.get('min_engine_version')
@@ -191,7 +271,7 @@ def _packs_in(raw, repairs=()):
                       'dependencies': deps,
                       'min_engine_version': mev if isinstance(mev, list) else None,
                       'module_types': sorted(str(t) for t in types),
-                      'repairs': [], '_prefix': prefix})
+                      'repairs': pack_repairs, '_prefix': prefix})
     for path, text in repairs:
         # A repair with a path goes to the pack that owns that path
         # (longest matching folder); archive-wide repairs are
@@ -204,15 +284,15 @@ def _packs_in(raw, repairs=()):
         del p['_prefix']
     return packs
 
-def read_pack(data):
+def read_pack(data, source=None):
     """Parse .mcpack/.mcaddon/zip bytes -> validated behavior/resource
     packs, opening nested .mcpack/.mcaddon/.zip archives recursively.
     Skin packs are refused (they cannot change an Xbox profile skin)."""
     if len(data) > 200 * 1024 * 1024:
         raise MinecraftError('Pack file is over 200 MB. Nothing was uploaded.')
     packs, seen = [], set()
-    for raw, repairs in _collect_archives(bytes(data), 0, {'files': 0, 'bytes': 0}):
-        for pack in _packs_in(raw, repairs):
+    for raw, repairs, label in _collect_archives(bytes(data), 0, {'files': 0, 'bytes': 0}, source):
+        for pack in _packs_in(raw, repairs, label):
             if pack['uuid'] not in seen:   # same pack twice in one upload
                 seen.add(pack['uuid']); packs.append(pack)
     if not packs:
@@ -230,7 +310,7 @@ def _read_bindings(files, bind):
     if unwrapped is not None:
         data = unwrapped[1]
     try:
-        entries = json.loads(data.decode('utf-8-sig'))
+        entries = _bedrock_json(data)[0]
         if not isinstance(entries, list):
             raise ValueError
     except Exception:
@@ -294,7 +374,7 @@ def _read_history(files, fname):
     if unwrapped is not None:
         data = unwrapped[1]
     try:
-        obj = json.loads(data.decode('utf-8-sig'))
+        obj = _bedrock_json(data)[0]
         if not isinstance(obj, dict) or not isinstance(obj.get('packs'), list):
             raise ValueError
     except Exception:
@@ -330,10 +410,12 @@ def _upsert_history(histories, pack):
     a same-uuid entry out of the other file. Unknown entries and
     unknown fields survive verbatim; only the proven fields of this
     pack's own entry are set."""
+    if histories.get(pack['kind']) is False:
+        return   # unreadable history kept untouched, never a blocker
     uid = str(pack['uuid']).lower()
     entry = None
     for obj in histories.values():
-        if obj is None:
+        if not obj:
             continue
         for e in list(obj['packs']):
             if isinstance(e, dict) and str(e.get('uuid')).lower() == uid:
@@ -353,10 +435,23 @@ def _upsert_history(histories, pack):
         histories[pack['kind']] = {'packs': []}
     histories[pack['kind']]['packs'].append(ordered)
 
+def _histories_best_effort(files):
+    """(histories, unreadable names). 1.0.41: history is a proven
+    schema but not a proven Xbox requirement, so an unreadable one
+    is preserved untouched (False) and never blocks a valid pack
+    attach/send -- superseding the 1.0.38 refusal."""
+    histories, bad = {}, []
+    for kind, fname in _PACK_HISTORY.items():
+        try:
+            histories[kind] = _read_history(files, fname)
+        except Exception:
+            histories[kind] = False; bad.append(fname)
+    return histories, bad
+
 def _write_histories(files, histories):
     for kind, obj in histories.items():
         fname = _PACK_HISTORY[kind]
-        if obj is None:
+        if not obj:
             continue
         if obj['packs']:
             files[fname] = json.dumps(obj, indent=2).encode()
@@ -421,7 +516,7 @@ def pack_version_report(files):
         if unwrapped is not None:
             data = unwrapped[1]
         try:
-            manifest = json.loads(data.decode('utf-8-sig'))
+            manifest = _bedrock_json(data)[0]
             header = manifest.get('header') or {}
         except Exception:
             notes.append('Version check: %s is not readable JSON.' % fname)
@@ -450,9 +545,9 @@ def attach_packs(world_files, packs, creator_notes=True):
     files = dict(world_files)
     bindings = {bind: _read_bindings(files, bind)
                 for _k, bind, _f in _PACK_BINDINGS}
-    # 1.0.38: both histories read (and refused if unreadable) before
-    # anything changes, so attach never leaves one stale.
-    histories = {k: _read_history(files, f) for k, f in _PACK_HISTORY.items()}
+    # Both histories read before anything changes; unreadable ones
+    # are preserved untouched (1.0.41), never a blocker.
+    histories, bad_histories = _histories_best_effort(files)
     base_version = _world_base_version(files)
     existing_ids = {str(e['pack_id']) for es in bindings.values() for e in es
                     if isinstance(e, dict) and e.get('pack_id')}
@@ -552,6 +647,10 @@ def attach_packs(world_files, packs, creator_notes=True):
         if entries or bind in files:
             files[bind] = json.dumps(entries, indent=2).encode()
     _write_histories(files, histories)
+    for fname in bad_histories:
+        changes.append('WARNING: %s in this world is not readable pack-'
+                       'history JSON, so it was left exactly as it was; '
+                       'the pack itself still attaches.' % fname)
     changes.append('Pack history written beside the bindings (proven '
                    'exported-world schema); not proven Xbox requires it, '
                    'so this is not claimed as a fix.')
@@ -573,14 +672,16 @@ def _visible_packs(files):
     """Bound, visible packs parsed from their own in-world manifests."""
     bound={}
     for kind,bind,_f in _PACK_BINDINGS:
-        for e in _read_bindings(files,bind):
+        try: entries=_read_bindings(files,bind)
+        except Exception: continue   # diagnostic/history never block a send
+        for e in entries:
             if isinstance(e,dict) and e.get('pack_id'): bound[str(e['pack_id']).lower()]=kind
     out=[]
     for fname,data in sorted(files.items()):
         parts=fname.split('/')
         if len(parts)!=3 or parts[0] not in ('behavior_packs','resource_packs') or parts[2]!='manifest.json': continue
         unwrapped=minecraft.unwrap_xbox_atom(data); raw=unwrapped[1] if unwrapped else data
-        try: manifest=json.loads(raw.decode('utf-8-sig'))
+        try: manifest=_bedrock_json(raw)[0]
         except Exception: continue
         h=manifest.get('header') or {}; uid=str(h.get('uuid') or '')
         if uid.lower() not in bound: continue
@@ -605,7 +706,7 @@ def ensure_pack_histories(files):
     """
     packs=[p for p in _visible_packs(files) if isinstance(p['version'],list) and len(p['version'])==3]
     if not packs: return files
-    files=dict(files); histories={k:_read_history(files,f) for k,f in _PACK_HISTORY.items()}
+    files=dict(files); histories,_bad=_histories_best_effort(files)
     for pack in packs: _upsert_history(histories,pack)
     _write_histories(files,histories); return files
 
@@ -614,7 +715,8 @@ def pack_usage_notes(files):
     packs=_visible_packs(files); ids={p['uuid'] for p in packs}
     # Bound ids count even if a folder is opaque/missing.
     for _k,bind,_f in _PACK_BINDINGS:
-        ids|={str(e['pack_id']).lower() for e in _read_bindings(files,bind) if isinstance(e,dict) and e.get('pack_id')}
+        try: ids|={str(e['pack_id']).lower() for e in _read_bindings(files,bind) if isinstance(e,dict) and e.get('pack_id')}
+        except Exception: pass
     notes=[]; warnings=[]
     for pack in packs:
         for dep in pack['dependencies']:
@@ -624,7 +726,7 @@ def pack_usage_notes(files):
         items=[]; cats=set(); tags=set(); recipes=0
         for name,data in sorted(pack['files'].items()):
             if not name.endswith('.json'): continue
-            try: obj=json.loads(data.decode('utf-8-sig'))
+            try: obj=_bedrock_json(data)[0]
             except Exception: continue
             if name.startswith('items/'):
                 d=((obj.get('minecraft:item') or {}).get('description') or {})
@@ -795,7 +897,7 @@ def attach_custom_disc(world_files, slot, data):
 
 MOB_PRESETS = ('buffed_boss', 'passive_mobs', 'no_hostile_spawns', 'custom_pack', 'skin_pack')
 
-def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss_damage=25):
+def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss_damage=25, pack_name=None):
     """Returns (new_files, changes). Level.dat edits + optional pack attach.
     Caller must have a backup; send still requires Send to Xbox confirmation."""
     if preset not in MOB_PRESETS:
@@ -819,7 +921,7 @@ def apply_mob_preset(world_files, preset, pack_data=None, boss_health=1000, boss
     elif preset == 'custom_pack':
         if not pack_data:
             raise MinecraftError('Choose a .mcpack/.mcaddon file first. Nothing was uploaded.')
-        files, c = attach_packs(files, read_pack(pack_data))
+        files, c = attach_packs(files, read_pack(pack_data, pack_name))
         changes += c
     elif preset == 'skin_pack':
         raise MinecraftError(SKIN_REFUSAL)
@@ -947,7 +1049,7 @@ def _pack_folder_names(files):
             if unwrapped is not None:
                 data = unwrapped[1]
             try:
-                header = (json.loads(data.decode('utf-8-sig')).get('header') or {})
+                header = (_bedrock_json(data)[0].get('header') or {})
                 out[str(header.get('uuid'))] = ('/'.join(parts[:2]) + '/',
                                                 str(header.get('name') or parts[1]))
             except Exception:
@@ -996,7 +1098,10 @@ def remove_pack(files, kind, pack_id):
             if not (isinstance(e, dict) and str(e.get('pack_id')) == str(pack_id))]
     if len(kept) == len(entries):
         raise MinecraftError('That pack is not attached to this world. Nothing was changed.')
-    history = _read_history(files, _PACK_HISTORY[kind])  # refuse unreadable
+    try:
+        history = _read_history(files, _PACK_HISTORY[kind])
+    except Exception:
+        history = None   # unreadable: left untouched, removal still works
     new = dict(files)
     new[bind] = json.dumps(kept, indent=2).encode()
     if history is not None:

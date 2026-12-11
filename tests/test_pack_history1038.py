@@ -78,13 +78,13 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual((e['name'], e['version'], e['can_be_redownloaded'], e['kept']),
                          ('Guns', [2,0,2], False, 'yes'))
 
-    def test_unparseable_refused_nothing_changed(self):
+    def test_unparseable_history_never_blocks(self):
+        # 1.0.41 supersedes the 1.0.38 refusal: preserved untouched
         for bad in (b'{nope', b'[]', b'{"packs": {}}'):
-            w = world(extra={BH: bad}); before = dict(w)
-            with self.assertRaises(minecraft.MinecraftError) as cm:
-                moblab.attach_packs(w, moblab.read_pack(pack()))
-            self.assertIn('refusing to overwrite', str(cm.exception))
-            self.assertEqual(w, before)
+            w = world(extra={BH: bad})
+            files, c = moblab.attach_packs(w, moblab.read_pack(pack()))
+            self.assertEqual(files[BH], bad)
+            self.assertTrue(any('left exactly as it was' in x for x in c))
 
     def test_removal_and_empty_deleted(self):
         files, _ = moblab.attach_packs(world(), moblab.read_pack(pack()))
@@ -97,9 +97,9 @@ class HistoryTests(unittest.TestCase):
         files[BH] = json.dumps(keep).encode()
         new, _ = moblab.remove_pack(files, 'behavior', BP)
         self.assertEqual([e['uuid'] for e in hist(new)['packs']], [RP])
-        files[BH] = b'{bad'
-        with self.assertRaises(minecraft.MinecraftError):
-            moblab.remove_pack(files, 'behavior', BP)
+        files[BH] = b'{bad'   # 1.0.41: untouched, removal still works
+        new, _ = moblab.remove_pack(files, 'behavior', BP)
+        self.assertEqual(new[BH], b'{bad')
 
     def test_custom_painting_goes_through_history(self):
         png = (b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR'
@@ -223,12 +223,12 @@ class BackupTests(unittest.TestCase):
         self.assertIn('nothing was uploaded', plain)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.40'); self.assertIn('v1.0.40', HTML)
+        self.assertEqual(app.VERSION, '1.0.41'); self.assertIn('v1.0.41', HTML)
         self.assertIn('## 1.0.38 additions', (ROOT / 'README.md').read_text())
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.40', (ROOT / p).read_text())
+            self.assertIn('1.0.41', (ROOT / p).read_text())
 
 if __name__ == '__main__':
     unittest.main()

@@ -21,12 +21,12 @@ class T(unittest.TestCase):
  def test_ui_never_overwrites_files(self):
   self.assertIn("pendingKind!=='files'&&(hasUnsavedEdits()||!pendingSendLabel)",HTML)
   self.assertIn('async function attachChosenPack()',HTML)
-  self.assertIn("packFileKey()!==packAttachedKey",HTML)  # 1.0.40: chosen pack chains, never skipped
+  self.assertIn("packFileKey()!==packAttachedKey",HTML)  # 1.0.41: chosen pack chains, never skipped
   self.assertIn('pendingKind=s.pendingKind||null',HTML)
  def test_plain_nothing_changed(self):
   m=app.plain_error(ToolError('No local changes to upload'))
   self.assertIn('Nothing changed',m); self.assertNotIn('Xbox cloud step failed',m)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.40'); self.assertIn('v1.0.40',HTML)
+  self.assertEqual(app.VERSION,'1.0.41'); self.assertIn('v1.0.41',HTML)
   self.assertIn('## 1.0.32 additions',(ROOT/'README.md').read_text())
 if __name__=='__main__': unittest.main()

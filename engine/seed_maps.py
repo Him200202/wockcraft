@@ -119,20 +119,11 @@ def enrich(entries):
         e["features"] = features_of(e.get("highlights"))[:4]
         if not e.get("name"):
             e["name"] = "Seed " + str(e.get("seed") or "unnamed in source")
-        if e.get("kind") == "build":
-            # 1.0.23 Custom Builds: creator .mcworld maps, no seed
-            # render and no publisher screenshot -- clean themed
-            # CSS card in the UI, link to the creator page.
-            e["image"] = None
-            e["imageKind"] = "no image (creator page has screenshots)"
-            e["id"] = "build-" + hashlib.sha1(
-                e["downloadUrl"].encode()).hexdigest()[:12]
-        else:
-            e["kind"] = "seed"
-            e["image"] = "/art/maps/" + image_name(e["seed"])
-            e["imageKind"] = "computed biome render"
-            e["id"] = e["seed"]
-            e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
+        e["kind"] = "seed"
+        e["image"] = "/art/maps/" + image_name(e["seed"])
+        e["imageKind"] = "computed biome render"
+        e["id"] = e["seed"]
+        e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
     return entries
 
 
@@ -148,20 +139,15 @@ def parse_seeds(text):
                 maps.append({"name": m.group(1), "url": m.group(2),
                              "detail": m.group(3)})
             continue
-        if category and not category.startswith("Sources"):
+        # 1.0.28: menu is image cards only.  Custom builds have no
+        # picture Wockcraft may show, so that section never parses
+        # into the menu (Map sites links in the UI instead).
+        if category and not category.startswith("Sources") \
+                and category != "Custom Builds":
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             # 1.0.22: Name | Seed | Version | Why it's cool | Source
             # (legacy 4-cell rows without a name still parse)
-            if (category == "Custom Builds" and len(cells) == 6
-                    and cells[5].startswith("https://")):
-                entries.append({"name": cells[0], "creator": cells[1],
-                                "version": cells[2],
-                                "highlights": cells[3],
-                                "source": cells[4],
-                                "downloadUrl": cells[5],
-                                "sourceUrl": cells[5], "seed": "",
-                                "kind": "build", "category": category})
-            elif len(cells) == 5 and re.fullmatch(r"`-?\d+`", cells[1]):
+            if len(cells) == 5 and re.fullmatch(r"`-?\d+`", cells[1]):
                 entries.append({"name": cells[0],
                                 "seed": cells[1].strip("`"),
                                 "version": cells[2],

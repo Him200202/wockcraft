@@ -4,13 +4,15 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 
 1.0.22: curated down from 132 to the cool ones only — no filler, no ton of extra seeds. Every map here earned its spot and has a proper name.
 
-1.0.23: added Weird (crazy/glitched seeds) and Custom Builds (creator .mcworld maps — download from the creator page, then Worlds → Import; Wockcraft does not rehost files). No serious Bedrock Shrek house was found; the Shrek pick is a meme swamp, labelled as such.
+1.0.23: added Weird (crazy/glitched seeds).
 
-**Total: 79 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 20.
+**Total: 59 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13. Every map in the menu has a picture.
 
-1.0.26: three MinecraftMaps Bedrock builds added, link-only (creators retain all rights; personal non-commercial use, no redistribution without creator permission — no screenshots bundled or hotlinked, screenshots live on their pages). MinecraftMaps is mostly Java; only listings labelled Bedrock Edition/.mcworld were added. Seed highlights are source-page claims, not verified in game.
+1.0.26: MinecraftMaps checked (creators retain all rights; personal non-commercial use, no redistribution without creator permission — no screenshots bundled or hotlinked, screenshots live on their pages). MinecraftMaps is mostly Java; only download listings labelled Bedrock Edition/.mcworld. Seed highlights are source-page claims, not verified in game.
 
-1.0.27: CurseForge checked. The plain Minecraft worlds search page is the Java section; Bedrock maps live under /minecraft-bedrock/maps. Four verified Bedrock maps added link-only. No thumbnails: the official 3rd-party API needs an Overwolf-reviewed, non-transferable API key that must not be disclosed, forbids saving/caching API data and competing products, and grants no express thumbnail licence; Wockcraft has no approved key or written licence, so nothing was scraped, bundled or hotlinked. Highlights below are creator-page claims, not verified in game.
+1.0.27: CurseForge checked. The plain Minecraft worlds search page is the Java section; Bedrock maps live under /minecraft-bedrock/maps. No thumbnails: the official 3rd-party API needs an Overwolf-reviewed, non-transferable API key that must not be disclosed, forbids saving/caching API data and competing products, and grants no express thumbnail licence; Wockcraft has no approved key or written licence, so nothing was scraped, bundled or hotlinked.
+
+1.0.28: imageless Custom Build cards removed from the menu (Professor: no point adding maps with no images). The menu is image cards only — 59 seeds, each with its computed biome render. A clean Map sites links section stays at the bottom of the tab with the sites Professor gave, because the images are visible on those sites; download a Bedrock .mcworld there, then Worlds → Import.
 
 ## Spawn starts (11)
 
@@ -98,33 +100,6 @@ Crazy/glitched generation. Version risk: several sources state no version (Beebo
 | The Igloo Stronghold | `331476055` | PS4/Xbox console list; no version stated | An igloo basement connects to a stronghold, separated by only one shared wall. | Beebom — PS4 and Xbox |
 | The Igloo With No Secrets | `-7579317736739329164` | Minecraft 1.21 Bedrock | An igloo atop a hollow hill, leaving the path to its normally hidden basement fully visible. | Pro Game Guides |
 
-## Custom Builds (20)
-
-Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download from the creator page, then Worlds → Import as a new world. Old-version and huge-file caveats are in the version column. Fan recreations belong to their creators; credit kept.
-
-| Name | Creator | Version / format | Why it's cool | Source | Download page |
-|---|---|---|---|---|---|
-| Shrek's Swamp Meme | SoapSoapSoap | Bedrock .mcworld, 60% complete, joke map | A deliberately silly mangrove-swamp meme with Shrek, his toilet, onions and sign easter eggs — no serious Bedrock Shrek house exists. | Planet Minecraft | https://www.planetminecraft.com/project/shrek-s-swamp-without-shrek-s-house/ |
-| Bikini Bottom | Creator on page | .mcworld v1.5, 3.01 MB | SpongeBob's pineapple, Patrick's rock, Squidward's home, Sandy's treedome, Krusty Krab and Chum Bucket with interiors. | MCPEDL | https://mcpedl.com/bikini-bottom-of-spongebob-squarepants-by-jstcreations/ |
-| Springfield Simpsons Town | Creator on page | .mcworld, supported 1.17 (old) | The Simpsons house, Moe's, Kwik-E-Mart and Krusty Burger in one roleplay-ready Springfield. | MCPEDL | https://mcpedl.com/springfield-the-simpsons-map-1/ |
-| Hogwarts and Surrounding Areas | Creator on page | Bedrock .mcworld, Version 5 | Hogwarts-area locations with usable wands and spells, plus flyable thestrals and Buckbeak. | MCPEDL | https://mcpedl.com/hogwarts-and-the-surrounding-areas-version-5/ |
-| RMS Titanic Triple Scale | Rilhon and Dooku200 | Bedrock .mcworld via page link | A triple-scale Titanic, 807 blocks long and 89 wide, built from deck plans and named references. | Planet Minecraft | https://www.planetminecraft.com/project/rms-titanic-3-1-scale-6059763/ |
-| Lunar's Backrooms | Creator on page | .mcworld V4.1, 57.97 MB | Around 50-plus Backrooms levels with 15 endings to collect and addons attached to the world. | MCPEDL | https://mcpedl.com/lunars-backrooms/ |
-| Squid Game All Games | EL SANDO | .mcworld, 1.7 MB | All six first-season games in an island complex with staircase room, 456 bunk beds and giant piggy bank. | MCPEDL | https://mcpedl.com/squid-game-all-games-in-one-map-add-on-el-sando/ |
-| Immersion New York | Outfitsoft | Bedrock .mcworld, hundreds of MB | Big-scale New York with Chinatown, Empire State Building, Brooklyn and a reworked Statue of Liberty. | MCPEDL | https://mcpedl.com/immersion-new-york/ |
-| Disneyland Resort | Creator on page | .mcworld, supported 1.16-1.18 (old) | Claims the Anaheim resort at 1:1 — Disneyland Park, DCA and Downtown Disney with attractions and interiors. | MCPEDL | https://mcpedl.com/disneyland-resort-minecraft/ |
-| FNaF The New Layout | Creator on page | .mcworld, Bedrock v1.21.90+, resource-heavy | A reimagined FNaF 1 pizzeria for exploration and roleplay, fully customizable, with a hidden Safe Room. | CurseForge Bedrock | https://www.curseforge.com/minecraft-bedrock/maps/fnaf-the-new-layout |
-| Avengers Tower | StarkyOficial | Bedrock .mcworld, 100% complete | An Avengers Tower built in Survival during Twitch streams. | Planet Minecraft | https://www.planetminecraft.com/project/avengers-tower-starky-version/ |
-| Modern Mansion Woodland House | Arcstudios | Bedrock, 1.16-1.17 era (old, ad-link download) | A massive two-story forest-and-river mansion with detailed interior and an underground garage. | MCPEDL | https://mcpedl.com/modern-mansion-7-woodland-house-map-1/ |
-| Immersion Earth | Outfitsoft | Bedrock .mcworld v2.3.8, hundreds of MB | A medium-scale Earth recreating over 100 cities with landmarks, buildings, houses and denser roads. | MCPEDL | https://mcpedl.com/immersion-earth/ |
-| 30 Ways to Die 2 | YZBWDLT | Bedrock 1.18.30 or higher, .mcworld, CC-BY-SA-4.0 stated on page | 30+ rooms where dying is winning, plus Easter egg and time-limited levels, advancements, DIY levels and speedrun mode; uses experimental gameplay. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/49663-30-ways-to-die-2 |
-| The Last Fortress | Parsa_Sf | Bedrock Edition (version not stated on page) | Automated Red vs Blue team PvP: 10-life system, command-block resets, kit armory, fortress and naval ships; page credits third-party add-ons. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/51837-minecraft-bedrock-pvp-map-the-last-fortress |
-| Hospitals Echo: The Tombs Curse | Vojin_Production | Bedrock horror, 1.20.40 recommended on page | Horror map with two endings, loud noises and jumpscares, multiplayer support and experimental camera controls. | MinecraftMaps (personal use; screenshots on page) | https://www.minecraftmaps.com/52063-hospitals-echo-the-tombs-curse |
-| Lucky Skyblock V5 | INTOR | CurseForge Bedrock listing 26.60; base map plus separate dependency pack, Beta APIs required per creator | Five biome islands, a shop, spawners and lucky blocks; creator warns entering without the dependency pack corrupts the world, so attach it first. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/lucky-tree-skyblock |
-| OP Tool Smith + Mod | INTOR | CurseForge Bedrock listing 26.60; addon version needs Beta APIs per creator | A village-and-outpost survival world built around a tool smith whose final trade tier the creator describes as overpowered netherite gear; achievements claim is the creator's. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/op-tool-smith |
-| Biome Spiral Parkour | Sunbun123 | CurseForge Bedrock listing 26.62 | Parkour up a spiral tower from Plains to the End, with checkpoints, shortcuts, a timer and completion ranks; multiplayer friendly per creator. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/biome-spiral-parkour |
-| Little Land SMP | AgentCMinecraft | CurseForge Bedrock listing 26.70; large, creator recommends Xbox Series X/S or better | A downloadable copy of a Bedrock Realm built over about four years; creator warns it can lag on low-end devices. | CurseForge Bedrock (link-only; screenshots on page) | https://www.curseforge.com/minecraft-bedrock/maps/little-land-smp |
-
 
 ## Maps — seed-map tools
 
@@ -160,7 +135,7 @@ Seed lists (URLs copied verbatim from search results):
 - Game Rant — weirdest seeds: https://gamerant.com/minecraft-best-weirdest-seeds/
 - CraftMC — top seeds February 2025: https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025
 - Beebom — PS4 and Xbox seeds: https://beebom.com/best-minecraft-seeds-ps4-xbox-one/
-- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock, MinecraftMaps); files and screenshots are not rehosted. Browse MinecraftMaps: https://www.minecraftmaps.com/search — mostly Java, only download listings labelled Bedrock Edition/.mcworld. Browse CurseForge Bedrock maps: https://www.curseforge.com/minecraft-bedrock/search?class=maps&page=1&pageSize=20&sortBy=total+downloads — the plain /minecraft/ worlds section is Java.
+- Map sites (Professor's links; files and screenshots are not rehosted, images are visible on the sites): https://www.minecraftmaps.com and https://www.minecraftmaps.com/search — mostly Java, no Bedrock section found, only download listings labelled Bedrock Edition/.mcworld. https://www.curseforge.com/minecraft/search?class=worlds&page=2&pageSize=20&sortBy=relevancy — the plain /minecraft/ worlds section is Java; the Bedrock section is https://www.curseforge.com/minecraft-bedrock/search?class=maps&page=1&pageSize=20&sortBy=total+downloads
 
 Map tools and guides:
 

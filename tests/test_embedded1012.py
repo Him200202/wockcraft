@@ -233,9 +233,9 @@ class SendImportEmbeddedTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1012(self):
-        self.assertEqual(app.VERSION, '1.0.27')
+        self.assertEqual(app.VERSION, '1.0.28')
         html = (Path(__file__).resolve().parent.parent / 'ui/index.html').read_text()
-        self.assertIn('v1.0.27', html)
+        self.assertIn('v1.0.28', html)
 
 if __name__ == '__main__':
     unittest.main()

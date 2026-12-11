@@ -193,25 +193,18 @@ class HonestyTests(unittest.TestCase):
         self.assertNotIn('eligibleLikely', minecraft.achievement_status({}))
     def test_maps_and_ui(self):
         e = app.seeds_catalog()['entries']
-        self.assertEqual(len(e), 79)
-        builds = {x['name']: x for x in e if x['kind'] == 'build'}
-        self.assertEqual(len(builds), 20)
-        for n, url in (
-            ('30 Ways to Die 2', 'https://www.minecraftmaps.com/49663-30-ways-to-die-2'),
-            ('The Last Fortress', 'https://www.minecraftmaps.com/51837-minecraft-bedrock-pvp-map-the-last-fortress'),
-            ('Hospitals Echo: The Tombs Curse', 'https://www.minecraftmaps.com/52063-hospitals-echo-the-tombs-curse')):
-            self.assertEqual(builds[n]['downloadUrl'], url)
-            self.assertIsNone(builds[n]['image'])
+        self.assertEqual(len(e), 59)  # 1.0.28 image cards only
+        self.assertTrue(all(x['kind'] == 'seed' and x['image'] for x in e))
         for x in ('Crazy addons — guns, cars, mobs', "Skin packs don't work on Xbox",
                   'Not in level.dat', 'computed biome render', 'clearStaleEdits',
                   'inventoryStatus', 'https://www.minecraftmaps.com/search',
                   'only download listings labelled Bedrock Edition/.mcworld',
-                  'Seeded upload unavailable', 'data-count="seeds">79'):
+                  'Seeded upload unavailable', 'data-count="seeds">59'):
             self.assertIn(x, HTML)
         self.assertNotIn('minecraftmaps.com/images', HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.27'); self.assertIn('v1.0.27', HTML)
+        self.assertEqual(app.VERSION, '1.0.28'); self.assertIn('v1.0.28', HTML)
 
 if __name__ == '__main__':
     unittest.main()

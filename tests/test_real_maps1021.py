@@ -39,5 +39,5 @@ class RealMapTests(unittest.TestCase):
         self.assertTrue(all(x['source'] for x in e))
         self.assertGreater(sum(bool(x['sourceUrl']) for x in e),40)
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.27'); self.assertIn('v1.0.27',HTML)
+        self.assertEqual(app.VERSION,'1.0.28'); self.assertIn('v1.0.28',HTML)
 if __name__=='__main__': unittest.main()

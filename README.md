@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.27 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.28 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,24 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.28 additions
+
+- Imageless Custom Build cards removed from Seeds & Maps (Professor:
+  no point adding maps with no images). The menu is image cards only:
+  59 sourced seeds (Spawn starts 11, Structures 12, Biomes 13, Loot
+  10, Weird 13), each with its computed biome render; badge 59,
+  bundle check still exactly 59 map pictures. The Custom Builds
+  table, build-card UI/CSS and parser branch are gone, and the
+  parser skips a Custom Builds section outright so an imageless card
+  cannot come back. A clean Map sites links section stays at the
+  bottom of the tab with the sites Professor gave (MinecraftMaps,
+  MinecraftMaps search, his CurseForge worlds link) plus the Bedrock
+  notes (MinecraftMaps: no Bedrock section found, Bedrock
+  Edition/.mcworld listings only; CurseForge worlds is Java, Bedrock
+  maps linked separately), because the images are visible on those
+  sites; download a .mcworld there, then Worlds -> Import. Tests:
+  `tests/test_image_cards1028.py`.
 
 ## 1.0.27 additions
 

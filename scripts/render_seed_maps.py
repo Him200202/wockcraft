@@ -129,7 +129,7 @@ def render(seed):
 
 if __name__ == "__main__":
     entries, _ = parse_seeds((ROOT / "SEEDS.md").read_text(encoding="utf-8"))
-    seeds = [e["seed"] for e in entries if e.get("kind") != "build"]
+    seeds = [e["seed"] for e in entries]
     with Pool(4) as p:
         done = p.map(render, seeds)
     print("rendered %d real biome maps, %d bytes total"

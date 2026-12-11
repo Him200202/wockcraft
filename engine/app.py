@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.27'
+VERSION = '1.0.28'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1229,20 +1229,19 @@ def seeds_catalog():
             'Maps data in this build parsed to 0 maps: %s. '
             'Reinstall Wockcraft; if it happens again, report this '
             'exact message.' % path)
-    seeds = [e for e in entries if e.get('kind') != 'build']
-    builds = [e for e in entries if e.get('kind') == 'build']
     return {'entries': entries, 'maps': maps,
-            'guidance': 'Standalone: %d maps (%d sourced seeds + %d custom '
-                        'builds), pick any with no download. Custom Builds '
-                        'link to creator pages (screenshots live there; none '
-                        'bundled or hotlinked), not rehosted. Seed pictures '
-                        'are computed biome renders (cubiomes Java 1.21.11 '
-                        'generator, decorative shading; Bedrock can differ '
-                        'in detail), not screenshots. Highlights are the '
+            'guidance': 'Standalone: %d sourced seeds, pick any with no '
+                        'download. Every map has a picture: a computed '
+                        'biome render (cubiomes Java 1.21.11 generator, '
+                        'decorative shading; Bedrock can differ in '
+                        'detail), not screenshots. Highlights are the '
                         'source pages\' claims, not verified in game. '
+                        'Custom builds are not cards here (no picture '
+                        'Wockcraft may show); browse them on the sites '
+                        'in Map sites at the bottom, then import the .mcworld. '
                         'Seeded-world upload is unavailable until a real '
                         'proven template exists.'
-                        % (len(entries), len(seeds), len(builds))}
+                        % len(entries)}
 
 def rescue(body):
     if False:

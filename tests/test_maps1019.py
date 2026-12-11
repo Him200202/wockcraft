@@ -26,8 +26,8 @@ def level():
 class MapMenuTests(unittest.TestCase):
     def test_every_map_has_image_name_seed(self):
         j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 79)
-        seeds=[e for e in j["entries"] if e["kind"]=="seed"]
+        self.assertEqual(len(j["entries"]), 59)
+        seeds=j["entries"]
         self.assertEqual(len({e["seed"] for e in seeds}), len(seeds))
         for e in seeds:
             self.assertTrue(e["name"] and e["category"] and e["highlights"])
@@ -102,8 +102,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.27")
-        self.assertIn("v1.0.27", HTML)
+        self.assertEqual(app.VERSION, "1.0.28")
+        self.assertIn("v1.0.28", HTML)
 
 
 if __name__ == '__main__':

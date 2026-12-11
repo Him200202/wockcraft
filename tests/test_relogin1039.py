@@ -1,4 +1,4 @@
-"""1.0.39: no false relogin. Local/unknown errors show their exact
+"""1.0.40: no false relogin. Local/unknown errors show their exact
 cause, a verified pack send is adopted so the next pack can be added,
 and a dead broker pipe reconnects to the same account."""
 import base64, json, os, sys, tempfile, unittest, uuid
@@ -84,8 +84,8 @@ class Flow(unittest.TestCase):
 
 class Version(unittest.TestCase):
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.39'); self.assertIn('v1.0.39',HTML)
-  self.assertIn('## 1.0.39 additions',(ROOT/'README.md').read_text())
+  self.assertEqual(app.VERSION,'1.0.40'); self.assertIn('v1.0.40',HTML)
+  self.assertIn('## 1.0.40 additions',(ROOT/'README.md').read_text())
   for p in ('desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml'):
-   self.assertIn('1.0.39',(ROOT/p).read_text())
+   self.assertIn('1.0.40',(ROOT/p).read_text())
 if __name__=='__main__': unittest.main()

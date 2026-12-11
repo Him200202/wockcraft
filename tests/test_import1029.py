@@ -116,9 +116,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.39')
-        self.assertIn('v1.0.39', HTML)
-        self.assertIn('1.0.39', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
+        self.assertEqual(app.VERSION, '1.0.40')
+        self.assertIn('v1.0.40', HTML)
+        self.assertIn('1.0.40', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text())
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text())
 
 if __name__ == '__main__':

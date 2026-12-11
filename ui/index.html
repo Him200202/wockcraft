@@ -5739,6 +5739,16 @@ body{background:#000}
 .mob-thumb{display:block;aspect-ratio:16/9;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:rgb(255 255 255/.04);overflow:hidden}
 .mob-thumb img{width:100%;height:100%;object-fit:contain;display:block;padding:.4rem;box-sizing:border-box}
 
+
+/* 1.0.40: clean Send back — breathing room, short summary, Details */
+#sendCard .sgxb-status { margin: 0 0 1rem; line-height: 1.5; }
+#sendCard .send-actions { margin: 1rem 0 1.25rem; }
+#sendCard #done { margin: 0 0 1rem; line-height: 1.55; }
+#sendCard #done .send-line { display: block; margin: .35rem 0; }
+#sendCard #done .send-backup { color: var(--sg-text-2); font-size: var(--sg-text-small); word-break: break-all; }
+#packDetails { margin: 0 0 1.25rem; }
+#packDetails summary { cursor: pointer; padding: .5rem 0; }
+#packDetails pre { max-height: 240px; overflow: auto; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -5846,7 +5856,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.39. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.39</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.40. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.40</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6082,8 +6092,8 @@ body{background:#000}
 <p>Wockcraft checks that the cloud world hasn’t changed since your download, keeps a backup, replaces only the world you edited, then reads it back to check it.</p></section>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="panel"><p class="sgxb-status" id="sendStatus" role="status">Nothing sent yet.</p>
-<div class="row"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
-<p class="ok" id="done"></p><pre id="packDiagnostic" hidden style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
+<div class="row send-actions"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
+<p class="ok" id="done"></p><details id="packDetails" hidden><summary>Details</summary><p class="detail" id="packDetailText"></p><pre id="packDiagnostic"></pre></details>
 <div class="group" id="backupsGroup">
 <div class="section-head"><h2>Backups</h2><p>Need to go back after uploading? Restore a dated backup from here.</p><p id="backupNote"></p></div>
 <div class="row"><button class="btn" id="snapshot">Snapshot downloaded world</button><button class="btn" id="listBackups">List dated backups</button></div>
@@ -6097,7 +6107,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.39</span></span>
+      <span class="foot-actions"><span id="version">v1.0.40</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6161,7 +6171,8 @@ async function api(path,body){let r;
   $('error').textContent=msg;showToast(msg,'error');
   const err=new Error(msg);err._surfaced=true;throw err}
  $('error').textContent='';return j}
-let pendingSendLabel=null,pendingKind=null;
+let pendingSendLabel=null,pendingKind=null,packAttachedKey=null;
+function packFileKey(){const f=$('packFile').files[0];return f?f.name+'|'+f.size+'|'+f.lastModified:null}
 function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;pendingKind=s.pendingKind||null;$('updateInfo').textContent='Version '+s.version+(s.update&&s.update.latest?' · latest '+s.update.latest:'');
  const isNew=s.update&&s.update.latest&&s.update.latest!==s.version&&s.update.latest!==s.update.skip;
  $('updateBtn').classList.toggle('is-new',!!isNew);
@@ -6200,7 +6211,7 @@ function renderWorlds(worlds){
   if(w.settings)return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="/art/icon.png"><span class="world-meta"><span class="world-name-row"><span class="nm">SETTINGS</span><span class="mode-badge mode-unknown">Not a world</span></span><span class="detail">Minecraft options.txt, not a world. Read-only diagnostic: downloads it, shows skin-related key names only, values redacted. Nothing written.'+(fmtSize(w.sizeBytes)?' · '+esc(fmtSize(w.sizeBytes)):'')+(fmtWhen(w.cloudAt)?' · Cloud: '+esc(fmtWhen(w.cloudAt)):'')+'</span></span><button class="btn primary" data-settings-diagnostic="1">Download SETTINGS diagnostic</button></div>';
   return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button></div>'}).join('')
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
- document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}));
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});packAttachedKey=null;showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}));
  document.querySelectorAll('[data-settings-diagnostic]').forEach(b=>b.onclick=()=>runSettingsDiagnostic(b))}
 $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
  gamesAvailable=j.games.length>0;
@@ -6261,7 +6272,11 @@ async function sendToXbox(btn){
     previews/recompiles the current edits itself first. The server
     does the same if anything still slips through. */
  /* 1.0.32: a pending files send (addon/pack/import/structure) is NEVER overwritten by auto-recompiling form edits -- that turned Professor's addon into a no-change world edit ("No local changes to upload"). A chosen-but-unchecked pack attaches itself first. */
- if(worldLoaded&&pendingKind!=='files'&&$('packFile').files[0]){
+ /* 1.0.40: a chosen pack is NEVER silently skipped. The old
+    pendingKind!=='files' guard ignored it whenever any files send
+    was already pending; attach chains onto pending files server-side,
+    so attach unless this exact file was already attached. */
+ if(worldLoaded&&$('packFile').files[0]&&packFileKey()!==packAttachedKey){
   const ok=await runBusy(btn,'Attaching pack…',()=>attachChosenPack(),$('sendStatus'));if(!ok)return}
  if(worldLoaded&&pendingKind!=='files'&&(hasUnsavedEdits()||!pendingSendLabel)){
   const ok=await runBusy(btn,'Recompiling current edits…',()=>previewEdits(),$('sendStatus'));
@@ -6273,9 +6288,16 @@ async function sendToXbox(btn){
  /* 1.0.25: a created world also shows the post-create diagnostic --
     the exact container record Xbox lists (or that it is not listed),
     so an invisible import is diagnosable from this page. */
- $('done').textContent=[j.backup?('Backup kept at '+j.backup):(j.note||''),(j.diagnostic&&j.diagnostic.text)||''].filter(Boolean).join(' ');
- /* 1.0.35: every pack atom the read-back cloud manifest holds */
- const pa=(j.diagnostic&&j.diagnostic.packAtoms)||[];$('packDiagnostic').hidden=!pa.length;
+ /* 1.0.40: short summary up top, full diagnostic collapsed */
+ const d=j.diagnostic||{},lines=[];
+ if(d.summary)lines.push(d.summary);
+ (d.usageNotes||[]).forEach(x=>lines.push(x));
+ (d.warnings||[]).forEach(x=>lines.push(x));
+ if(!d.summary&&j.note)lines.push(j.note);
+ $('done').innerHTML=lines.map(x=>'<span class="send-line">'+esc(x)+'</span>').join('')
+  +(j.backup?'<span class="send-line send-backup">Backup: '+esc(j.backup)+'</span>':'');
+ const pa=d.packAtoms||[];$('packDetails').hidden=!(pa.length||d.text);
+ $('packDetailText').textContent=d.text||'';
  $('packDiagnostic').textContent=pa.map(x=>(x.inCloudManifest?'OK ':'MISSING ')+x.path+'  '+x.atom+'  '+x.bytes+' bytes').join('\n');showState(j.state)}
 $('send').onclick=e=>sendToXbox(e.currentTarget);
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
@@ -6574,7 +6596,7 @@ async function attachChosenPack(){const f=$('packFile').files[0];if(!f)return fa
  const buf=new Uint8Array(await f.arrayBuffer());let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));
  const j=await api('/api/moblab/preview',{preset:'custom_pack',pack_data:btoa(bin),experimental_ack:true});
  $('packAttachChanges').innerHTML=j.changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'<li>Ready on the Send back page below.</li>';
- readyToSend('Pack attach');showState(j.state);return true}
+ packAttachedKey=packFileKey();readyToSend('Pack attach');showState(j.state);return true}
 $('packPreview').onclick=()=>runBusy($('packPreview'),'Checking pack…',async()=>{if(!$('packFile').files[0]){showToast('Choose a pack file first.','error');return}if(!worldLoaded){showToast('File chosen. Download a world first, then attach it here.','error');return}
  await attachChosenPack()});
 

@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.39 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.40 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -808,3 +808,10 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   auto-recompiling form edits at Send (the "No local changes to
   upload" failure); a chosen-but-unchecked pack attaches itself
   first. Truly nothing changed now says so plainly.
+
+## 1.0.40 additions
+
+- Addon send proven in game by Professor (2026-12-10): Arsenal resource pack 231/231 read back and confirmed in Minecraft. That send had no behavior pack or history in its pending files, so no guns in survival.
+- A chosen pack file is never silently skipped at Send when another files send is pending; it chains onto the pending files. Full .mcaddon attach counts both behavior and resource halves.
+- Pack history is backfilled at send time from bound packs' own manifests for downloaded/imported/restored worlds.
+- Clean Send back: short pack summary and file-proven usage note (craft / Creative category / /give example), missing-half warnings, full diagnostic collapsed behind Details, proper Send to Xbox spacing. Survival does not auto-give addon items.

@@ -569,6 +569,84 @@ def attach_packs(world_files, packs, creator_notes=True):
     minecraft.validate_world_files(files)
     return files, changes
 
+def _visible_packs(files):
+    """Bound, visible packs parsed from their own in-world manifests."""
+    bound={}
+    for kind,bind,_f in _PACK_BINDINGS:
+        for e in _read_bindings(files,bind):
+            if isinstance(e,dict) and e.get('pack_id'): bound[str(e['pack_id']).lower()]=kind
+    out=[]
+    for fname,data in sorted(files.items()):
+        parts=fname.split('/')
+        if len(parts)!=3 or parts[0] not in ('behavior_packs','resource_packs') or parts[2]!='manifest.json': continue
+        unwrapped=minecraft.unwrap_xbox_atom(data); raw=unwrapped[1] if unwrapped else data
+        try: manifest=json.loads(raw.decode('utf-8-sig'))
+        except Exception: continue
+        h=manifest.get('header') or {}; uid=str(h.get('uuid') or '')
+        if uid.lower() not in bound: continue
+        folder='/'.join(parts[:2])+'/'
+        out.append({'kind':bound[uid.lower()],'name':str(h.get('name') or parts[1]),
+          'header_name':h.get('name') if isinstance(h.get('name'),str) else None,
+          'uuid':uid.lower(),'uuid_text':uid,'version':h.get('version'),
+          'dependencies':manifest.get('dependencies') or [],'folder':folder,
+          'files':{n[len(folder):]:(minecraft.unwrap_xbox_atom(d) or (None,d))[1]
+                   for n,d in files.items() if n.startswith(folder)}})
+    return out
+
+def ensure_pack_histories(files):
+    """1.0.40: backfill history for bound visible packs at send time.
+
+    Professor's proven 1.0.39 send read back 231/231 RP atoms but
+    "history absent": verified fingerprint equality proves history
+    was not in the pending files, so that send was not a fresh
+    attach_packs run (which always writes it). Worlds downloaded,
+    imported or restored with packs already inside now get history
+    from the packs' own manifests before encoding -- never invented.
+    """
+    packs=[p for p in _visible_packs(files) if isinstance(p['version'],list) and len(p['version'])==3]
+    if not packs: return files
+    files=dict(files); histories={k:_read_history(files,f) for k,f in _PACK_HISTORY.items()}
+    for pack in packs: _upsert_history(histories,pack)
+    _write_histories(files,histories); return files
+
+def pack_usage_notes(files):
+    """Short, file-proven where-is-it notes + missing-dependency warnings."""
+    packs=_visible_packs(files); ids={p['uuid'] for p in packs}
+    # Bound ids count even if a folder is opaque/missing.
+    for _k,bind,_f in _PACK_BINDINGS:
+        ids|={str(e['pack_id']).lower() for e in _read_bindings(files,bind) if isinstance(e,dict) and e.get('pack_id')}
+    notes=[]; warnings=[]
+    for pack in packs:
+        for dep in pack['dependencies']:
+            if isinstance(dep,dict) and dep.get('uuid') and str(dep['uuid']).lower() not in ids:
+                warnings.append('%s needs another pack (%s) that is not in this world — attach the full .mcaddon, not one half.'%(pack['name'],dep['uuid']))
+        if pack['kind']!='behavior': continue
+        items=[]; cats=set(); tags=set(); recipes=0
+        for name,data in sorted(pack['files'].items()):
+            if not name.endswith('.json'): continue
+            try: obj=json.loads(data.decode('utf-8-sig'))
+            except Exception: continue
+            if name.startswith('items/'):
+                d=((obj.get('minecraft:item') or {}).get('description') or {})
+                if d.get('identifier'): items.append(str(d['identifier']))
+                c=(d.get('menu_category') or {}).get('category')
+                if c and c!='none': cats.add(str(c))
+            elif name.startswith('recipes/'):
+                recipes+=1
+                for v in obj.values():
+                    if isinstance(v,dict): tags|={str(t) for t in v.get('tags') or []}
+        if not items: continue
+        note='%s: %d items'%(pack['name'],len(items))
+        if recipes: note+=', %d recipes (%s)'%(recipes,', '.join(sorted(tags)) or 'recipe tags not listed')
+        note+='. Survival does not put addon items in your inventory'
+        note+=' — craft them' if recipes else ''
+        if cats: note+='; in Creative look under '+', '.join(sorted(c.title() for c in cats))
+        note+='; with cheats: /give @s '+items[0]+'.'
+        notes.append(note)
+    if packs and not any(p['kind']=='behavior' for p in packs):
+        warnings.append('Resource pack only: textures/sounds, no items. Guns/items live in the behavior pack.')
+    return notes,warnings
+
 # ------------------------------------------- custom painting / disc music
 # 1.0.34. Paintings: Microsoft Learn, "Overwriting paintings"
 # (learn.microsoft.com/en-us/minecraft/creator/documents/

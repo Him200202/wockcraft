@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.39'
+VERSION = '1.0.40'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1218,7 +1218,22 @@ def _pack_send_diagnostic(files, encoded, sent_names, returned):
     if versions:
         text += ' ' + ' '.join(versions)
     log(text)
-    return {'text': text, 'packs': packs, 'packAtoms': atoms,
+    # 1.0.40: clean summary for the page; full text/list stay in Details.
+    ok = sum(x['inCloudManifest'] for x in pack_atoms)
+    names = []
+    for pack in packs:
+        label = pack.get('name') or pack.get('pack_id') or 'Pack'
+        if pack.get('files') is not None:
+            label += ' (%d files)' % pack['files']
+        names.append(label)
+    summary = ('Packs checked: %s — %d of %d files OK.'
+               % ('; '.join(names), ok, len(pack_atoms))) if packs else ''
+    try:
+        usage, warnings = moblab.pack_usage_notes(files)
+    except Exception:
+        usage, warnings = [], []
+    return {'text': text, 'summary': summary, 'usageNotes': usage,
+            'warnings': warnings, 'packs': packs, 'packAtoms': atoms,
             'historyFiles': history, 'bindings': bindings,
             'versionReport': versions}
 
@@ -1273,6 +1288,10 @@ def send_import(confirmed):
                             'refusing to guess-write it. Nothing was uploaded.')
     minecraft.validate_world_files(
         files, require_db=not any(EMBEDDED_RE.match(n) for n in files))
+    try:
+        files = moblab.ensure_pack_histories(files)  # 1.0.40, see moblab
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
     replacing = bool(SESSION.get('container') and SESSION.get('manifest'))
     is_import = bool(SESSION.get('pending_import')
                      or files is SESSION.get('import_files'))
@@ -1477,7 +1496,8 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
                                                    encoded)
         pack_diag = _pack_send_diagnostic(files, encoded, atom_names,
                                           verified)
-        diagnostic.update(packs=pack_diag['packs'],
+        diagnostic.update(packs=pack_diag['packs'], summary=pack_diag['summary'],
+                          usageNotes=pack_diag['usageNotes'], warnings=pack_diag['warnings'],
                           packAtoms=pack_diag['packAtoms'],
                           historyFiles=pack_diag['historyFiles'])
         diagnostic['text'] += ' ' + pack_diag['text']

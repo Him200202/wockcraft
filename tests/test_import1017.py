@@ -107,7 +107,7 @@ class StandaloneImportTests(unittest.TestCase):
         storage = app.SESSION["storage"]
         self.assertTrue(result["verified"])
         self.assertTrue(result["created"])
-        self.assertTrue(result["backup"])  # 1.0.39 local snapshot
+        self.assertTrue(result["backup"])  # 1.0.40 local snapshot
         self.assertEqual(len(storage.created), 1)
         container, manifest = storage.created[0]
         self.assertTrue(container["fileName"].endswith(",savedgame"))
@@ -186,7 +186,7 @@ class StandaloneImportTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.39")
+        self.assertEqual(app.VERSION, "1.0.40")
 
 
 if __name__ == "__main__":

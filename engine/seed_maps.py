@@ -83,6 +83,10 @@ SOURCE_URLS = {
     "9Minecraft": "https://www.9minecraft.net/11-rare-woodland-mansion-forest-village-seeds-for-minecraft-26-3-bedrock-edition/",
     "Dexerto": "https://www.dexerto.com/minecraft/best-minecraft-seeds-codes-1494121/",
     "Beebom": "https://beebom.com/best-minecraft-seeds/",
+    "Minecraft Wiki — Anomalous World Seeds": "https://minecraft.wiki/w/Anomalous_world_seeds",
+    "Game Rant": "https://gamerant.com/minecraft-best-weirdest-seeds/",
+    "CraftMC": "https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025",
+    "Beebom — PS4 and Xbox": "https://beebom.com/best-minecraft-seeds-ps4-xbox-one/",
 }
 
 def theme_of(highlights):
@@ -122,9 +126,20 @@ def enrich(entries):
             if seen[name] > 1:
                 name = "%s %d" % (name, seen[name])
             e["name"] = name
-        e["image"] = "/art/maps/" + image_name(e["seed"])
-        e["imageKind"] = "real biome map"
-        e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
+        if e.get("kind") == "build":
+            # 1.0.23 Custom Builds: creator .mcworld maps, no seed
+            # render and no publisher screenshot -- clean themed
+            # CSS card in the UI, link to the creator page.
+            e["image"] = None
+            e["imageKind"] = "themed card"
+            e["id"] = "build-" + hashlib.sha1(
+                e["downloadUrl"].encode()).hexdigest()[:12]
+        else:
+            e["kind"] = "seed"
+            e["image"] = "/art/maps/" + image_name(e["seed"])
+            e["imageKind"] = "real biome map"
+            e["id"] = e["seed"]
+            e["sourceUrl"] = SOURCE_URLS.get(e.get("source"))
     return entries
 
 
@@ -144,7 +159,16 @@ def parse_seeds(text):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             # 1.0.22: Name | Seed | Version | Why it's cool | Source
             # (legacy 4-cell rows without a name still parse)
-            if len(cells) == 5 and re.fullmatch(r"`-?\d+`", cells[1]):
+            if (category == "Custom Builds" and len(cells) == 6
+                    and cells[5].startswith("https://")):
+                entries.append({"name": cells[0], "creator": cells[1],
+                                "version": cells[2],
+                                "highlights": cells[3],
+                                "source": cells[4],
+                                "downloadUrl": cells[5],
+                                "sourceUrl": cells[5], "seed": "",
+                                "kind": "build", "category": category})
+            elif len(cells) == 5 and re.fullmatch(r"`-?\d+`", cells[1]):
                 entries.append({"name": cells[0],
                                 "seed": cells[1].strip("`"),
                                 "version": cells[2],

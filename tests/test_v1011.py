@@ -82,11 +82,11 @@ class V1011(unittest.TestCase):
 
     def test_seeds_catalog(self):
         j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 46)  # 1.0.22 curated
+        self.assertEqual(len(j["entries"]), 72)
         cats = {e["category"] for e in j["entries"]}
         self.assertGreaterEqual(len(cats), 4)
         self.assertTrue(all(e["seed"].lstrip("-").isdigit()
-                            for e in j["entries"]))
+                            for e in j["entries"] if e["kind"]=="seed"))
         self.assertGreaterEqual(len(j["maps"]), 4)
         self.assertTrue((ROOT / "SEEDS.md").exists())
 
@@ -114,9 +114,9 @@ class V1011(unittest.TestCase):
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
         self.assertIn("Preview edits — recompile save", html)
-        self.assertIn('v1.0.22', html)
+        self.assertIn('v1.0.23', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.22")
+        self.assertEqual(app.VERSION, "1.0.23")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

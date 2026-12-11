@@ -4,7 +4,9 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 
 1.0.22: curated down from 132 to the cool ones only — no filler, no ton of extra seeds. Every map here earned its spot and has a proper name.
 
-**Total: 46 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10.
+1.0.23: added Weird (crazy/glitched seeds) and Custom Builds (creator .mcworld maps — download from the creator page, then Worlds → Import; Wockcraft does not rehost files). No serious Bedrock Shrek house was found; the Shrek pick is a meme swamp, labelled as such.
+
+**Total: 72 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13, Custom Builds: 13.
 
 
 ## Spawn starts (11)
@@ -73,6 +75,47 @@ Researched 2026-12-10 from published seed lists (see Sources). Every seed below 
 | The Tundra Loot Run | `2372219906418965532` | 26.3 list; marked Bedrock | Snowy tundra packed with villages, igloos, trail ruins, trial chambers and an abandoned village. | Sportskeeda |
 | Four Cities and a Blacksmith | `2860763516609799520` | Bedrock 1.21 | Four ancient cities under the spawn mountains plus a blacksmith village, more cities east and southwest. | Pro Game Guides |
 
+## Weird (13)
+
+Crazy/glitched generation. Version risk: several sources state no version (Beebom console list originally 2021), so structure collisions may generate differently on current Bedrock — check on a seed map first.
+
+| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
+|---|---|---|---|---|
+| The Diagonal Repeat Glitch | `1669320484` | Bedrock Edition; no version stated | Canyons, trees, monster rooms, amethyst geodes and decorations repeat along the positive-negative diagonal. | Minecraft Wiki — Anomalous World Seeds |
+| The Uncovered Chasm Forest | `199` | Bedrock and Java; no version stated | At X=-5900, Z=-5100 an uncovered lush cave and mineshaft sit under a dark forest, mansion nearby on Bedrock. | Game Rant |
+| The Doomed Village | `-5244890357831147264` | Bedrock; no version stated | A pillager tower spawns inside the village at X=66, Z=33 — a placement the source says is only possible in Bedrock. | Game Rant |
+| Three Layers of Wrong | `-2260271473441531330` | Bedrock; no version stated | Two floating islands linked by a waterfall drop into an ocean village, monument and underwater portal below. | Game Rant |
+| The Cherry Blossom Crater | `4669574483087448116` | Java and Bedrock; no version stated | A massive cherry-blossom mountain wraps a deep cave-riddled crater, and Bedrock puts a village inside it. | Game Rant |
+| Minecraft's Worst Captain | `8945404261718843578` | Bedrock 1.21.4 | A shipwreck sits on or through a woodland mansion at X=-500, Y=100, Z=-500. | CraftMC |
+| The Shipwreck Village | `-1981773043` | PS4/Xbox console list; no version stated | Most of a taiga village on a beach, including a house glitched into a shipwreck and farms at a ravine edge. | Beebom — PS4 and Xbox |
+| The Lava-Ravine Outpost | `-322003417` | PS4/Xbox console list; no version stated | A pillager outpost built on top of a lava ravine, described as probably the tallest outpost in the game. | Beebom — PS4 and Xbox |
+| Bastion in the Fortress | `-296825582` | PS4/Xbox console list; no version stated | A bastion glitched into a Nether fortress at X=42, Y=58, Z=14, exposed chests and a blaze spawner nearby. | Beebom — PS4 and Xbox |
+| The Floating Jungle Temple | `-2075578213` | PS4/Xbox console list; no version stated | A jungle temple floats with no blocks touching the ground, colliding with a hill and a tree. | Beebom — PS4 and Xbox |
+| The Skeleton Temple | `-1819585431` | PS4/Xbox console list; no version stated | An exposed skeleton dungeon and spawner generate on the second floor of a desert temple. | Beebom — PS4 and Xbox |
+| The Igloo Stronghold | `331476055` | PS4/Xbox console list; no version stated | An igloo basement connects to a stronghold, separated by only one shared wall. | Beebom — PS4 and Xbox |
+| The Igloo With No Secrets | `-7579317736739329164` | Minecraft 1.21 Bedrock | An igloo atop a hollow hill, leaving the path to its normally hidden basement fully visible. | Pro Game Guides |
+
+## Custom Builds (13)
+
+Creator-made Bedrock .mcworld maps. Wockcraft does not rehost files: download from the creator page, then Worlds → Import as a new world. Old-version and huge-file caveats are in the version column. Fan recreations belong to their creators; credit kept.
+
+| Name | Creator | Version / format | Why it's cool | Source | Download page |
+|---|---|---|---|---|---|
+| Shrek's Swamp Meme | SoapSoapSoap | Bedrock .mcworld, 60% complete, joke map | A deliberately silly mangrove-swamp meme with Shrek, his toilet, onions and sign easter eggs — no serious Bedrock Shrek house exists. | Planet Minecraft | https://www.planetminecraft.com/project/shrek-s-swamp-without-shrek-s-house/ |
+| Bikini Bottom | Creator on page | .mcworld v1.5, 3.01 MB | SpongeBob's pineapple, Patrick's rock, Squidward's home, Sandy's treedome, Krusty Krab and Chum Bucket with interiors. | MCPEDL | https://mcpedl.com/bikini-bottom-of-spongebob-squarepants-by-jstcreations/ |
+| Springfield Simpsons Town | Creator on page | .mcworld, supported 1.17 (old) | The Simpsons house, Moe's, Kwik-E-Mart and Krusty Burger in one roleplay-ready Springfield. | MCPEDL | https://mcpedl.com/springfield-the-simpsons-map-1/ |
+| Hogwarts and Surrounding Areas | Creator on page | Bedrock .mcworld, Version 5 | Hogwarts-area locations with usable wands and spells, plus flyable thestrals and Buckbeak. | MCPEDL | https://mcpedl.com/hogwarts-and-the-surrounding-areas-version-5/ |
+| RMS Titanic Triple Scale | Rilhon and Dooku200 | Bedrock .mcworld via page link | A triple-scale Titanic, 807 blocks long and 89 wide, built from deck plans and named references. | Planet Minecraft | https://www.planetminecraft.com/project/rms-titanic-3-1-scale-6059763/ |
+| Lunar's Backrooms | Creator on page | .mcworld V4.1, 57.97 MB | Around 50-plus Backrooms levels with 15 endings to collect and addons attached to the world. | MCPEDL | https://mcpedl.com/lunars-backrooms/ |
+| Squid Game All Games | EL SANDO | .mcworld, 1.7 MB | All six first-season games in an island complex with staircase room, 456 bunk beds and giant piggy bank. | MCPEDL | https://mcpedl.com/squid-game-all-games-in-one-map-add-on-el-sando/ |
+| Immersion New York | Outfitsoft | Bedrock .mcworld, hundreds of MB | Big-scale New York with Chinatown, Empire State Building, Brooklyn and a reworked Statue of Liberty. | MCPEDL | https://mcpedl.com/immersion-new-york/ |
+| Disneyland Resort | Creator on page | .mcworld, supported 1.16-1.18 (old) | Claims the Anaheim resort at 1:1 — Disneyland Park, DCA and Downtown Disney with attractions and interiors. | MCPEDL | https://mcpedl.com/disneyland-resort-minecraft/ |
+| FNaF The New Layout | Creator on page | .mcworld, Bedrock v1.21.90+, resource-heavy | A reimagined FNaF 1 pizzeria for exploration and roleplay, fully customizable, with a hidden Safe Room. | CurseForge Bedrock | https://www.curseforge.com/minecraft-bedrock/maps/fnaf-the-new-layout |
+| Avengers Tower | StarkyOficial | Bedrock .mcworld, 100% complete | An Avengers Tower built in Survival during Twitch streams. | Planet Minecraft | https://www.planetminecraft.com/project/avengers-tower-starky-version/ |
+| Modern Mansion Woodland House | Arcstudios | Bedrock, 1.16-1.17 era (old, ad-link download) | A massive two-story forest-and-river mansion with detailed interior and an underground garage. | MCPEDL | https://mcpedl.com/modern-mansion-7-woodland-house-map-1/ |
+| Immersion Earth | Outfitsoft | Bedrock .mcworld v2.3.8, hundreds of MB | A medium-scale Earth recreating over 100 cities with landmarks, buildings, houses and denser roads. | MCPEDL | https://mcpedl.com/immersion-earth/ |
+
+
 ## Maps — seed-map tools
 
 How to use any of them: (1) get the exact seed — in Bedrock, Play → pencil/Edit on the world → Game → Seed (keep the minus sign); for a new world, paste a seed from above into Create New World → Advanced → World seed. (2) In the tool, paste the seed, set edition to **Bedrock** (not Java — same number, different structure placement) and pick the version that generated the chunks you care about. (3) Toggle the layers you want (villages, mansion, stronghold, trial chambers, biomes…), click a marker for its X/Z, then travel to those coordinates in game (turn on Show Coordinates in Game settings). Seed maps calculate generation; they don't show player builds or looted chests.
@@ -102,6 +145,12 @@ Seed lists (URLs copied verbatim from search results):
 - Sportskeeda — 60 best Minecraft 26.3 seeds: https://hindi3.sportskeeda.com/minecraft/minecraft-1-21-seeds
 - Sportskeeda — 5 best Minecraft Bedrock 26.44 village seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-village-seeds
 - Sportskeeda — 5 best Minecraft Bedrock 26.44 Cherry Blossom seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-cherry-grove-blossom-seeds
+
+- Minecraft Wiki — Anomalous world seeds: https://minecraft.wiki/w/Anomalous_world_seeds
+- Game Rant — weirdest seeds: https://gamerant.com/minecraft-best-weirdest-seeds/
+- CraftMC — top seeds February 2025: https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025
+- Beebom — PS4 and Xbox seeds: https://beebom.com/best-minecraft-seeds-ps4-xbox-one/
+- Custom Builds creator pages are linked per map in the Custom Builds table (MCPEDL, Planet Minecraft, CurseForge Bedrock); files are not rehosted.
 
 Map tools and guides:
 

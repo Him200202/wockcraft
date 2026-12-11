@@ -5745,6 +5745,9 @@ body{background:#000}
 .map-detail{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sg-space-4);border:1px solid rgb(43 140 255 / .55);border-radius:var(--sg-radius-md);overflow:hidden;margin-top:var(--sg-space-4);background:var(--sg-surface-1)}
 .map-detail>img{width:100%;height:100%;min-height:13rem;object-fit:cover;display:block}
 .map-detail-body{display:grid;gap:.5rem;align-content:start;padding:var(--sg-space-4)}
+.build-art{width:100%;aspect-ratio:16/9;display:grid;place-items:center;text-align:center;padding:1rem;box-sizing:border-box;background:linear-gradient(150deg,#123a6e,#0a6cff 55%,#0b1e3a);color:#fff;font-weight:800;font-size:1.25rem;line-height:1.2}
+.build-art span{border:2px solid rgb(255 255 255/.65);border-radius:12px;padding:.7rem 1rem;background:rgb(0 0 0/.35)}
+.map-detail>.build-art{height:100%;min-height:13rem;aspect-ratio:auto}
 @media (max-width:720px){.map-detail{grid-template-columns:1fr}}
 #preview{font-size:1.05rem;font-weight:800;padding:.85rem 1.6rem}
 .mob-thumb{display:block;aspect-ratio:16/9;border-radius:var(--sg-radius-sm);outline:1px solid var(--sg-image-outline);outline-offset:-1px;background:rgb(255 255 255/.04);overflow:hidden}
@@ -5857,7 +5860,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.22. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.22</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.23. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.23</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5886,7 +5889,7 @@ body{background:#000}
 <div class="panel" id="editorCard" hidden>
 <div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps works standalone, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds">46</span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds">72</span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
 
 <section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
@@ -6099,7 +6102,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.22</span></span>
+      <span class="foot-actions"><span id="version">v1.0.23</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6566,12 +6569,21 @@ async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'
  $('seededInfo').textContent=j.changes.join(' ')+' Ready on the Send back page — sign in and choose Minecraft if you have not yet, then the one Send to Xbox button creates it.';
  readyToSend('Seeded world');showState(j.state)})}
 let chosenSeed=null;
-function seedCard(e){return '<button type="button" class="map-card" data-map="'+esc(e.seed)+'" aria-pressed="'+String(chosenSeed===e.seed)+'">'
- +'<img loading="lazy" alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">'
+function buildArt(e){return '<span class="build-art" aria-hidden="true"><span>'+esc(e.name)+'</span></span>'}
+function seedCard(e){const build=e.kind==='build';return '<button type="button" class="map-card" data-map="'+esc(e.id)+'" aria-pressed="'+String(chosenSeed===e.id)+'">'
+ +(build?buildArt(e):'<img loading="lazy" alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">')
  +'<span class="map-body"><span class="map-chip">'+esc(e.category)+'</span>'
- +'<span class="map-name">'+esc(e.name)+'</span><span class="map-seed">'+esc(e.seed)+'</span>'
+ +'<span class="map-name">'+esc(e.name)+'</span><span class="map-seed">'+esc(build?('.mcworld · '+(e.creator||e.source)):e.seed)+'</span>'
  +'<span class="map-hl">'+esc(e.highlights)+'</span></span></button>'}
-function showSeedDetail(e){chosenSeed=e.seed;
+function showSeedDetail(e){chosenSeed=e.id;
+ if(e.kind==='build'){$('seedDetail').innerHTML='<div class="map-detail">'+buildArt(e)
+  +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2><p>'+esc(e.highlights)+'</p>'
+  +'<p class="detail">Creator: '+esc(e.creator||'')+'<br>'+esc(e.version)+'<br>Source: '+esc(e.source)+'<br>Custom build — Wockcraft does not rehost files. Download the .mcworld from the creator page, then import it as a new world.</p>'
+  +'<span class="row"><a class="btn primary" href="'+esc(e.downloadUrl)+'" target="_blank" rel="noopener">Creator download page</a>'
+  +'<button class="btn" type="button" id="buildImport">Import .mcworld</button></span></div></div>';
+  $('buildImport').onclick=()=>{selectTab('worlds');$('importFile').scrollIntoView({behavior:'smooth',block:'center'})};
+  document.querySelectorAll('[data-map]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.map===chosenSeed)));
+  $('seedDetail').scrollIntoView({behavior:'smooth',block:'nearest'});return}
  $('seedDetail').innerHTML='<div class="map-detail"><img alt="'+esc(e.name)+' real biome map around spawn" src="'+esc(e.image)+'">'
  +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2>'
  +'<span class="map-seed">Seed '+esc(e.seed)+'</span><p>'+esc(e.highlights)+'</p>'
@@ -6588,11 +6600,11 @@ function showSeedDetail(e){chosenSeed=e.seed;
  document.querySelectorAll('[data-map]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.map===chosenSeed)));
  $('seedDetail').scrollIntoView({behavior:'smooth',block:'nearest'})}
 function renderSeeds(){if(!SEEDS)return;const q=$('seedSearch').value.trim().toLowerCase(),cat=$('seedCat').value;
- const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.name+' '+e.highlights+' '+e.category+' '+e.seed+' '+(e.features||[]).join(' ')).toLowerCase().includes(q)));
+ const hits=SEEDS.entries.filter(e=>(!cat||e.category===cat)&&(!q||(e.name+' '+e.highlights+' '+e.category+' '+e.seed+' '+(e.creator||'')+' '+(e.features||[]).join(' ')).toLowerCase().includes(q)));
  $('seedCount').textContent=hits.length+' of '+SEEDS.entries.length+' maps';
  $('seedList').innerHTML=hits.length?hits.map(seedCard).join(''):'<p class="detail">No maps match that search.</p>';
  document.querySelectorAll('[data-map]').forEach(c=>c.onclick=()=>{
-  const e=SEEDS.entries.find(x=>x.seed===c.dataset.map);if(e)showSeedDetail(e)})}
+  const e=SEEDS.entries.find(x=>x.id===c.dataset.map);if(e)showSeedDetail(e)})}
 $('seedSearch').addEventListener('input',renderSeeds);$('seedCat').addEventListener('change',renderSeeds);
 $('addCustomSeed').onclick=e=>{const v=$('customSeed').value.trim();if(!v){showToast('Type a seed first.','error');return}addSeededWorld(e.currentTarget,v)};
 // Pack attach (Worlds tab)

@@ -81,16 +81,16 @@ class FrozenLayoutTests(unittest.TestCase):
         self.assertIn('Verify bundled runtime data', WF)
         self.assertIn('SEEDS.md', WF)
 
-    def test_frozen_internal_serves_46_maps_and_pictures(self):
+    def test_frozen_internal_serves_72_maps_and_pictures(self):
         self.assertTrue((self.internal / 'SEEDS.md').is_file())
         self.assertEqual(
-            len(list((self.internal / 'ui/art/maps').glob('*.jpg'))), 46)
+            len(list((self.internal / 'ui/art/maps').glob('*.jpg'))), 59)
         with self.frozen():
             status, body = self.get('/api/seeds')
             self.assertEqual(status, 200, body[:300])
             j = json.loads(body)
-            self.assertEqual(len(j['entries']), 46)
-            for e in j['entries']:
+            self.assertEqual(len(j['entries']), 72)
+            for e in [x for x in j['entries'] if x['kind']=='seed']:
                 self.assertTrue(
                     (self.internal / 'ui'
                      / e['image'].lstrip('/')).is_file(), e['image'])
@@ -144,17 +144,17 @@ class LayoutTests(unittest.TestCase):
             self.assertNotIn(gone, HTML)
         self.assertIn('minmax(min(20rem,100%),1fr)', HTML)  # big cards
 
-    def test_badge_46_and_exact_error_in_grid(self):
-        self.assertIn('data-count="seeds">46</span>', HTML)
-        self.assertEqual(len(app.seeds_catalog()['entries']), 46)
+    def test_badge_72_and_exact_error_in_grid(self):
+        self.assertIn('data-count="seeds">72</span>', HTML)
+        self.assertEqual(len(app.seeds_catalog()['entries']), 72)
         for hook in ('Maps could not load: ', "/api/seeds failed: HTTP ",
                      "/api/seeds returned no maps", 'role="alert"',
                      'detailSeededName', 'detailSeededMode'):
             self.assertIn(hook, HTML)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.22')
-        self.assertIn('v1.0.22', HTML)
+        self.assertEqual(app.VERSION, '1.0.23')
+        self.assertIn('v1.0.23', HTML)
 
 
 if __name__ == '__main__':

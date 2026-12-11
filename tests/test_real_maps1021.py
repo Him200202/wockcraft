@@ -18,8 +18,8 @@ def jpeg_size(b):
     return None
 
 class RealMapTests(unittest.TestCase):
-    def test_all_46_distinct_real_renders(self):
-        e=app.seeds_catalog()['entries']; self.assertEqual(len(e),46)
+    def test_all_59_distinct_real_renders(self):
+        e=[x for x in app.seeds_catalog()['entries'] if x['kind']=='seed']; self.assertEqual(len(e),59)
         hashes=set()
         for x in e:
             self.assertEqual(x['imageKind'],'real biome map')
@@ -27,8 +27,8 @@ class RealMapTests(unittest.TestCase):
             self.assertEqual(jpeg_size(b),(1280,720),x['seed'])
             self.assertGreater(len(b),30000,x['seed'])  # detailed map, not clip-art
             hashes.add(hashlib.sha256(b).hexdigest())
-        self.assertEqual(len(hashes),46)
-        self.assertEqual(len(list((ROOT/'ui'/'art'/'maps').glob('*.jpg'))),46)
+        self.assertEqual(len(hashes),59)
+        self.assertEqual(len(list((ROOT/'ui'/'art'/'maps').glob('*.jpg'))),59)
     def test_renderer_and_credit_and_no_clipart(self):
         s=(ROOT/'scripts'/'render_seed_maps.py').read_text()
         for k in ('cubiomes','gen_biomes','get_spawn','2560x1440'): self.assertIn(k,s)
@@ -39,5 +39,5 @@ class RealMapTests(unittest.TestCase):
         self.assertTrue(all(x['source'] for x in e))
         self.assertGreater(sum(bool(x['sourceUrl']) for x in e),40)
     def test_version(self):
-        self.assertEqual(app.VERSION,'1.0.22'); self.assertIn('v1.0.22',HTML)
+        self.assertEqual(app.VERSION,'1.0.23'); self.assertIn('v1.0.23',HTML)
 if __name__=='__main__': unittest.main()

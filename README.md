@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.22 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.23 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,21 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.23 additions
+
+- Seeds & Maps gains Weird (13 crazy/glitched Bedrock seeds: the
+  diagonal repeat glitch, floating jungle temple, bastion in a
+  fortress, shipwreck through a mansion...) with real cubiomes
+  biome renders, and Custom Builds (13 creator .mcworld maps:
+  Bikini Bottom, Springfield, Hogwarts, Titanic, Backrooms,
+  Squid Game, Disneyland, New York, Earth...). No serious Bedrock
+  Shrek house exists; the Shrek pick is a labelled meme swamp.
+  Custom Builds use clean themed cards (no publisher screenshots),
+  link to the creator download page, then Worlds -> Import --
+  Wockcraft does not rehost files. 72 maps total; bundle check
+  expects exactly 59 seed pictures. Weird-seed version risk and
+  old/huge custom-build caveats are stated in SEEDS.md.
 
 ## 1.0.22 additions
 

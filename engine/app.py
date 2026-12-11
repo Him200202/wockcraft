@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.19'
+VERSION = '1.0.20'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1001,9 +1001,23 @@ def items_catalog():
             'effects': sorted(minecraft.EFFECT_IDS.keys())}
 
 def seeds_catalog():
+    # 1.0.20: SEEDS.md was not in PyInstaller's --add-data list, so the
+    # built exe shipped all 132 map pictures but no map data -- and this
+    # function silently returned an empty menu ("0 of 0 maps").  Missing
+    # or empty data is now a loud, exact error, never an empty menu.
     path = ROOT / 'SEEDS.md'
+    if not path.is_file():
+        raise RuntimeError(
+            'Maps data missing from this build: %s not found. '
+            'Reinstall Wockcraft; if it happens again, report this '
+            'exact message.' % path)
     entries, maps = seed_maps.parse_seeds(
-        path.read_text() if path.exists() else '')
+        path.read_text(encoding='utf-8'))
+    if not entries:
+        raise RuntimeError(
+            'Maps data in this build parsed to 0 maps: %s. '
+            'Reinstall Wockcraft; if it happens again, report this '
+            'exact message.' % path)
     return {'entries': entries, 'maps': maps,
             'guidance': 'Standalone: pick any map with no download. '
                         'Real sourced Bedrock seeds; the pictures are '
@@ -1337,7 +1351,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/items':
             return self._send(200, items_catalog())
         if path == '/api/seeds':
-            return self._send(200, seeds_catalog())
+            try:
+                return self._send(200, seeds_catalog())
+            except Exception as e:
+                log_error(e)
+                return self._send(500, {'error': plain_error(e)})
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/packs':

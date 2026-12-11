@@ -22,7 +22,7 @@
 //   * WOCKCRAFT_LIFELINE=stdin              : the engine exits when this shell
 //     goes away (crash or force-quit included) — the pipe's read end is the
 //     engine's stdin, and this shell keeps the write end.
-//   * WOCKCRAFT_SHELL=windows/1.0.19        : reported in the UI state.
+//   * WOCKCRAFT_SHELL=windows/1.0.20        : reported in the UI state.
 //   * WOCKCRAFT_DESKTOP=1                   : per-user data folder, Quit button.
 //   * /api/quit (the UI's Quit button) makes the engine exit; this shell
 //     watches for that and closes the window.
@@ -54,7 +54,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal static class Program
 {
-    private const string Version = "1.0.19";
+    private const string Version = "1.0.20";
     // Local (per-session) namespace: Global\ would need admin privilege.
     private const string MutexName = "WockcraftApp";
 

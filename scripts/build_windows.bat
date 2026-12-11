@@ -7,8 +7,22 @@ python -m PyInstaller "%ROOT%\engine\main.py" --name Wockcraft --noconsole --one
   --distpath "%ROOT%\build_out\dist" --workpath "%ROOT%\build_out\work" --specpath "%ROOT%\build_out" ^
   --paths "%ROOT%\engine" --paths "%ROOT%" ^
   --add-data "%ROOT%\ui;ui" ^
-  --add-data "%ROOT%\engine\xbox_cloud\windows;engine/xbox_cloud/windows" --add-data "%ROOT%\NOTICE;." --add-data "%ROOT%\LICENSE;." --add-data "%ROOT%\CREDITS.md;." --add-data "%ROOT%\README.md;." --add-data "%ROOT%\WORLD-CATALOG.md;." --add-data "%ROOT%\ADDON-CATALOG.md;." ^
+  --add-data "%ROOT%\engine\xbox_cloud\windows;engine/xbox_cloud/windows" --add-data "%ROOT%\NOTICE;." --add-data "%ROOT%\LICENSE;." --add-data "%ROOT%\CREDITS.md;." --add-data "%ROOT%\README.md;." --add-data "%ROOT%\WORLD-CATALOG.md;." --add-data "%ROOT%\ADDON-CATALOG.md;." --add-data "%ROOT%\SEEDS.md;." ^
   --hidden-import app --hidden-import minecraft --hidden-import updater --hidden-import bootstrap --hidden-import ed25519 ^
   --hidden-import engine.app --hidden-import engine.minecraft --hidden-import engine.updater ^
   --hidden-import xbox_cloud.discovery --hidden-import xbox_cloud.native_bridge --hidden-import xbox_cloud.storage --hidden-import xbox_cloud.transport ^
   --hidden-import engine.xbox_cloud.discovery --hidden-import engine.xbox_cloud.native_bridge
+rem 1.0.20: fail the build if runtime data did not land in _internal.
+rem 1.0.19 shipped without SEEDS.md and the maps menu came up empty.
+if errorlevel 1 exit /b %errorlevel%
+for %%F in (SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_cloud\windows\native_storage_broker.ps1") do (
+  if not exist "%ROOT%\build_out\dist\Wockcraft\_internal\%%~F" (
+    echo BUILD FAILED: bundled data missing: _internal\%%~F
+    exit /b 1
+  )
+)
+if not exist "%ROOT%\build_out\dist\Wockcraft\_internal\ui\art\maps\*.jpg" (
+  echo BUILD FAILED: bundled data missing: _internal\ui\art\maps
+  exit /b 1
+)
+echo Bundled data checked: SEEDS.md, ui, map art, Xbox broker.

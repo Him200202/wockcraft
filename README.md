@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.19 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.20 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,24 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.20 additions
+
+- Seeds & Maps empty in the built exe, fixed at the root: SEEDS.md was
+  not in PyInstaller's --add-data list (scripts/build_windows.bat), so
+  1.0.19 shipped all 132 map pictures in _internal/ui/art/maps but no
+  map data, and seeds_catalog() silently returned an empty menu
+  ("0 of 0 maps"). SEEDS.md is bundled now; the build script and the
+  GitHub workflow both fail if SEEDS.md, the UI, the map art (132) or
+  the Xbox broker are missing from _internal; and a missing/empty
+  SEEDS.md is a loud exact error from /api/seeds, shown in the grid --
+  never an empty menu again. Verified against a simulated frozen
+  _internal layout (tests/test_frozen1020.py).
+- Seeds & Maps layout: the map grid is the first thing on the tab --
+  one short line, search, then big image cards; the wall of text is
+  deleted and Custom seed + seed-map tools sit at the bottom. The tab
+  badge reads 132 (JS overwrites it with the real count). Picking a
+  map carries its own world-name + Survival/Creative choice.
 
 ## 1.0.19 additions
 

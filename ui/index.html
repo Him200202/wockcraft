@@ -5732,7 +5732,7 @@ body{background:#000}
 .kit-item img{width:100%;height:100%;object-fit:contain;display:block;padding:.2rem;box-sizing:border-box;image-rendering:pixelated}
 .kit-item b{position:absolute;right:.2rem;bottom:.05rem;font-size:.72rem;text-shadow:0 1px 2px #000}
 .item-grid-card{min-height:5.5rem}
-.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16.5rem,100%),1fr));gap:var(--sg-space-4);margin-top:var(--sg-space-4)}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr));gap:var(--sg-space-4);margin-top:var(--sg-space-4)}
 .map-card{display:grid;gap:0;align-content:start;min-width:0;overflow:hidden;box-sizing:border-box;text-align:start;padding:0;border:1px solid var(--sg-line-1);border-radius:var(--sg-radius-md);background:var(--sg-surface-1);color:inherit;font:inherit;cursor:pointer}
 .map-card:hover{border-color:rgb(43 140 255 / .72)}
 .map-card[aria-pressed="true"]{border-color:rgb(43 140 255 / .9);box-shadow:inset 0 0 0 1px rgb(43 140 255 / .6)}
@@ -5857,7 +5857,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.19. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.19</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.20. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.20</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5886,7 +5886,7 @@ body{background:#000}
 <div class="panel" id="editorCard" hidden>
 <div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Preview edits (recompiles the save) &rarr; 4 Send back to Xbox. World / Player / Inventory / Rescue stay disabled until a world is loaded — Seeds &amp; Maps works standalone, no download needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">Worlds</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds"></span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-worlds" aria-selected="true" aria-controls="panel-worlds" tabindex="0" data-tab="worlds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="worlds"></span></span><span class="lbl">Worlds</span></button><button class="round" role="tab" id="tab-world" aria-selected="false" aria-controls="panel-world" tabindex="-1" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world">56</span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player">MAX</span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory">ALL</span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-seeds" aria-selected="false" aria-controls="panel-seeds" tabindex="-1" data-tab="seeds"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="tag" data-count="seeds">132</span></span><span class="lbl">Seeds &amp; Maps</span></button><button class="round" role="tab" id="tab-rescue" aria-selected="false" aria-controls="panel-rescue" tabindex="-1" data-tab="rescue"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span class="tag" data-count="rescue">3</span></span><span class="lbl">Rescue</span></button></div></div>
 
 <section class="tab-panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds">
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
@@ -6040,14 +6040,15 @@ body{background:#000}
 <div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></section>
 
 <section class="tab-panel" id="panel-seeds" role="tabpanel" aria-labelledby="tab-seeds" hidden>
-<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Standalone — no download needed. Pick a map from the menu — every one has a picture (original biome preview art, not a screenshot), name, seed and what is in it. Real Bedrock seeds, sourced and categorized: copy one, or <b>Add seeded world to Xbox</b> to create a fresh world from it [experimental] (sign in + choose Minecraft first; it always makes a new world, never replaces a downloaded one). Apply puts a seed in a downloaded world’s seed field [experimental — only newly generated chunks change]. Seeds can shift between game versions; the version each source listed is shown.</p></div>
+<div class="section-head"><h2>Seeds &amp; Maps</h2><p>Pick a map — no download needed.</p></div>
+<div class="fields"><div class="field"><span class="name">Search maps</span><div class="inputs"><input type="text" id="seedSearch" placeholder="Mansion, cherry, village…"><select id="seedCat"><option value="">All categories</option></select><span class="detail" id="seedCount"></span></div></div></div>
+<div id="seedDetail"></div>
+<div class="map-grid" id="seedList"><p class="detail">Loading maps…</p></div>
+<div class="section-head"><h2>Custom seed</h2></div>
 <div class="fields">
 <div class="field"><span class="name">New seeded world name</span><div class="inputs"><input type="text" id="seededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="seededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></div></div>
 <div class="field"><span class="name">Custom seed</span><div class="inputs"><input type="text" id="customSeed" placeholder="Any whole-number seed"><button class="btn primary" id="addCustomSeed" type="button">Add seeded world to Xbox [experimental]</button></div></div>
 </div><p class="detail" id="seededInfo"></p>
-<div class="fields"><div class="field"><span class="name">Search seeds</span><div class="inputs"><input type="text" id="seedSearch" placeholder="Search highlights, e.g. mansion, cherry, village"><select id="seedCat"><option value="">All categories</option></select><span class="detail" id="seedCount"></span></div></div></div>
-<div id="seedDetail"></div>
-<div class="map-grid" id="seedList"></div>
 <div class="section-head"><h2>Seed-map tools</h2><p id="mapsInfo"></p></div>
 <div id="mapList"></div>
 </section>
@@ -6098,7 +6099,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.19</span></span>
+      <span class="foot-actions"><span id="version">v1.0.20</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6540,15 +6541,28 @@ $('queueItem').onclick=()=>{if(!chosenItem){$('error').textContent='Tap an item 
  queuedItems.push(entry);pendingEnchants=[];$('enchantList').textContent='';renderQueue()};
 // Seeds & Maps
 let SEEDS=null;
-async function loadSeeds(){if(SEEDS)return;return runTask('Loading seeds…',async()=>{const rs=await fetch('/api/seeds');if(!rs.ok)throw new Error('Could not load seeds.');SEEDS=await rs.json();
+async function loadSeeds(){if(SEEDS)return;return runTask('Loading maps…',async()=>{
+ /* 1.0.20: a failed/empty /api/seeds shows its exact error in the
+    grid -- never "0 of 0 maps" / "No maps match that search". */
+ let j;
+ try{const rs=await fetch('/api/seeds');
+  try{j=await rs.json()}catch(e){j=null}
+  if(!rs.ok)throw new Error((j&&j.error)||('/api/seeds failed: HTTP '+rs.status));
+  if(!j||!Array.isArray(j.entries)||!j.entries.length)
+   throw new Error('/api/seeds returned no maps'+(j&&j.error?': '+j.error:'.'))}
+ catch(e){const msg=(e&&e.message)||String(e);
+  $('seedCount').textContent='';
+  $('seedList').innerHTML='<p class="detail" role="alert">Maps could not load: '+esc(msg)+' Tap Seeds &amp; Maps again to retry.</p>';
+  throw e}
+ SEEDS=j;
  document.querySelector('[data-count="seeds"]').textContent=SEEDS.entries.length;
  const cats=[...new Set(SEEDS.entries.map(e=>e.category))];
  $('seedCat').innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join('');
- $('mapsInfo').textContent='Paste a seed into a seed-map tool, set edition to Bedrock and match the version, toggle structure/biome layers, click a marker for X/Z coordinates.';
+ $('mapsInfo').textContent='Paste a seed in, set edition to Bedrock.';
  $('mapList').innerHTML=SEEDS.maps.map(m=>'<div class="list-row"><span class="nm">'+esc(m.name)+'</span><span class="detail">'+esc(m.detail)+'</span><span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Open map tool</a></span></div>').join('');
  renderSeeds()})}
 async function addSeededWorld(btn,seed){toastExperimental();return runBusy(btn,'Building seeded world…',async()=>{
- const j=await api('/api/seeds/add-preview',{seed:String(seed),name:$('seededName').value.trim(),mode:$('seededMode').value});
+ const d=btn&&btn.closest&&btn.closest('#seedDetail');const j=await api('/api/seeds/add-preview',{seed:String(seed),name:(d?$('detailSeededName'):$('seededName')).value.trim(),mode:(d?$('detailSeededMode'):$('seededMode')).value});
  $('seededInfo').textContent=j.changes.join(' ')+' Ready on the Send back page — sign in and choose Minecraft if you have not yet, then the one Send to Xbox button creates it.';
  readyToSend('Seeded world');showState(j.state)})}
 let chosenSeed=null;
@@ -6562,7 +6576,8 @@ function showSeedDetail(e){chosenSeed=e.seed;
  +'<div class="map-detail-body"><span class="map-chip">'+esc(e.category)+'</span><h2>'+esc(e.name)+'</h2>'
  +'<span class="map-seed">Seed '+esc(e.seed)+'</span><p>'+esc(e.highlights)+'</p>'
  +'<p class="detail">'+esc((e.features||[]).join(' · '))+'<br>'+esc(e.version)+'<br>Source: '+esc(e.source)+'<br>Picture: original biome preview art, not a screenshot of this seed.</p>'
- +'<span class="row"><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button>'
+ +'<span class="row"><input type="text" id="detailSeededName" maxlength="64" placeholder="World name (blank = Seed + number)"><select id="detailSeededMode"><option value="survival">Survival</option><option value="creative">Creative</option></select></span>'
+  +'<span class="row"><button class="btn primary" type="button" data-add-seed="'+esc(e.seed)+'">Add seeded world to Xbox [experimental]</button>'
  +'<button class="btn" type="button" data-copy-seed="'+esc(e.seed)+'">Copy seed</button>'
  +'<button class="btn" type="button" data-apply-seed="'+esc(e.seed)+'"'+(worldLoaded?'':' disabled title="Download a world first"')+'>Apply to downloaded world [experimental]</button>'
  +'<a class="btn" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map</a></span></div></div>';

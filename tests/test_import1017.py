@@ -164,7 +164,7 @@ class StandaloneImportTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.19")
+        self.assertEqual(app.VERSION, "1.0.20")
 
 
 if __name__ == "__main__":

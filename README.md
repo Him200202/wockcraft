@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.28 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.29 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -249,6 +249,28 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
   Tests: `tests/test_leveldat1015.py` (trailing bytes, declared length
   too small / too large, mismatch + trailing combined, versions 3/9/10/99,
   corrupt NBT still refused, teleport preserves trailing).
+
+## 1.0.29 additions
+
+- Computed biome renders and seed cards removed entirely (Professor:
+  we don't want those; nothing fake, generated or guessed), and the
+  Seeds & Maps tab removed with them. `ui/art/maps`, the seed parser
+  and renderer, `/api/seeds` and the invented seeded-world template
+  are gone; bundle checks expect exactly 0 map pictures.
+- Rescue replaced by one Import tab with all import options in one
+  place: .mcworld world import (standalone), the map site links
+  Professor gave for importing worlds (MinecraftMaps, MinecraftMaps
+  search, his CurseForge worlds link labelled Java, CurseForge
+  Bedrock maps, MCPEDL maps; images stay on the sites), crazy addon /
+  pack import (.mcaddon/.mcpack/.zip), attached packs, verified
+  texture/resource-pack and addon/behavior-pack site links
+  (CurseForge Bedrock texture-packs/addons, MCPEDL categories),
+  structure import, and a
+  custom seed you type yourself (copy, or apply to a downloaded
+  world [experimental — new chunks only]; seeded upload stays
+  unavailable). World-requiring imports stay gated until a world is
+  downloaded. Backup restore stays on the Send back page. Tests:
+  `tests/test_import1029.py`.
 
 ## 1.0.28 additions
 

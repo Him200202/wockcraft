@@ -81,80 +81,38 @@ class FrozenLayoutTests(unittest.TestCase):
         self.assertIn('Verify bundled runtime data', WF)
         self.assertIn('SEEDS.md', WF)
 
-    def test_frozen_internal_serves_59_maps_and_pictures(self):
+    def test_frozen_internal_zero_maps_import_panel(self):
         self.assertTrue((self.internal / 'SEEDS.md').is_file())
         self.assertEqual(
-            len(list((self.internal / 'ui/art/maps').glob('*.jpg'))), 59)
+            len(list((self.internal / 'ui/art/maps').glob('*.jpg'))), 0)
         with self.frozen():
-            status, body = self.get('/api/seeds')
-            self.assertEqual(status, 200, body[:300])
-            j = json.loads(body)
-            self.assertEqual(len(j['entries']), 59)
-            for e in j['entries']:  # 1.0.28 image cards only
-                self.assertTrue(
-                    (self.internal / 'ui'
-                     / e['image'].lstrip('/')).is_file(), e['image'])
-            status, body = self.get(j['entries'][0]['image'])
-            self.assertEqual(status, 200)
-            self.assertEqual(body[:2], b'\xff\xd8')  # JPEG
+            status, _body = self.get('/api/seeds')
+            self.assertEqual(status, 404)  # cards/API gone in 1.0.29
             status, body = self.get('/')
             self.assertEqual(status, 200)
-            self.assertIn(b'panel-seeds', body)
-
-    def test_missing_seeds_is_exact_error_not_empty_menu(self):
-        with tempfile.TemporaryDirectory() as t:
-            empty = Path(t) / '_internal'
-            empty.mkdir()
-            with mock.patch.multiple(app, ROOT=empty, TOKEN=''):
-                with self.assertRaises(RuntimeError) as cm:
-                    app.seeds_catalog()
-                self.assertIn('SEEDS.md', str(cm.exception))
-                self.assertIn('not found', str(cm.exception))
-                status, body = self.get('/api/seeds')
-                self.assertEqual(status, 500)
-                err = json.loads(body)['error']
-                self.assertIn(str(empty / 'SEEDS.md'), err)
-
-    def test_empty_seeds_file_is_exact_error(self):
-        with tempfile.TemporaryDirectory() as t:
-            (Path(t) / 'SEEDS.md').write_text('# nothing\n',
-                                              encoding='utf-8')
-            with mock.patch.object(app, 'ROOT', Path(t)):
-                with self.assertRaises(RuntimeError) as cm:
-                    app.seeds_catalog()
-                self.assertIn('0 maps', str(cm.exception))
+            self.assertIn(b'panel-import', body)
+            self.assertNotIn(b'panel-seeds', body)
 
 
 class LayoutTests(unittest.TestCase):
     def panel(self):
-        a = HTML.index('id="panel-seeds"')
+        a = HTML.index('id="panel-import"')
         return HTML[a:HTML.index('</section>', a)]
 
-    def test_grid_first_custom_seed_bottom_no_wall_of_text(self):
+    def test_import_order(self):
         p = self.panel()
-        order = [p.index(x) for x in ('id="seedSearch"', 'id="seedList"',
-                                      'Custom seed', 'id="customSeed"',
-                                      'id="mapList"')]
+        order = [p.index(x) for x in ('id="importFile"', 'id="mapSites"',
+                                      'id="packFile"', 'id="textureSites"',
+                                      'id="addonSites"',
+                                      'id="structureFile"',
+                                      'id="customSeed"')]
         self.assertEqual(order, sorted(order))
-        self.assertIn('Pick a map — no download needed.', p)
-        for gone in ('Standalone — no download needed. Pick a map from',
-                     'Seeds can shift between game versions',
-                     'only newly generated chunks change',
-                     'every one has a picture'):
-            self.assertNotIn(gone, HTML)
-        self.assertIn('minmax(min(20rem,100%),1fr)', HTML)  # big cards
-
-    def test_badge_59_and_exact_error_in_grid(self):
-        self.assertIn('data-count="seeds">59</span>', HTML)
-        self.assertEqual(len(app.seeds_catalog()['entries']), 59)
-        for hook in ('Maps could not load: ', "/api/seeds failed: HTTP ",
-                     "/api/seeds returned no maps", 'role="alert"',
-                     'detailSeededName', 'detailSeededMode'):
-            self.assertIn(hook, HTML)
+        self.assertIn('$maps -ne 0', WF)
+        self.assertIn('"%MAPS%"=="0"', BAT)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.28')
-        self.assertIn('v1.0.28', HTML)
+        self.assertEqual(app.VERSION, '1.0.29')
+        self.assertIn('v1.0.29', HTML)
 
 
 if __name__ == '__main__':

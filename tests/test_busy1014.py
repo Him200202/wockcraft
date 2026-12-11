@@ -261,8 +261,7 @@ class UiBusyTests(unittest.TestCase):
                       'Loading worlds…', 'Checking for updates…',
                       'Loading backups…', 'Restoring backup…',
                       'Removing pack…', 'Checking pack…',
-                      'Checking structure…', 'Running rescue checks…',
-                      'Teleporting player to spawn…', 'Loading maps…', 'Loading items…',
+                      'Checking structure…', 'Loading items…',
                       'Saving backup…', 'Opening Xbox app…'):
             self.assertIn(label, HTML, label)
         self.assertGreaterEqual(HTML.count('runBusy('), 15)
@@ -302,8 +301,8 @@ class UiBusyTests(unittest.TestCase):
         self.assertIn("showToast(msg||'Experimental','info',2200)", HTML)
 
     def test_version_1014(self):
-        self.assertEqual(app.VERSION, '1.0.28')
-        self.assertIn('v1.0.28', HTML)
+        self.assertEqual(app.VERSION, '1.0.29')
+        self.assertIn('v1.0.29', HTML)
         self.assertNotIn('v1.0.13', HTML)
 
 

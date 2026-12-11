@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.28'
+VERSION = '1.0.29'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -67,14 +67,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import minecraft, moblab, seed_maps, updater, worldtools
+    from . import minecraft, moblab, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import minecraft, moblab, seed_maps, updater, worldtools
+    from engine import minecraft, moblab, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -1086,77 +1086,22 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
             except Exception: pass
 
 def preview_seeded_world(body):
-    """1.0.18: Seeds & Maps is standalone. Browsing/copying seeds
-    needs no download and no sign-in; adding a seeded world is gated
-    only on sign-in + chosen game at send time, like standalone
-    import. Preview builds a fresh level.dat (RandomSeed, name,
-    survival/creative) in the proven Xbox atom form -- wrapper
-    prefix + "level.dat" + normal Bedrock level.dat -- and queues it
-    as its own pending kind, so the single Send to Xbox button
-    always creates a NEW container and can never replace a
-    downloaded world. [experimental]: a container carrying only
-    level.dat + levelname.txt (1.0.25, both wrapped Xbox atoms in a
-    WORLD... container like an import), with Minecraft expected to
-    generate db/ on first load, is unproven on the live service."""
+    """Seeded-world upload stays unavailable (1.0.26, confirmed
+    1.0.29): its level.dat was an invented minimal template, not a
+    real proven world, and the template code is gone.  The Import
+    tab offers only real actions: import a real .mcworld, copy a
+    seed you typed, or apply that seed to a downloaded world."""
     raise ToolError('Seeded-world upload is unavailable: its level.dat '
                     'was an invented minimal template, not a real proven '
-                    'world, so 1.0.26 removed the send (nothing fake, '
-                    'generated or guessed). Browsing, copying a seed, '
-                    'applying a seed to a downloaded world, and importing '
-                    'a real .mcworld still work. Nothing was uploaded.')
-    body = body or {}
-    raw_seed = str(body.get('seed', '')).strip()
-    try:
-        seed = int(raw_seed, 10)
-    except (TypeError, ValueError):
-        raise ToolError('That seed is not a whole number. Nothing was uploaded.')
-    mode = str(body.get('mode') or 'survival').lower()
-    name = str(body.get('name') or '').strip() or ('Seed %s' % seed)
-    try:
-        inner = minecraft.new_seeded_level_dat(
-            seed, name, mode,
-            last_played=int(datetime.now().astimezone().timestamp()))
-    except minecraft.MinecraftError as e:
-        raise ToolError(str(e) + ' Nothing was uploaded.')
-    summary = minecraft.world_summary(inner)
-    files = {'level.dat': minecraft.wrap_xbox_atom('level.dat', inner),
-             'levelname.txt': minecraft.wrap_xbox_atom(
-                 'levelname.txt',
-                 str(summary['levelName']).encode('utf-8'))}
-    SESSION['pending_seeded'] = files
-    set_pending_send('seeded', 'Seeded world')
-    summary = minecraft.world_summary(files['level.dat'])
-    changes = ['New %s world "%s" from seed %s [experimental]'
-               % (mode, summary['levelName'], seed),
-               'Creates a new world on Xbox; no downloaded world is '
-               'touched. Minecraft generating the rest of the world '
-               'from level.dat on first load is unproven -- test on a '
-               'burner account first.']
-    STATE.update(stage='send', changes=changes)
-    return {'changes': changes, 'seed': str(seed), 'mode': mode, **summary}
+                    'world, so nothing fake, generated or guessed is '
+                    'sent. Import a real .mcworld on the Import tab, or '
+                    'apply a seed to a downloaded world. '
+                    'Nothing was uploaded.')
 
 
 def send_seeded(confirmed):
-    """Create the previewed seeded world as a NEW Xbox container.
-    Sign-in + chosen game only; no download, no backup, and never a
-    replace -- even when a world is downloaded."""
-    raise ToolError('Seeded-world upload is unavailable in 1.0.26: the '
-                    'template was invented, not real. Nothing was uploaded.')
-    if confirmed is not True:
-        raise ToolError('xbox_confirm_needed')
-    require_connection()
-    storage = SESSION.get('storage')
-    files = SESSION.get('pending_seeded')
-    if not storage or not files:
-        raise ToolError('Sign in and choose Minecraft, then add a seeded '
-                        'world first. Nothing was uploaded.')
-    minecraft.parse_level_dat(files['level.dat'])
-    files, encoded, sent_names = prepare_xbox_world_files(files)
-    return _send_import_new(
-        storage, files, encoded, embedded=True, atom_names=sent_names,
-        note='Seeded world created on Xbox [experimental] -- nothing '
-             'was replaced, so there is no backup to restore. Open '
-             'Minecraft and check it appears and generates.')
+    raise ToolError('Seeded-world upload is unavailable: the template '
+                    'was invented, not real. Nothing was uploaded.')
 
 
 def preview_moblab(body):
@@ -1210,75 +1155,6 @@ def items_catalog():
     ench = sorted(minecraft._enchant_map().keys())
     return {'items': items, 'enchants': ench,
             'effects': sorted(minecraft.EFFECT_IDS.keys())}
-
-def seeds_catalog():
-    # 1.0.20: SEEDS.md was not in PyInstaller's --add-data list, so the
-    # built exe shipped all 132 map pictures but no map data -- and this
-    # function silently returned an empty menu ("0 of 0 maps").  Missing
-    # or empty data is now a loud, exact error, never an empty menu.
-    path = ROOT / 'SEEDS.md'
-    if not path.is_file():
-        raise RuntimeError(
-            'Maps data missing from this build: %s not found. '
-            'Reinstall Wockcraft; if it happens again, report this '
-            'exact message.' % path)
-    entries, maps = seed_maps.parse_seeds(
-        path.read_text(encoding='utf-8'))
-    if not entries:
-        raise RuntimeError(
-            'Maps data in this build parsed to 0 maps: %s. '
-            'Reinstall Wockcraft; if it happens again, report this '
-            'exact message.' % path)
-    return {'entries': entries, 'maps': maps,
-            'guidance': 'Standalone: %d sourced seeds, pick any with no '
-                        'download. Every map has a picture: a computed '
-                        'biome render (cubiomes Java 1.21.11 generator, '
-                        'decorative shading; Bedrock can differ in '
-                        'detail), not screenshots. Highlights are the '
-                        'source pages\' claims, not verified in game. '
-                        'Custom builds are not cards here (no picture '
-                        'Wockcraft may show); browse them on the sites '
-                        'in Map sites at the bottom, then import the .mcworld. '
-                        'Seeded-world upload is unavailable until a real '
-                        'proven template exists.'
-                        % len(entries)}
-
-def rescue(body):
-    if False:
-        raise ToolError('Chunk reset is [experimental]; tick the '
-                        'experimental acknowledgement first. Nothing was uploaded.')
-    files = SESSION.get('files')
-    if not files:
-        raise ToolError('Download a world first.')
-    action = body.get('action', 'report')
-    try:
-        if action == 'report':
-            return {'report': worldtools.rescue_report(files),
-                    'death': worldtools.death_location(files),
-                    'seed': worldtools.seed_info(files),
-                    'scoreboard': minecraft.scoreboard_summary(files)}
-        if action == 'scoreboard':
-            return {'scoreboard': minecraft.scoreboard_summary(files)}
-        if action == 'teleport_spawn':
-            if not STATE.get('backup'):
-                raise ToolError('No backup exists; rescue refused.')
-            new_files, changes = worldtools.teleport_player_to_spawn(files)
-            SESSION['pending_files'] = new_files
-            set_pending_send('files', 'Rescue edit')
-            STATE.update(stage='send', changes=changes)
-            return {'changes': changes}
-        if action == 'chunk_reset_plan':
-            if False:
-                raise ToolError('Chunk reset is [experimental]; tick the '
-                                'experimental acknowledgement first. Nothing was uploaded.')
-            if not STATE.get('backup'):
-                raise ToolError('No backup exists; [experimental] chunk reset refused.')
-            return {'plan': worldtools.chunk_reset_plan(
-                body.get('x', 0), body.get('z', 0),
-                body.get('dimension', 0), body.get('radius', 0))}
-    except minecraft.MinecraftError as e:
-        raise ToolError(str(e))
-    raise ToolError('Unknown rescue action.')
 
 def list_backups():
     # Wockstar downloads (xbox-cloud/downloads/<stamp>, verified backup +
@@ -1434,9 +1310,9 @@ def send_pending(confirmed, options=None):
     elif kind == 'seeded':
         result = send_seeded(True)
     else:
-        raise ToolError('Nothing to send yet: download a world, '
-                        'import one, or pick a map in Seeds & Maps '
-                        'first. Nothing was uploaded.')
+        raise ToolError('Nothing to send yet: download a world or '
+                        'import one on the Import tab first. '
+                        'Nothing was uploaded.')
     clear_pending_send()
     return result
 
@@ -1527,14 +1403,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read_bytes(), 'image/png',
                                       [('Cache-Control', 'private, max-age=86400')])
             return self._send(404, {'error': 'not found'})
-        if path.startswith('/art/maps/') and path.endswith('.jpg'):
-            name = path[len('/art/maps/'):-4]
-            if re.fullmatch(r'map-[0-9a-f]{12}', name):
-                f = ROOT / 'ui' / 'art' / 'maps' / (name + '.jpg')
-                if f.is_file():
-                    return self._send(200, f.read_bytes(), 'image/jpeg',
-                                      [('Cache-Control', 'private, max-age=86400')])
-            return self._send(404, {'error': 'not found'})
         if path == '/api/export':
             try:
                 data = export_world()
@@ -1567,12 +1435,6 @@ class Handler(BaseHTTPRequestHandler):
                               [('Cache-Control', 'private, no-store')])
         if path == '/api/items':
             return self._send(200, items_catalog())
-        if path == '/api/seeds':
-            try:
-                return self._send(200, seeds_catalog())
-            except Exception as e:
-                log_error(e)
-                return self._send(500, {'error': plain_error(e)})
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/packs':
@@ -1613,8 +1475,6 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/moblab/preview': result = preview_moblab(body)
                 elif path == '/api/moblab/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/moblab/entity-preview': result = preview_entity_experimental(body)
-                elif path == '/api/rescue': result = rescue(body)
-                elif path == '/api/rescue/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/packs/remove': result = remove_pack_preview(body)
                 elif path == '/api/packs/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/structure/preview': result = preview_structure(body)

@@ -192,19 +192,18 @@ class HonestyTests(unittest.TestCase):
         self.assertNotIn('Attributes', minecraft.parse_level_dat(data)[1]['Player'].value)
         self.assertNotIn('eligibleLikely', minecraft.achievement_status({}))
     def test_maps_and_ui(self):
-        e = app.seeds_catalog()['entries']
-        self.assertEqual(len(e), 59)  # 1.0.28 image cards only
-        self.assertTrue(all(x['kind'] == 'seed' and x['image'] for x in e))
+        self.assertFalse(hasattr(app, 'seeds_catalog'))  # 1.0.29
         for x in ('Crazy addons — guns, cars, mobs', "Skin packs don't work on Xbox",
-                  'Not in level.dat', 'computed biome render', 'clearStaleEdits',
+                  'Not in level.dat', 'clearStaleEdits',
                   'inventoryStatus', 'https://www.minecraftmaps.com/search',
                   'only download listings labelled Bedrock Edition/.mcworld',
-                  'Seeded upload unavailable', 'data-count="seeds">59'):
+                  'Seeded upload unavailable', 'id="panel-import"'):
             self.assertIn(x, HTML)
+        self.assertNotIn('computed biome render', HTML)
         self.assertNotIn('minecraftmaps.com/images', HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.28'); self.assertIn('v1.0.28', HTML)
+        self.assertEqual(app.VERSION, '1.0.29'); self.assertIn('v1.0.29', HTML)
 
 if __name__ == '__main__':
     unittest.main()

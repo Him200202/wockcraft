@@ -172,8 +172,8 @@ class RescueTests(unittest.TestCase):
         self.assertIn('Nothing was written', prev['warning'])
     def test_ui_experimental_tags_and_ack(self):
         html = (pathlib.Path(__file__).resolve().parent.parent / 'ui' / 'index.html').read_text()
-        self.assertNotIn('panel-mobs', html)  # Mob Lab replaced by Seeds & Maps
-        self.assertIn('Chunk reset [experimental]', html)
+        self.assertNotIn('panel-mobs', html)  # Mob Lab long gone
+        self.assertNotIn('panel-rescue', html)  # Rescue -> Import 1.0.29
         self.assertIn('toastExperimental', html)
         self.assertNotIn('chunk_experimental_ack', html)
     def test_death_location_absent(self):

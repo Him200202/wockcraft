@@ -89,15 +89,9 @@ class V1011(unittest.TestCase):
         self.assertEqual([t.value for t in
                           root["Player"].value["Pos"].value[1]], [10, 70, -5])
 
-    def test_seeds_catalog(self):
-        j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 59)
-        cats = {e["category"] for e in j["entries"]}
-        self.assertGreaterEqual(len(cats), 4)
-        self.assertTrue(all(e["seed"].lstrip("-").isdigit()
-                            for e in j["entries"]))
-        self.assertGreaterEqual(len(j["maps"]), 4)
-        self.assertTrue((ROOT / "SEEDS.md").exists())
+    def test_no_seeds_catalog_1029(self):
+        self.assertFalse(hasattr(app, 'seeds_catalog'))
+        self.assertTrue((ROOT / "SEEDS.md").exists())  # site links only
 
     def test_items_endpoint_shape(self):
         j = app.items_catalog()
@@ -111,8 +105,8 @@ class V1011(unittest.TestCase):
         self.assertNotIn(">Keep</option>", html)
         self.assertNotIn('placeholder="Keep"', html)
         self.assertNotIn("panel-mobs", html)
-        self.assertIn("panel-seeds", html)
-        self.assertIn("Seeds &amp; Maps", html)
+        self.assertIn("panel-import", html)
+        self.assertNotIn("panel-seeds", html)
         self.assertIn("Preset stats", html)
         self.assertIn("itemGrid", html)
         self.assertIn("Super Fast", html)
@@ -123,9 +117,9 @@ class V1011(unittest.TestCase):
         self.assertIn("Download a world first", html)
         self.assertIn("gateEditor", html)
         self.assertIn("Preview edits — recompile save", html)
-        self.assertIn('v1.0.28', html)
+        self.assertIn('v1.0.29', html)
         self.assertEqual(html.count("Send to Xbox</button>"), 1)
-        self.assertEqual(app.VERSION, "1.0.28")
+        self.assertEqual(app.VERSION, "1.0.29")
 
     def test_world_summary_current(self):
         s = mc.world_summary(make_level())

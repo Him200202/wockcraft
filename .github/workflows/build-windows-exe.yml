@@ -18,8 +18,8 @@
 #      background (random port + one-time token, 127.0.0.1 only); see
 #      desktop/WockcraftShell/README.md. The older engine-only folder is
 #      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
-#   5. Release: tag v1.0.28 (matching engine/app.py VERSION). The workflow
-#      also makes build_out/release/Wockcraft-1.0.28-windows-x64-app.zip
+#   5. Release: tag v1.0.29 (matching engine/app.py VERSION). The workflow
+#      also makes build_out/release/Wockcraft-1.0.29-windows-x64-app.zip
 #      (top folder Wockcraft/: shell + engine + _internal + build.json with
 #      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub
 #      Release. Installed Wockcraft builds self-update from THIS fork's
@@ -76,20 +76,19 @@ jobs:
       - name: Build Wockcraft.exe (PyInstaller, onedir)
         run: scripts\build_windows.bat
 
-      # 1.0.20: 1.0.19 shipped all 132 map pictures but no SEEDS.md, so
-      # Seeds & Maps opened empty. Fail the run if any runtime data is
-      # missing from the frozen _internal folder.
-      - name: Verify bundled runtime data (maps must not ship empty)
+      # Fail the run if any runtime data is missing from the frozen
+      # _internal folder. 1.0.29: 0 map pictures (no computed renders).
+      - name: Verify bundled runtime data
         shell: pwsh
         run: |
           $i = "build_out/dist/Wockcraft/_internal"
           foreach ($f in @("SEEDS.md","ui/index.html","ui/art/wockcraft-banner.jpg","ui/art/icon.png","engine/xbox_cloud/windows/native_storage_broker.ps1","NOTICE","LICENSE")) {
             if (-not (Test-Path "$i/$f")) { throw "Bundled data missing: _internal/$f" }
           }
-          $maps = (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count
+          $maps = if (Test-Path "$i/ui/art/maps") { (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count } else { 0 }
           $items = (Get-ChildItem "$i/ui/art/items" -Filter *.png).Count
           Write-Host "bundled: SEEDS.md, $maps map pictures, $items item icons"
-          if ($maps -ne 59) { throw "Only $maps map pictures bundled, expected 59 seed maps" }
+          if ($maps -ne 0) { throw "$maps map pictures bundled, expected 0" }
           if ($items -lt 1) { throw "No item icons bundled" }
 
       # Keep the engine-only folder aside first: package_windows_app.bat

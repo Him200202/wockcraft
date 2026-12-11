@@ -12,8 +12,7 @@ python -m PyInstaller "%ROOT%\engine\main.py" --name Wockcraft --noconsole --one
   --hidden-import engine.app --hidden-import engine.minecraft --hidden-import engine.updater ^
   --hidden-import xbox_cloud.discovery --hidden-import xbox_cloud.native_bridge --hidden-import xbox_cloud.storage --hidden-import xbox_cloud.transport ^
   --hidden-import engine.xbox_cloud.discovery --hidden-import engine.xbox_cloud.native_bridge
-rem 1.0.20: fail the build if runtime data did not land in _internal.
-rem 1.0.19 shipped without SEEDS.md and the maps menu came up empty.
+rem Fail the build if runtime data did not land in _internal.
 if errorlevel 1 exit /b %errorlevel%
 for %%F in (SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_cloud\windows\native_storage_broker.ps1") do (
   if not exist "%ROOT%\build_out\dist\Wockcraft\_internal\%%~F" (
@@ -21,11 +20,11 @@ for %%F in (SEEDS.md "ui\index.html" "ui\art\wockcraft-banner.jpg" "engine\xbox_
     exit /b 1
   )
 )
-rem 1.0.28: exactly the 59 seed map pictures (menu is image cards only), no more, no less.
+rem 1.0.29: 0 map pictures -- no computed renders, no seed cards.
 set /a MAPS=0
 for %%F in ("%ROOT%\build_out\dist\Wockcraft\_internal\ui\art\maps\*.jpg") do set /a MAPS+=1
-if not "%MAPS%"=="59" (
-  echo BUILD FAILED: %MAPS% map pictures bundled, expected 59 seed maps
+if not "%MAPS%"=="0" (
+  echo BUILD FAILED: %MAPS% map pictures bundled, expected 0
   exit /b 1
 )
-echo Bundled data checked: SEEDS.md, ui, map art, Xbox broker.
+echo Bundled data checked: SEEDS.md, ui, 0 map pictures, Xbox broker.

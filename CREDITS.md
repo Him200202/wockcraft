@@ -167,7 +167,6 @@ These are not covered by the GPL, which covers Save Garage's own code and drawin
 | What | Where it comes from | Licence or terms |
 |---|---|---|
 | **Minecraft item icons** (`ui/art/items`) | minecraft.wiki inventory icons (see README) | Minecraft artwork (c) Mojang / Microsoft, fan-made tool |
-| **Seed biome renders** (`ui/art/maps`) | Computed per seed with cubiomes (Java 1.21.11 generator, decorative shading) — not screenshots | Own computation; no game/publisher assets |
 | **Wockcraft banner/icon** | App branding artwork | Decorative branding only, not world data |
 | **[Archivo](https://github.com/Omnibus-Type/Archivo)** font | Omnibus-Type | SIL Open Font License 1.1 (`ui/fonts/Archivo-OFL.txt`) |
 | **[Onest](https://fonts.google.com/specimen/Onest)** font | The Onest project authors | SIL Open Font License 1.1 (`ui/fonts/Onest-OFL.txt`) |

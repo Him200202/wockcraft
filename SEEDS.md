@@ -1,153 +1,24 @@
-# Minecraft Bedrock Seeds — Wockcraft reference
+# Map sites — importing worlds
 
-Researched 2026-12-10 from published seed lists (see Sources). Every seed below was copied from a fetched source — none invented. Highlights are short paraphrases in our own words. **Version matters:** world generation changes between updates, and Java/Bedrock place structures differently even on the same seed, so check a seed on a seed map (Maps section) set to Bedrock + the version noted before committing a long-term world. Two source errors were excluded: a Dexerto 'Dark Oak Mansion' number longer than a 64-bit seed, and a Screen Rant entry whose heading and table gave different seeds.
+1.0.29: seed cards and computed biome renders removed (Professor: we don't want those; nothing fake, generated or guessed). The Seeds & Maps and Rescue tabs are gone — the Import tab covers it all in one place: .mcworld world import, these site links, addon/pack import, structure import, attached packs, and a custom seed you type yourself (copy it, or apply it to a downloaded world). No screenshots or thumbnails are bundled or hotlinked; images are visible on the sites. Download a Bedrock .mcworld there, then use World import on the Import tab.
 
-1.0.22: curated down from 132 to the cool ones only — no filler, no ton of extra seeds. Every map here earned its spot and has a proper name.
+- MinecraftMaps — https://www.minecraftmaps.com — mostly Java. Creators retain all rights; personal non-commercial use, no redistribution without creator permission.
+- MinecraftMaps search — https://www.minecraftmaps.com/search — no Bedrock section found; only download listings labelled Bedrock Edition/.mcworld.
+- CurseForge worlds — https://www.curseforge.com/minecraft/search?class=worlds&page=2&pageSize=20&sortBy=relevancy — this plain Minecraft worlds section is Java. No thumbnails: the official 3rd-party API needs an Overwolf-reviewed, non-transferable API key that must not be disclosed, forbids saving/caching API data and competing products, and grants no express thumbnail licence; Wockcraft has no approved key or written licence, so nothing was scraped, bundled or hotlinked.
+- CurseForge Bedrock maps — https://www.curseforge.com/minecraft-bedrock/search?class=maps&page=1&pageSize=20&sortBy=total+downloads — the Bedrock section.
+- MCPEDL maps — https://mcpedl.com/category/maps/ — Bedrock maps/worlds.
 
-1.0.23: added Weird (crazy/glitched seeds).
+## Texture / resource packs
 
-**Total: 59 maps** — Spawn starts: 11, Structures: 12, Biomes: 13, Loot: 10, Weird: 13. Every map in the menu has a picture.
+Verified 2026-12-10 (CurseForge Bedrock texture-packs class, MCPEDL category). Download a Bedrock .mcpack, then attach it on the Import tab.
 
-1.0.26: MinecraftMaps checked (creators retain all rights; personal non-commercial use, no redistribution without creator permission — no screenshots bundled or hotlinked, screenshots live on their pages). MinecraftMaps is mostly Java; only download listings labelled Bedrock Edition/.mcworld. Seed highlights are source-page claims, not verified in game.
+- CurseForge Bedrock texture packs — https://www.curseforge.com/minecraft-bedrock/search?class=texture-packs&page=1&pageSize=50&sortBy=latest+update
+- MCPEDL resource / texture packs — https://mcpedl.com/category/texture-packs/
 
-1.0.27: CurseForge checked. The plain Minecraft worlds search page is the Java section; Bedrock maps live under /minecraft-bedrock/maps. No thumbnails: the official 3rd-party API needs an Overwolf-reviewed, non-transferable API key that must not be disclosed, forbids saving/caching API data and competing products, and grants no express thumbnail licence; Wockcraft has no approved key or written licence, so nothing was scraped, bundled or hotlinked.
+## Addons / behavior packs
 
-1.0.28: imageless Custom Build cards removed from the menu (Professor: no point adding maps with no images). The menu is image cards only — 59 seeds, each with its computed biome render. A clean Map sites links section stays at the bottom of the tab with the sites Professor gave, because the images are visible on those sites; download a Bedrock .mcworld there, then Worlds → Import.
+Verified 2026-12-10 (CurseForge Bedrock addons class, MCPEDL categories). Behavior packs disable achievements; some addons need experiments — check the creator page.
 
-## Spawn starts (11)
-
-| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
-|---|---|---|---|---|
-| The Frozen Shipwreck | `-321707274` | Bedrock seed templates (current list; no version stated on page) | Beach spawn by the tundra: village, pillager outpost, igloo, ruined portal and an intact stranded shipwreck all nearby. | Minecraft Wiki — Seed Templates |
-| Hoodoo Desert Island | `1738801` | Bedrock seed templates (current list; no version stated on page) | A coastal desert village partly crushed by eroded-badlands hoodoos on a huge desert island, pyramid near spawn. | Minecraft Wiki — Seed Templates |
-| The Two Stronghold Islands | `-5419764247332618627` | Bedrock seed templates (current list; no version stated on page) | Tiny plains island with a stronghold village, a second stronghold-village island east, mainland thousands of blocks away. | Minecraft Wiki — Seed Templates |
-| Trial Chambers Under Spawn | `-5082156891300789959` | Bedrock seed templates (current list; no version stated on page) | Trial chambers directly below spawn, plains and forest above, big mountains to the north. | Minecraft Wiki — Seed Templates |
-| Portal Lake Speedrun | `2394852046` | Bedrock 1.21 | Meadow village by a lake with a completed Nether portal above it and a fortress close on the other side. | Screen Rant |
-| Crater Lake Village | `-9140156359130880927` | 1.21 (Bedrock locations listed) | Taiga village on the rim of a meadow crater lake, with trail ruins, a trial chamber and an ancient city nearby. | GameSkinny |
-| The Floating Village | `7473587241684555307` | 1.21 (Bedrock locations listed) | Savanna village floating in a lukewarm ocean by spawn, shipwrecks on the swim, stronghold under a plains village. | GameSkinny |
-| Jungle Temple Base | `4836258755748035479` | Bedrock 1.21 | A jungle temple right in your face at spawn, ready to use as a first base, with a second temple southwest. | Pro Game Guides |
-| Tiny Islands, Big Ocean | `-9059123557419473814` | Bedrock 1.21 | Hard ocean start on tiny plains islands in a lukewarm ocean: shipwrecks for supplies, mushroom islands east. | Pro Game Guides |
-| The Hidden Valley Lake | `696605053` | Bedrock 1.21 | Birch-forest spawn near a sheltered valley lake, meadow village, ruined portal, ice spikes and a frozen river around. | Screen Rant |
-| Twin Blacksmiths | `3914573096492399393` | Bedrock 1.21 | Spawn between two plains villages, each with a blacksmith, cherry groves north and colder biomes across the ocean. | Pro Game Guides — Village Seeds |
-
-## Structures (12)
-
-| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
-|---|---|---|---|---|
-| The Triple Spawn | `-1695809947167360442` | Bedrock 26.3 / 1.21.11 | Oak village, woodland mansion and pillager outpost all crowded onto one coastal highland at spawn. | 9Minecraft |
-| Dead Village Summit | `2520968568912930408` | Bedrock 26.3 / 1.21.11 | A mansion on a pale-garden peak sharing the summit with a cobwebbed abandoned zombie village. | 9Minecraft |
-| The Buried Mansion | `-2773142526775317183` | Bedrock 26.3 / 1.21.11 | A woodland mansion buried intact inside a dripstone cave under a sinkhole, amethyst geode by its roof. | 9Minecraft |
-| Mansion Rooftop Spawn | `165605352` | Bedrock seed templates (current list; no version stated on page) | You spawn on top of a coastal dark-forest woodland mansion, with trail ruins nearby. | Minecraft Wiki — Seed Templates |
-| Mushroom Island Stronghold | `22061` | Bedrock seed templates (current list; no version stated on page) | Snowy stronghold village with a giant mushroom island at 0,0, plus an abandoned village and ocean monument close. | Minecraft Wiki — Seed Templates |
-| Mountaintop Mansion | `-3444009025687665820` | Bedrock 1.21 | Spawn right next to a mountaintop woodland mansion beside a village, with a ruined portal inside the mansion. | Screen Rant |
-| Shipwreck in the Outpost | `-3173136518338547511` | Bedrock 1.21 | A shipwreck crashed into a pillager outpost by a beach village with a ruined portal. Oddball base material. | Screen Rant |
-| Ice Spikes and Four Cities | `2033516050` | Bedrock 1.21.130 | Ice-spike mountain, a mansion in the dark forest beside it, and four ancient cities nearby. | Sparked Host |
-| Outpost on a Spire | `5086370485496795542` | Bedrock, 26.52 section / Nov 2026 list | A pillager outpost perched atop a tall spire on Bedrock. | Dexerto |
-| The Tower Village | `7226627000711902118` | Bedrock, 26.52 section / Nov 2026 list | A village built up a tower in a harsh landscape: a vertical building challenge with useful resources. | Dexerto |
-| Village Inside a Cave | `7178204071939661938` | Bedrock 1.21 | Taiga village partly generated inside a cave, with a lush cave, mineshaft and small deep-dark section underneath. | Pro Game Guides — Village Seeds |
-| Everything at Spawn | `-6164242300824111422` | Bedrock, 26.52 section / Nov 2026 list | Structures packed at spawn: houses, pillagers, allays, villagers and an ancient city. | Dexerto |
-
-## Biomes (13)
-
-| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
-|---|---|---|---|---|
-| The Jagged Peaks Ring | `297` | Bedrock seed templates (current list; no version stated on page) | Jagged-peaks ring in an elevated meadow, dark forest with pale gardens, ancient cities below, mansion and stronghold villages close. | Minecraft Wiki — Seed Templates |
-| Mushroom Fields Across the Water | `-4021567764695071752` | Bedrock seed templates (current list; no version stated on page) | Facing mushroom fields across a small ocean ringed by mountains, old-growth taiga and cherry groves. | Minecraft Wiki — Seed Templates |
-| Ice Spikes, Ice Caves | `6549320255851000375` | Bedrock seed templates (current list; no version stated on page) | Ice-spikes spawn facing a huge ice-cave system, frozen ocean, snowy plains, villages and igloos farther out. | Minecraft Wiki — Seed Templates |
-| Floating Islands Beach | `-190780752` | Bedrock seed templates (current list; no version stated on page) | Dappled-forest beach with floating islands and poplar trees, abandoned camp, lake and sulfur caves nearby. | Minecraft Wiki — Seed Templates |
-| Lush Cave in the Badlands | `-6098732345511496012` | Bedrock 1.21 | Surface-visible lush cave in the badlands next to a small desert village, deep dark in the cave depths. | Pro Game Guides |
-| The Desert Coral Lake | `4378650023259970150` | Bedrock 1.21 | A coral-reef lake inside a desert, ringed by three desert villages and three desert temples. | Pro Game Guides |
-| The Mangrove Village | `-2075298823559032272` | Bedrock 1.21 | Farming village inside a mangrove swamp, three buried treasures and a trial chamber southwest. | Pro Game Guides |
-| Five Pale Gardens | `2503` | Bedrock 1.21 | Five pale gardens clustered around spawn, plus dungeons, trial chambers, an ancient city and cherry groves. | Screen Rant |
-| The Mountain Road | `100000010198755979` | Bedrock 1.21 | Almost all jagged peaks and ice spikes, split by one wide valley road ending in a meadow. | Screen Rant |
-| Mushrooms in the Ice | `-3286535658713234462` | Bedrock, 26.52 section / Nov 2026 list | Mushroom island among ice spikes with a lush cave in its centre. | Dexerto |
-| Cherry Blossom Island | `2048005618087379093` | Bedrock, 26.52 section / Nov 2026 list | Cherry-blossom island with a village, deep-dark cave, pillager outpost and Nether portal nearby. | Dexerto |
-| Cherry Lake Valley | `9064150133272194` | Bedrock 26.44 | Cherry grove on a C-shaped mountain range overlooking a circular lake valley with two nearly connected plains villages. | Sportskeeda |
-| Pale Plateaus and Fjords | `3515201313347228787` | Bedrock seed templates (current list; no version stated on page) | Dark forest beside massive pale-garden plateaus, river fjords exposing lush caves. | Minecraft Wiki — Seed Templates |
-
-## Loot (10)
-
-| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
-|---|---|---|---|---|
-| A Dozen Ancient Cities | `-7622645434514135135` | 1.21 (Bedrock locations listed) | Badlands over a dozen-plus ancient cities, with savanna and plains villages near spawn to prep in. | GameSkinny |
-| Straight to Diamonds | `-1414064807` | Bedrock 1.21.130 | Spawn by a biome-sized cheese cave dropping to diamond level, pillager outpost, village and ancient city around. | Sparked Host |
-| Two Temples at Spawn | `-5092820108002433452` | Bedrock 1.21 | Two desert temples, desert village, ruined portal and trail ruins at spawn, jungle temple next door. | Screen Rant |
-| Cherry Mountains, Deep Loot | `7889838297273307275` | 1.21 (Bedrock locations listed) | Cherry-grove mountains with a dripstone cavern, three trial chambers and four Bedrock ancient cities. | GameSkinny |
-| Coral Temple Island | `-5278325883332620222` | 1.21 (Bedrock locations listed) | Desert and mangrove island in a coral reef: Bedrock gets two desert villages and three desert temples. | GameSkinny |
-| Shipwreck in the Village | `4572500923176187725` | 26.3 list; marked Bedrock | Seaside village over a frozen ocean with a complete shipwreck in the middle, stronghold and trail ruins listed. | Beebom |
-| The Dried Ghast Rift | `5423500280331580709` | Bedrock 1.21.130 | Taiga spawn by swamp and snowy plains: zombie village, cheese-cave rift with a dried ghast, trial chamber and ruined portal. | Sparked Host |
-| Dripstone to the Deep Dark | `-6778246788154565662` | Bedrock seed templates (current list; no version stated on page) | Wooded-badlands plateau where a dripstone entrance links lush caves to a deep dark ancient city. | Minecraft Wiki — Seed Templates |
-| The Tundra Loot Run | `2372219906418965532` | 26.3 list; marked Bedrock | Snowy tundra packed with villages, igloos, trail ruins, trial chambers and an abandoned village. | Sportskeeda |
-| Four Cities and a Blacksmith | `2860763516609799520` | Bedrock 1.21 | Four ancient cities under the spawn mountains plus a blacksmith village, more cities east and southwest. | Pro Game Guides |
-
-## Weird (13)
-
-Crazy/glitched generation. Version risk: several sources state no version (Beebom console list originally 2021), so structure collisions may generate differently on current Bedrock — check on a seed map first.
-
-| Name | Seed | Bedrock version (as noted by source) | Why it's cool | Source |
-|---|---|---|---|---|
-| The Diagonal Repeat Glitch | `1669320484` | Bedrock Edition; no version stated | Canyons, trees, monster rooms, amethyst geodes and decorations repeat along the positive-negative diagonal. | Minecraft Wiki — Anomalous World Seeds |
-| The Uncovered Chasm Forest | `199` | Bedrock and Java; no version stated | At X=-5900, Z=-5100 an uncovered lush cave and mineshaft sit under a dark forest, mansion nearby on Bedrock. | Game Rant |
-| The Doomed Village | `-5244890357831147264` | Bedrock; no version stated | A pillager tower spawns inside the village at X=66, Z=33 — a placement the source says is only possible in Bedrock. | Game Rant |
-| Three Layers of Wrong | `-2260271473441531330` | Bedrock; no version stated | Two floating islands linked by a waterfall drop into an ocean village, monument and underwater portal below. | Game Rant |
-| The Cherry Blossom Crater | `4669574483087448116` | Java and Bedrock; no version stated | A massive cherry-blossom mountain wraps a deep cave-riddled crater, and Bedrock puts a village inside it. | Game Rant |
-| Minecraft's Worst Captain | `8945404261718843578` | Bedrock 1.21.4 | A shipwreck sits on or through a woodland mansion at X=-500, Y=100, Z=-500. | CraftMC |
-| The Shipwreck Village | `-1981773043` | PS4/Xbox console list; no version stated | Most of a taiga village on a beach, including a house glitched into a shipwreck and farms at a ravine edge. | Beebom — PS4 and Xbox |
-| The Lava-Ravine Outpost | `-322003417` | PS4/Xbox console list; no version stated | A pillager outpost built on top of a lava ravine, described as probably the tallest outpost in the game. | Beebom — PS4 and Xbox |
-| Bastion in the Fortress | `-296825582` | PS4/Xbox console list; no version stated | A bastion glitched into a Nether fortress at X=42, Y=58, Z=14, exposed chests and a blaze spawner nearby. | Beebom — PS4 and Xbox |
-| The Floating Jungle Temple | `-2075578213` | PS4/Xbox console list; no version stated | A jungle temple floats with no blocks touching the ground, colliding with a hill and a tree. | Beebom — PS4 and Xbox |
-| The Skeleton Temple | `-1819585431` | PS4/Xbox console list; no version stated | An exposed skeleton dungeon and spawner generate on the second floor of a desert temple. | Beebom — PS4 and Xbox |
-| The Igloo Stronghold | `331476055` | PS4/Xbox console list; no version stated | An igloo basement connects to a stronghold, separated by only one shared wall. | Beebom — PS4 and Xbox |
-| The Igloo With No Secrets | `-7579317736739329164` | Minecraft 1.21 Bedrock | An igloo atop a hollow hill, leaving the path to its normally hidden basement fully visible. | Pro Game Guides |
-
-
-## Maps — seed-map tools
-
-How to use any of them: (1) get the exact seed — in Bedrock, Play → pencil/Edit on the world → Game → Seed (keep the minus sign); for a new world, paste a seed from above into Create New World → Advanced → World seed. (2) In the tool, paste the seed, set edition to **Bedrock** (not Java — same number, different structure placement) and pick the version that generated the chunks you care about. (3) Toggle the layers you want (villages, mansion, stronghold, trial chambers, biomes…), click a marker for its X/Z, then travel to those coordinates in game (turn on Show Coordinates in Game settings). Seed maps calculate generation; they don't show player builds or looted chests.
-
-- **Chunkbase Seed Map** — https://www.chunkbase.com/apps/seed-map — the standard: biomes + structure icons for Overworld/Nether/End, per-version Bedrock support, hover/click markers for coordinates. Apps hub: https://www.chunkbase.com/ ; its **Seed Finder** (search for seeds matching conditions near spawn, opens results in the Seed Map): https://www.chunkbase.com/apps/seed-finder
-- **MC Seeder (Bedrock)** — https://mcseeder.com/bedrock/ — Bedrock-only map with spawn, villages, strongholds and other structures plus Nether; also a seed finder (set what you want near spawn) and a slime-chunk finder (Bedrock slime chunks are the same in every world). Runs in-browser, nothing to install.
-- **MC Seed Map (Bedrock)** — https://mcseedmap.com/bedrock — Bedrock 1.16–26.60 selectors, 16–20 structure types across dimensions; paste seed, press GO, enable markers, click to copy coordinates, share button keeps seed + map position.
-- **ZAP-Hosting Seed Map** — https://zap-hosting.com/en/tools/minecraft/seed-map — biome-focused (cubiomes in-browser, seed never leaves the device); Bedrock 1.18–1.21 Overworld/End, 'find nearest occurrence' biome search within 6,000 blocks.
-- **MC Seed View** — https://mcseedview.com/about — cubiomes-WebAssembly viewer, Java 1.0–1.21 + Bedrock, structure finder (villages/strongholds/mansions/monuments, 20+ types), seed finder and seed scoring; no account, seeds not sent to a server.
-- **ChunkSeed** — https://chunkseed.com/ — Java/Bedrock map + seed finder; copy the full seed, match edition/version, enable biome/structure layers, verify important markers in game.
-
-Guides used for the how-to above: https://minecraft.pl/en/tools/chunkbase and https://thetechblog.org/chunkbase/ and https://cakehosting.net/en/blog/minecraft-seed-map-chunkbase
-
-## Sources
-
-Seed lists (URLs copied verbatim from search results):
-
-- Minecraft Wiki — Seed Templates (Bedrock's built-in preset seeds): https://minecraft.wiki/w/Seed_templates
-- Pro Game Guides — Best Minecraft 1.21 Bedrock Seeds: https://progameguides.com/minecraft/minecraft-bedrock-seeds/
-- Sparked Host — Best Minecraft Seeds for Bedrock 1.21.130: https://blog.sparkedhost.com/minecraft/best-minecraft-seeds-for-bedrock-1dot21dot130
-- Screen Rant — 24 Best Seeds For Minecraft 1.21 Bedrock Edition: https://screenrant.com/minecraft-best-seeds-bedrock-edition/
-- GameSkinny — Top 20 Best Minecraft 1.21 Seeds (separate Java/Bedrock location tables): https://www.gameskinny.com/tips/top-best-minecraft-121-seeds/
-- 9Minecraft — 11 Rare Woodland Mansion & Forest Village Seeds, Bedrock 26.3/1.21.11: https://www.9minecraft.net/11-rare-woodland-mansion-forest-village-seeds-for-minecraft-26-3-bedrock-edition/
-- Dexerto — 80 best Minecraft seeds (only entries marked Bedrock or Java & Bedrock used): https://www.dexerto.com/minecraft/best-minecraft-seeds-codes-1494121/
-- Beebom — 50 Best Minecraft Seeds, Java & Bedrock (Java-generated; only Bedrock-marked / Java-&-Bedrock entries used, terrain parity only): https://beebom.com/best-minecraft-seeds/
-- Pro Game Guides — Minecraft 1.21 Village Seeds: https://progameguides.com/minecraft/minecraft-village-seeds/
-- Sportskeeda — 60 best Minecraft 26.3 seeds: https://hindi3.sportskeeda.com/minecraft/minecraft-1-21-seeds
-- Sportskeeda — 5 best Minecraft Bedrock 26.44 village seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-village-seeds
-- Sportskeeda — 5 best Minecraft Bedrock 26.44 Cherry Blossom seeds: https://hindi3.sportskeeda.com/minecraft/5-best-minecraft-bedrock-26-40-cherry-grove-blossom-seeds
-
-- Minecraft Wiki — Anomalous world seeds: https://minecraft.wiki/w/Anomalous_world_seeds
-- Game Rant — weirdest seeds: https://gamerant.com/minecraft-best-weirdest-seeds/
-- CraftMC — top seeds February 2025: https://www.craftmc.net/blog/top-4-minecraft-seeds-february-2025
-- Beebom — PS4 and Xbox seeds: https://beebom.com/best-minecraft-seeds-ps4-xbox-one/
-- Map sites (Professor's links; files and screenshots are not rehosted, images are visible on the sites): https://www.minecraftmaps.com and https://www.minecraftmaps.com/search — mostly Java, no Bedrock section found, only download listings labelled Bedrock Edition/.mcworld. https://www.curseforge.com/minecraft/search?class=worlds&page=2&pageSize=20&sortBy=relevancy — the plain /minecraft/ worlds section is Java; the Bedrock section is https://www.curseforge.com/minecraft-bedrock/search?class=maps&page=1&pageSize=20&sortBy=total+downloads
-
-Map tools and guides:
-
-- https://www.chunkbase.com/apps/seed-map
-- https://www.chunkbase.com/apps/seed-finder
-- https://www.chunkbase.com/
-- https://mcseeder.com/bedrock/
-- https://mcseedmap.com/bedrock
-- https://zap-hosting.com/en/tools/minecraft/seed-map
-- https://mcseedview.com/about
-- https://chunkseed.com/
-- https://minecraft.pl/en/tools/chunkbase
-- https://thetechblog.org/chunkbase/
-- https://cakehosting.net/en/blog/minecraft-seed-map-chunkbase
-
+- CurseForge Bedrock addons — https://www.curseforge.com/minecraft-bedrock/search?class=addons&page=1&pageSize=50&sortBy=latest+update
+- MCPEDL mods & addons — https://mcpedl.com/category/mods/
+- MCPEDL addons — https://mcpedl.com/category/mods/addons/

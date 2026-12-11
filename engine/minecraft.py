@@ -1375,49 +1375,6 @@ def world_summary(data):
             "wrap": getattr(_d, "codec", None) or
                     ("xbox-atom" if getattr(_d, "wrapper_prefix", b"") else None)}
 
-def new_seeded_level_dat(seed, name, mode="survival", last_played=0):
-    """1.0.18: a fresh, plain Bedrock level.dat for a seeded world.
-
-    Only the fields a new world needs to be identified and generated
-    (name, seed, mode, difficulty, spawn, generator); Minecraft is
-    expected to fill in the rest and create db/ on first load, which
-    is UNPROVEN and INVENTED, so 1.0.26 disables seeded-world upload
-    until a real proven template exists (nothing guessed).
-    Survival keeps cheats off and never-loaded-in-creative, so the
-    level.dat itself carries no achievement blockers."""
-    if mode not in ("survival", "creative"):
-        raise MinecraftError("Seeded world mode must be survival or creative; "
-                             "nothing was changed")
-    seed = int(seed)
-    if not (-(2 ** 63) <= seed < 2 ** 63):
-        raise MinecraftError("Seed is outside the 64-bit range Minecraft "
-                             "accepts; nothing was changed")
-    name = str(name or "").strip()
-    if not name:
-        raise MinecraftError("Give the seeded world a name first; "
-                             "nothing was changed")
-    creative = mode == "creative"
-    root = {
-        "LevelName": Tag(STRING, name[:64]),
-        "GameType": Tag(INT, 1 if creative else 0),
-        "Difficulty": Tag(INT, 2),
-        "RandomSeed": Tag(LONG, seed),
-        "SpawnX": Tag(INT, 0), "SpawnY": Tag(INT, 64),
-        "SpawnZ": Tag(INT, 0),
-        "Time": Tag(LONG, 0),
-        "LastPlayed": Tag(LONG, int(last_played or 0)),
-        "Generator": Tag(INT, 1),
-        "StorageVersion": Tag(INT, 10),
-        "commandsEnabled": Tag(BYTE, 0),
-        "cheatsEnabled": Tag(BYTE, 0),
-        "hasBeenLoadedInCreative": Tag(BYTE, 1 if creative else 0),
-        "IsHardcore": Tag(BYTE, 0),
-        "MultiplayerGame": Tag(BYTE, 1),
-        "LANBroadcast": Tag(BYTE, 1),
-    }
-    return build_level_dat(10, root)
-
-
 # The Xbox atom wrapper. Professor's 1.0.18 diagnostic proved the
 # level.dat bytes directly -- 00 02 00 00 00 00 01 00 00 00 00 00 00
 # 09 "level.dat" + a normal Bedrock level.dat. Open-source Xbox

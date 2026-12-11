@@ -1,5 +1,4 @@
-"""1.0.19: Catalog + proof cards removed, Seeds & Maps is a full
-visual map menu, and Send to Xbox auto-previews current edits."""
+"""1.0.19 Send auto-preview; map menu removed entirely in 1.0.29."""
 import sys
 import unittest
 from pathlib import Path
@@ -24,37 +23,29 @@ def level():
 
 
 class MapMenuTests(unittest.TestCase):
-    def test_every_map_has_image_name_seed(self):
-        j = app.seeds_catalog()
-        self.assertEqual(len(j["entries"]), 59)
-        seeds=j["entries"]
-        self.assertEqual(len({e["seed"] for e in seeds}), len(seeds))
-        for e in seeds:
-            self.assertTrue(e["name"] and e["category"] and e["highlights"])
-            f = ROOT / 'ui' / e["image"].lstrip('/')
-            self.assertTrue(f.is_file(), e["image"])
-            self.assertGreater(f.stat().st_size, 2000)
-            self.assertEqual(f.read_bytes()[:2], b'\xff\xd8')  # JPEG
-            self.assertTrue(-2**63 <= int(e["seed"]) < 2**63)
-        self.assertIn("not screenshots", j["guidance"])
+    def test_cards_renders_tabs_gone_1029(self):
+        # 1.0.29: Professor doesn't want biome renders either.
+        self.assertFalse(hasattr(app, 'seeds_catalog'))
+        self.assertFalse((ROOT / 'ui/art/maps').exists())
+        self.assertFalse((ROOT / 'engine/seed_maps.py').exists())
+        for gone in ('panel-seeds', 'tab-seeds', 'panel-rescue',
+                     'map-card', 'map-grid', 'seedList', 'loadSeeds',
+                     '/api/seeds\'', 'computed biome render'):
+            self.assertNotIn(gone, HTML)
+        self.assertNotIn('/art/maps/', (ROOT / 'engine/app.py').read_text())
+        self.assertIn('id="panel-import"', HTML)
+        self.assertIn("STANDALONE_TABS=['worlds','import']", HTML)
 
-    def test_menu_ui(self):
-        for hook in ('map-grid', 'map-card', 'seedDetail', 'showSeedDetail',
-                     'data-map', 'Seeded upload unavailable',
-                     'Copy seed', "STANDALONE_TABS=['worlds','seeds']"):
-            self.assertIn(hook, HTML)
-        self.assertIn("/art/maps/", (ROOT / 'engine' / 'app.py').read_text())
-
-    def test_catalog_and_proof_gone_pack_on_worlds(self):
+    def test_catalog_and_proof_gone_pack_on_import(self):
         for gone in ('panel-catalog', 'tab-catalog', 'loadCatalog',
                      'proofCard', 'proof-card', 'Download proof'):
             self.assertNotIn(gone, HTML)
         self.assertFalse((ROOT / 'engine' / 'proof.py').exists())
         self.assertFalse(hasattr(app, 'catalog'))
-        worlds = HTML[HTML.index('id="panel-worlds"'):
-                      HTML.index('id="panel-world"')]
-        self.assertIn('id="packFile"', worlds)
-        self.assertIn('id="listPacks"', worlds)
+        imp = HTML[HTML.index('id="panel-import"'):]
+        imp = imp[:imp.index('</section>')]
+        self.assertIn('id="packFile"', imp)
+        self.assertIn('id="listPacks"', imp)
         self.assertEqual(HTML.count(">Send to Xbox</button>"), 1)
 
 
@@ -90,7 +81,7 @@ class SendAutoPreviewTests(unittest.TestCase):
         app.SESSION['level_data'] = None
         with self.assertRaises(Exception) as cm:
             app.send_pending(True, {})
-        self.assertIn("Seeds & Maps", str(cm.exception))
+        self.assertIn("Import tab", str(cm.exception))
         self.assertNotIn("preview an edit first", str(cm.exception))
 
     def test_ui_auto_preview_and_obvious_button(self):
@@ -102,8 +93,8 @@ class SendAutoPreviewTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, "1.0.28")
-        self.assertIn("v1.0.28", HTML)
+        self.assertEqual(app.VERSION, "1.0.29")
+        self.assertIn("v1.0.29", HTML)
 
 
 if __name__ == '__main__':

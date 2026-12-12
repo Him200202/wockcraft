@@ -4,7 +4,9 @@ from __future__ import annotations
 import copy
 import json
 import re
+import time
 import uuid
+from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit, parse_qsl, urlunsplit
 
 from .common import ToolError, canonical, require_minecraft, sha
@@ -81,8 +83,13 @@ def rebuild_manifest(manifest, replacements):
 
 
 class Storage:
-    def __init__(self, transport, identity, target, *, base=BASE, contract="107", update_method="PUT"):
+    # 1.0.48 (ported from Wockstar 1.57.0; roxxiee.5oh, Discord, 10 Dec 2026): a lock id kept on disk from a send that
+    # may still hold the cloud's lock is forgotten after this long, whatever happened to it
+    LOCK_MEMORY = 7 * 24 * 3600
+
+    def __init__(self, transport, identity, target, *, base=BASE, contract="107", update_method="PUT", lock_file=None):
         self.http, self.identity, self.target = transport, identity, target
+        self.lock_file = Path(lock_file) if lock_file else None
         self.base, self.contract, self.update_method = base.rstrip("/"), contract, update_method
         if self.base != BASE:
             raise ToolError("Live service base must be Microsoft's title storage endpoint")
@@ -173,22 +180,117 @@ class Storage:
             raise ToolError("Untrusted BlobUri host; no data sent")
         return uri
 
+    # ---- the cloud's lock (1.0.48, ported from Wockstar 1.57.0) ----
+    # A send takes the account's lock on Minecraft's cloud storage (PUT /lock, with our own lock id in x-xbl-lock-ext) and
+    # gives it back at the end (DELETE /lock). Before 1.0.48 the lock id was made new for every send and dropped on any
+    # failure, so a lock Wockcraft may still hold was never given back: an AcquireLock whose answer never came (no
+    # answer in time, the broker closed), a ReleaseLock that failed, or Wockcraft closed part way. The id is now kept in
+    # lock_file (per account and game) from before the PUT until a DELETE is answered, and the next send gives that lock
+    # back first; it asks with the same id only when that leftover is still remembered (the release got no settling
+    # answer), and with a new id once the leftover was released or forgotten. What the service does with a lock nobody
+    # gives back is not known here.
+    def _lock_key(self):
+        return "%s/%s" % (self.identity.xuid, self.target["scid"])
+
+    def _locks(self):
+        if not self.lock_file:
+            return {}
+        try:
+            data = json.loads(self.lock_file.read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write_locks(self, data):
+        if not self.lock_file:
+            return
+        try:
+            self.lock_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.lock_file.with_name(self.lock_file.name + ".tmp")
+            tmp.write_text(json.dumps(data), "utf-8")
+            tmp.replace(self.lock_file)
+        except OSError:
+            pass                                # only the next send's tidy-up needs it
+
+    def remembered_lock(self):
+        """The lock id a send of this account and game may still hold in the cloud ({'ext', 'since', 'uploaded'}), or None."""
+        entry = self._locks().get(self._lock_key())
+        if not isinstance(entry, dict) or not isinstance(entry.get("ext"), str) \
+                or not re.fullmatch(r"[A-Za-z0-9+/]{22}==", entry["ext"]):
+            return None
+        try:
+            if time.time() - float(entry.get("since", 0)) > self.LOCK_MEMORY:
+                return None
+        except (TypeError, ValueError):
+            return None
+        return entry
+
+    def _remember_lock(self, ext, uploaded=False):
+        data = self._locks()
+        old = data.get(self._lock_key()) if isinstance(data.get(self._lock_key()), dict) else {}
+        data[self._lock_key()] = {"ext": ext, "since": old.get("since") if old.get("ext") == ext else time.time(),
+                                  "uploaded": bool(uploaded or (old.get("ext") == ext and old.get("uploaded")))}
+        self._write_locks(data)
+
+    def _forget_lock(self):
+        data = self._locks()
+        if data.pop(self._lock_key(), None) is not None:
+            self._write_locks(data)
+
     def acquire_lock(self):
+        """Take the lock, with the id a send that didn't give its lock back used (remembered_lock), else a new one. When
+        the cloud answered no (ServiceError), lock_ext is None; when no answer came, the cloud may have given the lock,
+        so lock_ext stays set and the caller gives it back (release_lock) as after any other failure."""
         import base64
-        self.lock_ext = base64.b64encode(uuid.uuid4().bytes).decode()
+        left = self.remembered_lock()
+        self.lock_ext = left["ext"] if left else base64.b64encode(uuid.uuid4().bytes).decode()
+        self._remember_lock(self.lock_ext)      # before the request: an answer that never comes still leaves it known
         try:
             return self.call("PUT", "/lock?" + urlencode({"friendlyName": "Xbox Save Transfer"}),
                              stage="AcquireLock", extra={"x-xbl-lock-ver": "1"}, expected=(200, 201)).json()
-        except Exception:
-            self.lock_ext = None
+        except Exception as exc:
+            if getattr(exc, "status", None) is not None:
+                self.lock_ext = None            # the cloud answered: this request took no lock
+                if not left:
+                    self._forget_lock()
             raise
 
     def release_lock(self, uploaded=False):
+        """Give the lock back, asking twice when the first answer never came. The id stays remembered until the cloud
+        answers the DELETE (any answer but one it may give for a request that never reached it: 429, 5xx)."""
+        if self.lock_ext:
+            self._remember_lock(self.lock_ext, uploaded)
+            uploaded = bool((self.remembered_lock() or {}).get("uploaded")) or uploaded
         try:
-            self.call("DELETE", "/lock?newSavesUploaded=" + str(uploaded).lower(),
-                      stage="ReleaseLock", expected=(200, 204))
+            for attempt in range(2):
+                try:
+                    self.call("DELETE", "/lock?newSavesUploaded=" + str(bool(uploaded)).lower(),
+                              stage="ReleaseLock", expected=(200, 204))
+                    self._forget_lock()
+                    return
+                except Exception as exc:
+                    status = getattr(exc, "status", None)
+                    if status is not None and status != 429 and not 500 <= int(status) <= 599:
+                        self._forget_lock()     # answered: there is no lock of ours to give back (or it isn't ours)
+                        raise
+                    if attempt:
+                        raise
+                    time.sleep(1)
         finally:
             self.lock_ext = None
+
+    def release_leftover(self):
+        """Before a send: give back the lock a previous send may still hold (remembered_lock). 'released', 'failed', or
+        None when there is none."""
+        left = self.remembered_lock()
+        if not left:
+            return None
+        self.lock_ext = left["ext"]
+        try:
+            self.release_lock(uploaded=left.get("uploaded"))
+            return "released"
+        except Exception:
+            return "failed"
 
     def upload_atom(self, atom, data, progress, *, block_size=4 * 1024 * 1024):
         import base64

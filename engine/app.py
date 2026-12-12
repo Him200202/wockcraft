@@ -11,7 +11,9 @@ stops plain-words with nothing uploaded.
 import base64
 import hashlib
 import json
+import math
 import re
+import time
 import os
 import sys
 import threading
@@ -22,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.47'
+VERSION = '1.0.48'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -131,6 +133,61 @@ def finish_progress(label=None, error=None):
 def get_progress():
     return dict(PROGRESS)
 
+# 1.0.48: the Xbox lock, ported from Wockstar 1.57.0
+# (xbox_cloud/controller.py lock_wait + app.py pause()). When Minecraft
+# on another device holds the cloud's lock, uploads.take_lock waits and
+# asks again (30/30/60/60 s, or the answer's Retry-After) instead of
+# failing on the first 409, and a lock an earlier send may still hold
+# is given back first. Wockstar's wait can be stopped by its Cancel
+# job; Wockcraft has no cancel job or endpoint (a POST runs to
+# completion under LOCK and the UI only polls /api/progress), so this
+# wait never pretends to be cancelled -- it always runs its seconds
+# out and returns False, and the label tells the user the one thing
+# that does help: fully quit Minecraft.
+def _lock_wait(seconds, attempt, tries):
+    """Wait before asking for the Xbox lock again, counting the seconds
+    down in PROGRESS (the UI polls it every 500 ms). The label that was
+    up before the wait goes back up afterwards, so a delete or send
+    that then goes through is never left saying it is waiting. False
+    always: there is no Cancel to stop it (see above)."""
+    before = (PROGRESS.get('label'), PROGRESS.get('pct'))
+    end = time.monotonic() + seconds
+    try:
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            set_progress(
+                'Minecraft is holding the Xbox lock. Waiting… asks '
+                'again in %ds (try %d of %d). Fully quit Minecraft now '
+                'and this goes on by itself.'
+                % (math.ceil(left), attempt, tries))
+            time.sleep(min(1.0, left))
+    finally:
+        set_progress(before[0] or 'Working…', before[1])
+
+def _take_lock(storage):
+    """The lock for the delete / replace / new-world paths, exactly as
+    uploads.execute takes it for a send: a lock an earlier send may
+    still hold (its answer never came, or its release failed) given
+    back first, then uploads.take_lock waiting between tries while
+    Minecraft holds it. getattr-style checks like execute's, so a
+    storage without the leftover bookkeeping still locks plainly."""
+    leftover = (storage.release_leftover()
+                if hasattr(storage, 'release_leftover') else None)
+    if leftover:
+        log('A lock an earlier send may still have held was %s.'
+            % ('given back first' if leftover == 'released'
+               else 'not given back; asking for the lock anyway'))
+    def record(stage, **fields):
+        if stage == 'LockWait':
+            log('Minecraft is holding the Xbox lock; waiting %s s '
+                'before try %s.' % (fields.get('seconds'),
+                                     fields.get('attempt')))
+        else:
+            log('Xbox lock: %s %s' % (stage, fields or ''))
+    return uploads.take_lock(storage, record, _lock_wait)
+
 # Wockstar's Xbox error wording (ui/xbox-download.js), Minecraft wording.
 XBOX_ERRORS = {
  'xbox_windows_required':'Xbox cloud worlds need Windows and the Xbox app.',
@@ -161,7 +218,7 @@ XBOX_ERRORS = {
  'xbox_delete_refused':'Xbox refused the experimental cloud delete, so the world was not deleted. This delete is unproven -- no public tool does it -- and the full backup made first is kept.',
  'xbox_service_busy':'Xbox cloud storage is busy or down right now. Wait a few minutes, then try again.',
  'xbox_network':'Wockcraft could not reach Xbox cloud storage. Check your internet connection, VPN or firewall, then try again.',
- 'xbox_cloud_locked':'Another device is using this world right now. Close Minecraft on your Xbox (and any PC running it), wait a minute, then send again.',
+ 'xbox_cloud_locked':'Minecraft is holding the Xbox lock on another device. Fully quit Minecraft on your Xbox (Xbox button > Minecraft > Quit -- Quick Resume keeps the lock), close Minecraft on any PC (including Minecraft opened from the Xbox app), then try again. Your edits and pending send are kept.',
  'xbox_cloud_timeout':'Xbox cloud storage did not answer in time. Wait a minute, then try again.',
  'xbox_windows_arm':'The Xbox app sign-in did not start for Wockcraft on this Windows on ARM PC. Install the latest Windows updates, update the Xbox app and Gaming Services, restart, then try again.',
 }
@@ -254,7 +311,8 @@ def require_connection():
         fresh = broker_for(target)
         try:
             storage = Storage(Transport(fresh),
-                              native_bridge.NativeIdentity(fresh), target)
+                              native_bridge.NativeIdentity(fresh), target,
+                              lock_file=DATA / 'xbox-cloud' / 'locks.json')
         except Exception:
             fresh.close(); raise
         SESSION.update(broker=fresh, storage=storage)
@@ -778,7 +836,10 @@ def choose_game(index):
     target = require_minecraft(game['target'])
     broker = broker_for(target)
     try:
-        storage = Storage(Transport(broker), native_bridge.NativeIdentity(broker), target)
+        # locks.json beside downloads/transfers (Wockstar: root/locks.json):
+        # the lock id a send may still hold, per account and game.
+        storage = Storage(Transport(broker), native_bridge.NativeIdentity(broker), target,
+                          lock_file=DATA / 'xbox-cloud' / 'locks.json')
         containers, _pages = storage.list_containers()
     except Exception:
         broker.close(); raise
@@ -1047,7 +1108,23 @@ def delete_world(container_name, confirmed):
     locked = delete_attempted = False
     try:
         set_progress('Deleting cloud world…')
-        storage.acquire_lock(); locked = True
+        try:
+            _take_lock(storage)
+        except Exception as e:
+            # The backup was made BEFORE the lock, so a lock failure
+            # must name it -- without losing the status / waited time
+            # errors.classify reads off the original (xbox_cloud_locked,
+            # "still locked after waiting N min"). Nothing else has
+            # run yet: the world list, the open world and any pending
+            # send are untouched.
+            wrapped = ToolError('%s (nothing was deleted; full backup '
+                                'kept: %s)' % (e, folder.name))
+            for attr in ('status', 'stage', 'code', 'description',
+                         'lock_waited', 'retry_after'):
+                if hasattr(e, attr):
+                    setattr(wrapped, attr, getattr(e, attr))
+            raise wrapped from e
+        locked = True
         current, response = storage.manifest(name)
         if response.headers.get('etag') != etag \
                 or reference_fingerprint(current) != record.get('manifest_fingerprint'):
@@ -1077,7 +1154,9 @@ def delete_world(container_name, confirmed):
                             'say it is deleted. Full backup kept: '
                             + folder.name)
     finally:
-        if locked:
+        # also after an AcquireLock that got no answer (lock_ext still
+        # set): the cloud may have given the lock (Wockstar execute)
+        if locked or getattr(storage, 'lock_ext', None):
             try: storage.release_lock(uploaded=delete_attempted)
             except Exception: pass
     STATE['worlds'] = [w for w in (STATE.get('worlds') or [])
@@ -1288,7 +1367,10 @@ def send_back(confirmed):
     set_progress('Preparing send…')
     uploads.prepare(folder, [SESSION['container']], 'edited', directory)
     set_progress('Sending to Xbox…')
-    journal = uploads.execute(SESSION['storage'], directory, directory / 'after-upload')
+    # execute gives a leftover lock back itself; wait= is the same
+    # counting-down lock wait the other paths use
+    journal = uploads.execute(SESSION['storage'], directory, directory / 'after-upload',
+                              wait=_lock_wait)
     if not journal.get('cloud_verified'):
         raise ToolError('xbox_readback_failed')
     set_progress('Checking the cloud copy…')
@@ -1673,7 +1755,7 @@ def _send_import_replace(storage, files, encoded, display_name=None, baseline=No
     locked = updated = update_attempted = False
     try:
         set_progress('Checking cloud…')
-        storage.acquire_lock(); locked = True
+        _take_lock(storage); locked = True
         current, response = storage.manifest(name)
         etag = response.headers.get('etag') or SESSION['etag']
         if not etag:
@@ -1729,7 +1811,9 @@ def _send_import_replace(storage, files, encoded, display_name=None, baseline=No
                 'diagnostic': diagnostic,
                 'uploadedFiles': len(changed), 'totalFiles': len(encoded)}
     finally:
-        if locked:
+        # lock_ext: an AcquireLock that got no answer may still have
+        # taken the lock, so it is given back too (Wockstar execute)
+        if locked or getattr(storage, 'lock_ext', None):
             try: storage.release_lock(uploaded=updated or update_attempted)
             except Exception: pass
 
@@ -1804,7 +1888,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
     locked = created = False
     try:
         set_progress('Sending to Xbox…')
-        storage.acquire_lock(); locked = True
+        _take_lock(storage); locked = True
         intended, _changed = _upload_import_atoms(storage, encoded)
         set_progress('Creating new world on Xbox…')
         storage.create(container, intended); created = True
@@ -1844,7 +1928,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
                 'diagnostic': diagnostic,
                 'note': note or 'New world created on Xbox -- nothing was replaced; a local snapshot of the new world was kept.'}
     finally:
-        if locked:
+        if locked or getattr(storage, 'lock_ext', None):
             try: storage.release_lock(uploaded=created)
             except Exception: pass
 

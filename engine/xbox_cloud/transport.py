@@ -50,9 +50,10 @@ class Response:
 
 
 class ServiceError(ToolError):
-    def __init__(self, stage, status, code=None, description=None):
+    def __init__(self, stage, status, code=None, description=None, retry_after=None):
         self.stage, self.status, self.code = stage, status, code
         self.description = description
+        self.retry_after = retry_after          # the answer's Retry-After in seconds, when it gave one (1.0.48: the lock's wait)
         super().__init__(f"{stage}: HTTP {status}, service code={code or 'unknown'}" + (f"; {description}" if description else ''))
 
 
@@ -73,6 +74,15 @@ def error_description(response):
         return value[:300]
     except (ValueError, TypeError):
         return None
+
+
+def retry_after(response):
+    """The seconds an answer's Retry-After asks for, or None (missing, a date, or nonsense)."""
+    try:
+        value = float(response.headers.get('retry-after'))
+    except (TypeError, ValueError):
+        return None
+    return value if 0 <= value <= 86400 else None
 
 
 def error_code(response):
@@ -206,7 +216,7 @@ class Transport:
                 except ValueError:
                     seconds = 1
                 if seconds > 30:
-                    raise ServiceError(stage, r.status_code, error_code(r), error_description(r))
+                    raise ServiceError(stage, r.status_code, error_code(r), error_description(r), retry_after(r))
                 time.sleep(max(0, seconds))
                 continue
-            raise ServiceError(stage, r.status_code, error_code(r), error_description(r))
+            raise ServiceError(stage, r.status_code, error_code(r), error_description(r), retry_after(r))

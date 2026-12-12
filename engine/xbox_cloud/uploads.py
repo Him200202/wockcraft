@@ -1,9 +1,11 @@
 # Copyright (C) 2026 LotteWS. GNU GPL v3; see LICENSE.
 """Game-independent, version-checked replacement of existing Connected Storage files."""
 import copy
+import math
+import time
 import uuid
 from pathlib import Path
-from . import workspaces
+from . import errors, workspaces
 from .backup import backup,verify,select_container
 from .common import ToolError,read_json,require_minecraft,write_json,safe_file,sha,canonical,now
 from .storage import atoms_of,rebuild_manifest,reference_fingerprint
@@ -73,7 +75,34 @@ def same_target(a,b):
     return all(str(a.get(k,''))==str(b.get(k,'')) for k in ('xuid','title_id','scid','pfn'))
 
 
-def execute(storage,directory,after_path,progress=lambda *args,**kwargs:None):
+# 1.0.48 (ported from Wockstar 1.57.0; roxxiee.5oh, Discord, 10 Dec 2026): when another device holds the cloud's lock
+# (AcquireLock: HTTP 409, service code 2019, "locked by another client"), a send waits and asks again: these seconds
+# between tries, 3 minutes in all, or what the answer's Retry-After asks for (5 s to 2 minutes). (Wockstar's comment says
+# "with the same lock id", but its code only reuses an id that was already remembered before the try: a fresh id refused
+# with no leftover is forgotten, so the next try mints a new one. This port copies the code exactly.) How long the cloud
+# keeps a lock nobody gives back is not known; this only covers a game that closes, or a lock that ends, while Wockcraft waits.
+LOCK_WAITS=(30,30,60,60)
+
+
+def take_lock(storage,record,wait=None):
+    """storage.acquire_lock(), waiting between tries while another device holds the lock (wait(seconds, try, tries) is
+    True when Cancel stopped it). The lock error it ends with carries lock_waited: the seconds waited for it."""
+    start=time.monotonic()
+    for attempt in range(len(LOCK_WAITS)+1):
+        try:
+            return storage.acquire_lock()
+        except Exception as exc:
+            if wait is None or not errors.lock_refusal(exc):raise
+            if attempt<len(LOCK_WAITS):
+                seconds=LOCK_WAITS[attempt];asked=getattr(exc,'retry_after',None)
+                if asked:seconds=min(max(int(math.ceil(asked)),5),120)
+                record('LockWait',seconds=seconds,attempt=attempt+1)
+                if not wait(seconds,attempt+1,len(LOCK_WAITS)):continue
+            exc.lock_waited=int(time.monotonic()-start)
+            raise
+
+
+def execute(storage,directory,after_path,progress=lambda *args,**kwargs:None,wait=None):
     directory=Path(directory);plan,source=validate_plan(directory);require_minecraft(plan['target']);require_minecraft(storage.target)
     if not same_target(plan['target'],storage.target) or storage.identity.xuid!=plan['target']['xuid']:raise ToolError('The connected account or game differs from the upload preview')
     if storage.http.audit.environment!='microsoft-live' and not storage.http.mock:raise ToolError('Unsupported transport environment')
@@ -86,7 +115,10 @@ def execute(storage,directory,after_path,progress=lambda *args,**kwargs:None):
         journal['stage']=stage;write_json(directory/'journal.json',journal);progress(stage)
     record('Preflight')
     try:
-        storage.acquire_lock();locked=True;record('AcquireLock')
+        # a lock an earlier send may still hold (its answer never came, or its release failed): given back first
+        leftover=storage.release_leftover() if hasattr(storage,'release_leftover') else None
+        if leftover:record('ReleaseLeftoverLock',result=leftover)
+        take_lock(storage,record,wait);locked=True;record('AcquireLock')
         fresh=backup(storage,directory/'before-upload');record('IndependentBackupVerified')
         preflight={}
         ids={a['atom'].split(',')[0].lower() for c in fresh['containers'] for a in c['atoms']}
@@ -137,7 +169,8 @@ def execute(storage,directory,after_path,progress=lambda *args,**kwargs:None):
         record('Failed',error_type=type(exc).__name__,index_update_confirmed=updated)
         raise
     finally:
-        if locked:
+        # also after an AcquireLock that got no answer (lock_ext still set): the cloud may have given the lock
+        if locked or getattr(storage,'lock_ext',None):
             try:storage.release_lock(uploaded=updated or update_attempted);record('ReleaseLock')
             except Exception as exc:
                 journal['lock_release_failed']=True;record('ReleaseLockFailed',error_type=type(exc).__name__)

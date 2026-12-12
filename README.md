@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.47 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.48 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -860,3 +860,8 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.48 additions
+
+- Xbox lock handling ported from Wockstar 1.57.0 (Professor's 409/2019 "locked by another client"): a lock Wockcraft may still hold is remembered in `xbox-cloud/locks.json` and given back first; when Minecraft holds the lock, sends, imports and delete wait and ask again (30/30/60/60 s, or the answer's Retry-After within 5 s-2 min) with a per-second countdown and try count in the progress label, so fully quitting Minecraft lets the operation go on by itself. Never `breakLock=true`. Still locked after the waits: plain error telling you to fully quit Minecraft on Xbox (Xbox button > Minecraft > Quit -- Quick Resume keeps the lock) and close PC Minecraft; edits, pending send and (for delete) the full backup are kept. No cancel button: Wockcraft has no job-cancel system. Unproven live until Professor's Xbox test.
+

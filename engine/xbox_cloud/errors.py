@@ -160,6 +160,12 @@ def locked(exc, text, status):
             or bool(LOCK_TEXT.search(text)) or bool(m and m.group(1) in LOCK_CODES))
 
 
+def lock_refusal(exc):
+    """True when the cloud answered a request with its lock held by another device (a send may wait and ask again)."""
+    status = getattr(exc, 'status', None)
+    return status is not None and locked(exc, str(exc), status)
+
+
 def from_status(status):
     status = int(status)
     if status in (401, 403):
@@ -185,6 +191,9 @@ def classify(exc):
         m = re.search(r'\bHTTP (\d{3})\b', text)
         status = m and m.group(1)
     if status and locked(exc, text, status):
+        waited = getattr(exc, 'lock_waited', 0) or 0
+        if waited >= 60:                        # the send waited for the lock first (uploads.take_lock): the card says how long
+            text += ' (still locked after waiting %d min)' % (waited // 60)
         return 'xbox_cloud_locked', text
     # 1.0.24: a 409/412 at CreateSavedGame is Xbox refusing to create a
     # NEW world (standalone import / seeded world), not a downloaded

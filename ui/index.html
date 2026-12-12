@@ -3020,7 +3020,9 @@ details.sr h4 { margin: var(--sg-space-5) 0 var(--sg-space-2); font-size: calc(v
    blue); no green anywhere. The bar is hidden until an action starts. */
 #busyBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: none; align-items: center; gap: .7rem; background: #000; border-top: 1px solid #0a6cff; padding: .6rem 1rem; color: #fff; font-weight: 600; }
 #busyBar.on { display: flex; }
-#busyText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.0.48: the Xbox lock wait label is a full sentence (countdown +
+   fully quit Minecraft), so the busy text wraps instead of ellipsis */
+#busyText { white-space: normal; overflow-wrap: anywhere; }
 #busyBar .bar { flex: 1; height: .45rem; min-width: 4rem; background: #161616; border-radius: 999px; overflow: hidden; }
 #busyBar .bar i { display: block; height: 100%; width: 0; background: #0a6cff; transition: width .25s ease; }
 #busyBar .bar.indet i { width: 40%; animation: wc-indet 1.2s ease-in-out infinite; }
@@ -5868,7 +5870,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.47. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.47</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.48. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.48</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6112,7 +6114,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.47</span></span>
+      <span class="foot-actions"><span id="version">v1.0.48</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->

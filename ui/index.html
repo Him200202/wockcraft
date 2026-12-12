@@ -5726,7 +5726,8 @@ main>*{margin-block:0;min-width:0}
 .gamemode-group{border:1px solid var(--sg-line-2);border-radius:var(--sg-radius-sm);padding:var(--sg-space-4);margin-bottom:var(--sg-space-4)}
 .gamemode-group .field .name{font-size:1.05rem;font-weight:700}
 .gamemode-group select{font-size:1rem;padding:.45rem .6rem}
-@media (max-width:640px){.world-row{grid-template-columns:7rem minmax(0,1fr)}.world-row .btn{grid-column:1/-1}}
+.world-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:640px){.world-row{grid-template-columns:7rem minmax(0,1fr)}.world-row>.btn,.world-actions{grid-column:1/-1}.world-actions{justify-content:flex-start}}
 .changes{margin:var(--sg-space-4) 0 0;padding-inline-start:1.1rem;display:grid;gap:.4rem;color:var(--sg-text-2);font-size:var(--sg-text-small)}
 .changes:empty{display:none}
 .err{color:var(--sg-sign-red-text)} .ok{color:var(--sg-lagoon)}
@@ -5867,7 +5868,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.46. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.46</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.47. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.47</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6111,7 +6112,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.46</span></span>
+      <span class="foot-actions"><span id="version">v1.0.47</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6163,7 +6164,8 @@ async function runTask(label,fn,statusEl){busyStart(label);
   if(statusEl)statusEl.textContent='Failed: '+msg;
   return null}
  finally{busyEnd()}}
-async function confirmSend(path,btn,statusEl){if(!window.confirm(UPLOAD_WARNING+'\n\n'+CONFIRM_EXTRA))return null;
+async function confirmSend(path,btn,statusEl){const extra=(pendingSendLabel||'').startsWith('Restore deleted world as new world')?'This is experimental. It creates the deleted world again as a new cloud world and replaces nothing; the full backup stays on this PC.':CONFIRM_EXTRA;
+ if(!window.confirm(UPLOAD_WARNING+'\n\n'+extra))return null;
  return runBusy(btn,'Sending to Xbox…',()=>api(path,{confirmed:true,options:(typeof worldLoaded!=='undefined'&&worldLoaded)?collectEditOptions():undefined}),statusEl)}
 async function api(path,body){let r;
  try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
@@ -6212,9 +6214,13 @@ function renderWorlds(worlds){
  $('worlds').innerHTML=worlds.length?worlds.map(w=>{
   const name=w.levelName||w.displayName||w.container;
   if(w.settings)return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="/art/icon.png"><span class="world-meta"><span class="world-name-row"><span class="nm">SETTINGS</span><span class="mode-badge mode-unknown">Not a world</span></span><span class="detail">Minecraft options.txt, not a world. Read-only diagnostic: downloads it, shows skin-related key names only, values redacted. Nothing written.'+(fmtSize(w.sizeBytes)?' · '+esc(fmtSize(w.sizeBytes)):'')+(fmtWhen(w.cloudAt)?' · Cloud: '+esc(fmtWhen(w.cloudAt)):'')+'</span></span><button class="btn primary" data-settings-diagnostic="1">Download SETTINGS diagnostic</button></div>';
-  return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button></div>'}).join('')
+  return '<div class="world-row"><img class="world-thumb" loading="lazy" alt="" src="'+esc(w.previewUrl||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="world-name-row"><span class="nm">'+esc(name)+'</span>'+modeBadge(w)+'</span><span class="detail">'+esc(worldDetails(w))+'</span></span><span class="world-actions"><button class="btn primary" data-c="'+esc(w.container)+'">Download &amp; edit</button><button class="btn danger small" data-delete-world="'+esc(w.container)+'" data-delete-name="'+esc(name)+'">Delete</button></span></div>'}).join('')
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}));
+ document.querySelectorAll('[data-delete-world]').forEach(b=>b.onclick=()=>{const name=b.dataset.deleteName||b.dataset.deleteWorld;
+  /* 1.0.47: experimental, cloud only. No public tool proves this delete, Xbox may refuse it, and the console copy may sync the world straight back -- the confirm says so, and a full verified backup is made before any delete attempt. */
+  if(!window.confirm('Delete "'+name+'" from Xbox cloud?\n\nExperimental and cloud only: this does not delete the copy on your console, and no public tool has proven Xbox allows it -- Xbox may refuse. Fully quit Minecraft first. Wockcraft makes a full verified backup first, and that backup can be restored as a new world from Backups. The console copy may bring this world back when Minecraft syncs again.'))return;
+  runBusy(b,'Backing up and deleting…',async()=>{const r=await api('/api/world/delete',{container:b.dataset.deleteWorld,confirmed:true});showState(r.state);renderWorlds(r.worlds);showToast('"'+name+'" deleted from Xbox cloud only. Full backup kept: '+r.backup+' — restore it as a new world from Backups. The console copy may bring it back.','ok',9000)})});
  document.querySelectorAll('[data-settings-diagnostic]').forEach(b=>b.onclick=()=>runSettingsDiagnostic(b))}
 $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
  gamesAvailable=j.games.length>0;
@@ -6285,7 +6291,7 @@ async function sendToXbox(btn){
  /* 1.0.45: a chosen world icon is NEVER silently skipped either. */
  if(worldLoaded&&$('iconFile').files[0]&&iconSig($('iconFile').files[0])!==ICON_APPLIED){
   const ok=await runBusy(btn,'Setting icon…',()=>applyIcon(),$('sendStatus'));if(!ok)return}
- if(worldLoaded&&(hasUnsavedEdits()||!pendingSendLabel)){ /* 1.0.43: preview chains onto pending files server-side, so LevelDB edits + packs send together */
+ if(worldLoaded&&!(pendingSendLabel||'').startsWith('Restore deleted world as new world')&&(hasUnsavedEdits()||!pendingSendLabel)){ /* 1.0.43: preview chains onto pending files server-side, so LevelDB edits + packs send together. 1.0.47: never onto a deleted world being restored as new -- it goes back as itself */
   const ok=await runBusy(btn,'Recompiling current edits…',()=>previewEdits(),$('sendStatus'));
   if(!ok)return;
   $('sendStatus').textContent='Current edits recompiled — confirm to send them to Xbox.'}
@@ -6314,10 +6320,13 @@ document.querySelectorAll('.round[data-tab]').forEach(t=>t.onclick=()=>selectTab
 $('snapshot').onclick=()=>runBusy($('snapshot'),'Saving backup…',async()=>{const j=await api('/api/backups/snapshot');
  $('backupNote').textContent='Snapshot saved: '+j.backup});
 $('listBackups').onclick=()=>runBusy($('listBackups'),'Loading backups…',async()=>{const rb=await fetch('/api/backups');if(!rb.ok)throw new Error('Could not load backups.');const j=await rb.json();
- $('backupNote').textContent=j.note;$('backupList').innerHTML=j.backups.map(b=>'<div class="list-row"><span class="nm">'+b.name+'</span><span class="detail">'+(b.container||'')+'</span><span class="row"><button class="btn" data-restore="'+b.name+'">Restore preview</button></span></div>').join('');
+ $('backupNote').textContent=j.note;$('backupList').innerHTML=j.backups.map(b=>'<div class="list-row"><span class="nm">'+esc(b.name)+'</span><span class="detail">'+esc(b.container||'')+(b.deletedWorld?' · Deleted-world backup'+(b.displayName?' of "'+esc(b.displayName)+'"':'')+' — restores as a new world, nothing replaced':'')+'</span><span class="row">'+(b.deletedWorld?'<button class="btn" data-restore-new="'+esc(b.name)+'">Restore as new world</button>':'<button class="btn" data-restore="'+esc(b.name)+'">Restore preview</button>')+'</span></div>').join('');
  document.querySelectorAll('[data-restore]').forEach(btn=>btn.onclick=()=>runBusy(btn,'Restoring backup…',async()=>{
   const r=await api('/api/backups/restore',{name:btn.dataset.restore});
-  $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to send it back.';readyToSend('Restore backup');showState(r.state)}))});
+  $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to send it back.';readyToSend('Restore backup');showState(r.state)}));
+ document.querySelectorAll('[data-restore-new]').forEach(btn=>btn.onclick=()=>runBusy(btn,'Restoring backup…',async()=>{
+  const r=await api('/api/backups/restore',{name:btn.dataset.restoreNew,asNew:true});
+  $('backupNote').textContent=r.changes.join(' ')+' Use Send to Xbox above to create it.';readyToSend('Restore deleted world as new world');showState(r.state)}))});
 $('openXboxApp').onclick=()=>runBusy($('openXboxApp'),'Opening Xbox app…',()=>api('/api/open-xbox-app'));
 $('openXboxApp2').onclick=()=>runBusy($('openXboxApp2'),'Opening Xbox app…',()=>api('/api/open-xbox-app'));
 $('continueBtn').onclick=()=>{goStep('signin')};

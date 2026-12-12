@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.46'
+VERSION = '1.0.47'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -156,6 +156,9 @@ XBOX_ERRORS = {
  'xbox_cloud_not_found':'Xbox cloud storage has no Minecraft worlds for this account. Play Minecraft on the Xbox while online, save once, wait a minute for it to sync, then try again.',
  'xbox_cloud_changed':'The cloud world changed after you downloaded it. Download it again, redo your edits, then send.',
  'xbox_create_refused':'Xbox refused to create the new world. No existing world was replaced or changed, and nothing needs downloading again. Try the import again in a minute.',
+ 'xbox_delete_not_found':'Xbox says that world is already gone from the cloud, so nothing was deleted. The full backup made first is kept.',
+ 'xbox_delete_changed':'That cloud world changed before it could be deleted, so nothing was deleted. The full backup made first is kept. Fully quit Minecraft, load your worlds again, then try again.',
+ 'xbox_delete_refused':'Xbox refused the experimental cloud delete, so the world was not deleted. This delete is unproven -- no public tool does it -- and the full backup made first is kept.',
  'xbox_service_busy':'Xbox cloud storage is busy or down right now. Wait a few minutes, then try again.',
  'xbox_network':'Wockcraft could not reach Xbox cloud storage. Check your internet connection, VPN or firewall, then try again.',
  'xbox_cloud_locked':'Another device is using this world right now. Close Minecraft on your Xbox (and any PC running it), wait a minute, then send again.',
@@ -955,6 +958,158 @@ def download_world(container_name):
     finish_progress('Download complete')
     return STATE['selected']
 
+# 1.0.47: delete a world from Xbox cloud, experimentally. No public
+# prior art proves raw Connected Storage savedgames DELETE (XBsync /
+# mc-xbox-dl read-only, Save Garage has no delete, Microsoft's REST
+# docs only Title Storage blob DELETE with If-Match; the GDK deletes
+# through its locked provider, a different route), so this is the
+# symmetric DELETE /savedgames/<name> with the re-read etag and it may
+# simply be refused. Cloud-only even when it works: the console's
+# local copy may re-upload the world or raise a sync conflict on the
+# next Minecraft launch -- unknown. The UI says all of that, a full
+# verified backup is mandatory before any delete attempt, and that
+# backup restores as a NEW world (restore_preview as_new), never by
+# overwriting another one.
+DELETED_MARKER = 'deleted-world.json'
+
+def _deleted_marker(folder):
+    """The deleted-world marker in a backup folder, or None. Written
+    right after the verified backup, BEFORE the delete attempt, so a
+    crash mid-delete can never leave an unmarked backup; it names the
+    exact container, and backup.verify tolerates the extra file (its
+    inventory is backup.json's own). A refused delete keeps the same
+    backup, restorable as a new world just the same."""
+    try:
+        marker = json.loads((Path(folder) / DELETED_MARKER)
+                            .read_text(encoding='utf-8'))
+    except Exception:
+        return None
+    if isinstance(marker, dict) and marker.get('deletedWorldBackup') is True \
+            and marker.get('container'):
+        return marker
+    return None
+
+def delete_world(container_name, confirmed):
+    """Back up one cloud world in full, then try to delete it.
+
+    Order, each step gating the next: SETTINGS and unconfirmed refused
+    before any storage call; the exact container re-listed (it must
+    exist now, not in a stale page); a mandatory verified backup of
+    that container only, under backups/<stamp>-deleted-<world>, so
+    List dated backups shows it -- a backup failure means NO delete;
+    the lock; the manifest/etag re-read under the lock and compared
+    with the backup's, so a world that changed since its backup is
+    never the one deleted; the DELETE with If-Match; and the container
+    list read again WHILE STILL LOCKED -- the same locked read-back
+    the create path does -- so no other client can re-upload the world
+    between the delete and the check, and "gone" means gone at that
+    moment. The lock is always released, newSavesUploaded mirroring
+    the update path (true once a delete was attempted, because the
+    cloud index may have changed even if the answer was an error).
+    """
+    name = str(container_name or '')
+    if is_settings_container(name):
+        raise ToolError('SETTINGS is not a world -- it is Minecraft\'s '
+                        'options.txt, and Wockcraft will not delete it. '
+                        'Nothing was deleted.')
+    if confirmed is not True:
+        raise ToolError('Confirm the delete first. Nothing was deleted.')
+    if not name:
+        raise ToolError('Choose a world to delete first. Nothing was deleted.')
+    require_connection()
+    storage = SESSION['storage']
+    set_progress('Checking cloud…')
+    containers, _pages = storage.list_containers()
+    container = next((c for c in containers if c.get('fileName') == name), None)
+    if container is None:
+        raise ToolError('That world is not in the Xbox cloud list anymore, '
+                        'so nothing was deleted and no backup was made. '
+                        'Load your worlds again.')
+    safe = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._') or 'world'
+    folder = DATA / 'backups' / (stamp() + '-deleted-' + safe)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    set_progress('Backing up world before deleting…')
+    b = cloud_backup.backup(
+        storage, folder, only=[name],
+        progress=lambda done, total: set_progress(
+            'Backing up world before deleting… %d of %d files' % (done, total),
+            int(100 * done / total) if total else 100))
+    record = cloud_backup.select_container(b, name)
+    display = str(container.get('displayName') or name.split(',')[0])
+    (folder / DELETED_MARKER).write_text(json.dumps(
+        {'deletedWorldBackup': True, 'container': name,
+         'displayName': display}, indent=2), encoding='utf-8')
+    etag = record.get('etag')
+    if not etag:
+        raise ToolError('The server returned no version for that world, so '
+                        'the delete was refused and nothing was deleted. '
+                        'Full backup kept: ' + folder.name)
+    locked = delete_attempted = False
+    try:
+        set_progress('Deleting cloud world…')
+        storage.acquire_lock(); locked = True
+        current, response = storage.manifest(name)
+        if response.headers.get('etag') != etag \
+                or reference_fingerprint(current) != record.get('manifest_fingerprint'):
+            raise ToolError('That cloud world changed after its backup, so '
+                            'nothing was deleted. Fully quit Minecraft, load '
+                            'your worlds again, then try again. '
+                            'Full backup kept: ' + folder.name)
+        delete_attempted = True
+        try:
+            storage.delete(record['container'], etag)
+        except ToolError as e:
+            # Original text first: errors.classify reads the stage and
+            # status off it (404 gone, 412 changed, else refused).
+            raise ToolError('%s (full backup kept: %s)' % (e, folder.name)) from e
+        set_progress('Checking the cloud list…')
+        try:
+            latest, _pages = storage.list_containers()
+        except Exception as e:
+            raise ToolError('Xbox accepted the delete, but the cloud list '
+                            'could not be checked afterwards (%s), so '
+                            'Wockcraft cannot say the world is gone. Load '
+                            'your worlds again to see. Full backup kept: %s'
+                            % (plain_error(e), folder.name)) from e
+        if any(c.get('fileName') == name for c in latest):
+            raise ToolError('Xbox accepted the delete, but that world is '
+                            'still in the cloud list, so Wockcraft cannot '
+                            'say it is deleted. Full backup kept: '
+                            + folder.name)
+    finally:
+        if locked:
+            try: storage.release_lock(uploaded=delete_attempted)
+            except Exception: pass
+    STATE['worlds'] = [w for w in (STATE.get('worlds') or [])
+                       if w.get('container') != name]
+    (SESSION.get('previews') or {}).pop(name, None)
+    selected = STATE.get('selected') or {}
+    if SESSION.get('container') == name or selected.get('container') == name:
+        # The open world is gone from the cloud: no edit, pending send
+        # or etag of it may ride a later send. Its backups stay on disk.
+        clear_pending_send()
+        SESSION.update(manifest=None, etag=None, container=None,
+                       container_record=None, level_atom=None, atom_names={},
+                       embedded=False, unknown_atoms=[], edited=None,
+                       files=None, folder=None, sent=False,
+                       pending_files=None, import_files=None,
+                       pending_seeded=None, level_data=None,
+                       level_data_raw=None, import_queue={})
+        STATE.update(selected=None, backup=None, changes=[],
+                      levelDiagnostic=None)
+    STATE.update(stage='download', error=None)
+    finish_progress('Cloud world deleted')
+    log('Deleted cloud world %s ("%s"); verified backup kept at %s. '
+        'Cloud only: a console copy may bring it back.'
+        % (name, display, folder))
+    return {'worlds': STATE['worlds'], 'backup': folder.name,
+            'backupPath': str(folder), 'deleted': name,
+            'displayName': display,
+            'note': 'Deleted from Xbox cloud only. The full backup is kept '
+                    'and can be restored as a new world from Backups; the '
+                    'copy on your console may bring this world back when '
+                    'Minecraft syncs again.'}
+
 def _merge_leveldb_player(summary, files):
     """1.0.42: real LevelDB ~local_player into the download summary.
     No DLL / no player / unreadable db says so plainly; a fake or
@@ -1424,8 +1579,16 @@ def send_import(confirmed):
     atom_names = SESSION.get('atom_names') or {}
     embedded = bool(SESSION.get('embedded'))
     original = SESSION.get('files') or {}
+    # 1.0.47: that check is about THIS world's opaque atoms. A world
+    # arriving as new from elsewhere (a deleted-world backup restored
+    # as a new world) can carry the same opaque EMBEDDED_ name with its
+    # own bytes -- comparing it with the downloaded world would refuse
+    # a perfectly good restore. A duplicate is derived from the
+    # downloaded world, so it keeps the check.
+    foreign_new = bool(SESSION.get('pending_new')
+                       and not SESSION.get('pending_duplicate'))
     for fname, data in files.items():
-        if EMBEDDED_RE.match(fname) and fname in original \
+        if not foreign_new and EMBEDDED_RE.match(fname) and fname in original \
                 and data != original[fname]:
             raise ToolError('An unrecognised world file was changed; '
                             'refusing to guess-write it. Nothing was uploaded.')
@@ -1821,9 +1984,12 @@ def list_backups():
             try: meta = json.loads((d / 'backup.json').read_text(encoding='utf-8'))
             except Exception: continue
             if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
+                marker = _deleted_marker(d)
                 out.append({'name': d.name, 'path': str(d),
                             'container': ', '.join(c['container']['fileName'] for c in meta['containers']),
                             'created': meta.get('created_utc'),
+                            'deletedWorld': bool(marker),
+                            'displayName': (marker or {}).get('displayName'),
                             'atoms': sum(len(c.get('atoms') or []) for c in meta['containers'])})
             else:
                 out.append({'name': d.name, 'path': str(d), 'container': meta.get('container'),
@@ -1851,26 +2017,57 @@ def snapshot_backup():
          'atoms': inventory, 'created': stamp}, indent=2))
     return {'backup': str(backup)}
 
-def restore_preview(name):
+def restore_preview(name, as_new=False):
     """Load a dated backup as pending files; Send to Xbox confirmation
-    still gates the send, which replaces the currently downloaded world container."""
-    if not SESSION.get('container') or not SESSION.get('storage'):
-        raise ToolError('xbox_not_connected')
-    if not STATE.get('backup'):
-        raise ToolError('No fresh backup of the target world; restore refused.')
+    still gates the send.
+
+    The ordinary restore replaces the currently downloaded world
+    container, exactly as before. 1.0.47: a deleted-world backup
+    (its marker names the exact container) can instead restore AS A
+    NEW WORLD -- no downloaded world needed, nothing replaced -- over
+    the same pending_new plumbing a standalone .mcworld import uses
+    (proven live 2026-12-10: the new world showed in Minecraft).
+    Opaque EMBEDDED_ atoms pass through byte-for-byte in
+    prepare_xbox_world_files, so the backup comes back as itself,
+    under a fresh WORLD<id> container: a new cloud world, not the old
+    container resurrected, and the console's own copy, if it still has
+    one, is a separate world again."""
     safe = Path(str(name)).name
     folder = next((b / safe for b in (DATA / 'xbox-cloud' / 'downloads', DATA / 'backups')
                    if (b / safe).is_dir()), None)
     if folder is None:
         raise ToolError('Backup not found.')
+    marker = _deleted_marker(folder) if as_new else None
+    if as_new:
+        if marker is None:
+            raise ToolError('That backup was not made by deleting a world, '
+                            'so it restores the ordinary way. Nothing was '
+                            'uploaded.')
+        require_connection()
+    else:
+        if not SESSION.get('container') or not SESSION.get('storage'):
+            raise ToolError('xbox_not_connected')
+        if not STATE.get('backup'):
+            raise ToolError('No fresh backup of the target world; restore refused.')
     try:
         meta = json.loads((folder / 'backup.json').read_text(encoding='utf-8'))
         if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
             cloud_backup.verify(folder)
-            record = next((c for c in meta['containers']
-                           if c['container']['fileName'] == SESSION['container']),
-                          meta['containers'][0])
+            if as_new:
+                record = next((c for c in meta['containers']
+                               if c['container']['fileName'] == marker['container']),
+                              None)
+                if record is None:
+                    raise ToolError('That backup does not hold the deleted '
+                                    'world it names; restore refused.')
+            else:
+                record = next((c for c in meta['containers']
+                               if c['container']['fileName'] == SESSION['container']),
+                              meta['containers'][0])
             files = {a['name']: safe_file(folder, a['path']).read_bytes() for a in record['atoms']}
+        elif as_new:
+            raise ToolError('That deleted-world backup is not a verified '
+                            'cloud backup; restore refused.')
         else:
             files = {atom: (folder / atom.replace('/', '__')).read_bytes()
                      for atom in (meta.get('atoms') or {})}
@@ -1887,6 +2084,15 @@ def restore_preview(name):
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
     SESSION['pending_files'] = files
+    if as_new:
+        SESSION['import_files'] = None
+        set_pending_send('files', 'Restore deleted world as new world',
+                         import_world=True, new_world=True)
+        changes = ['Restore deleted world "%s" as a new world (%s): Send '
+                   'to Xbox creates a new cloud world and replaces nothing.'
+                   % (marker.get('displayName') or marker['container'], safe)]
+        STATE.update(stage='send', changes=changes)
+        return {'changes': changes, 'files': len(files), 'asNew': True}
     set_pending_send('files', 'Restore backup ' + safe)
     STATE.update(stage='send', changes=['Restore backup ' + safe])
     return {'changes': STATE['changes'], 'files': len(files)}
@@ -2453,6 +2659,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/sign-in': result = {'games': sign_in()}
                 elif path == '/api/choose-game': result = {'worlds': choose_game(body.get('index'))}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
+                elif path == '/api/world/delete': result = delete_world(body.get('container', ''), body.get('confirmed') is True)
                 elif path == '/api/edit': result = {'changes': preview_edit(body.get('options'))}
                 elif path == '/api/send': result = send_back(body.get('confirmed') is True)
                 elif path == '/api/send-pending': result = send_pending(body.get('confirmed') is True, body.get('options'))
@@ -2481,7 +2688,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/world/duplicate': result = preview_duplicate(body)
                 elif path == '/api/backups/schedule': result = set_backup_schedule(body.get('minutes', 0))
                 elif path == '/api/backups/snapshot': result = snapshot_backup()
-                elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''))
+                elif path == '/api/backups/restore': result = restore_preview(body.get('name', ''), as_new=body.get('asNew') is True)
                 elif path == '/api/update/check':
                     UPDATER.check_now(); result = {'update': UPDATER.public()}
                 elif path == '/api/update/install':

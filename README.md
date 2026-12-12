@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.46 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.47 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -852,3 +852,11 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 ## 1.0.46 additions
 
 - New approved banner at full 2352x1008 resolution (was 1600x900): no downscale, mild sharpening, high-quality 4:4:4 JPEG, `.b64` carrier regenerated exact. Same static banner strip and crop, no text over it. Not true 4K -- 2352 wide is the approved source.
+
+## 1.0.47 additions
+
+- Delete a world, experimentally and cloud only: a Delete button on each world row (never SETTINGS). Honest status: no public prior art proves raw Connected Storage savedgames DELETE — XBsync and mc-xbox-dl are read-only, Save Garage has no delete, Microsoft's REST docs only document Title Storage blob DELETE with If-Match, and the GDK's `XGameSaveDeleteContainer` works through its locked game-save provider, not this request. Wockcraft sends the symmetric `DELETE /savedgames/<name>` (no query, no body) with the manifest etag re-read under the lock as `If-Match`; Xbox may refuse it outright, and a 404 (already gone), 412 (changed) or any other refusal is reported as exactly that.
+- Nothing is deleted blind: the exact container is re-listed, a full verified backup of that world only is made first under `backups/<stamp>-deleted-<world>` (a backup failure means no delete), the manifest/etag are re-checked under the lock so a changed world is never the one deleted, and the cloud list is read again while still locked — if Xbox accepts the delete but still lists the world, Wockcraft says so instead of claiming success. The lock is always released, and deleting the open world clears its edit session.
+- Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
+- The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
+- Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.

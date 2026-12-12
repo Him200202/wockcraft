@@ -257,3 +257,33 @@ class Storage:
         return self.call(self.update_method, "/savedgames/" + quote(name, safe="") + "?" + query,
                          stage="UpdateSavedGame", body=wire,
                          extra={"If-Match": etag}, expected=(200, 201, 204))
+
+    def delete(self, container, etag):
+        """Delete ONE saved-game container from the cloud (1.0.47).
+
+        EXPERIMENTAL AND UNPROVEN. This is the symmetric route to
+        update()/create() -- DELETE /savedgames/<name>, no query, no
+        body, If-Match carrying the manifest etag just re-read under
+        the lock -- but no public prior art proves raw Connected
+        Storage savedgames DELETE: XBsync and mc-xbox-dl are
+        read-only, Save Garage has no delete, and Microsoft's REST
+        docs only document Title Storage blob DELETE with If-Match.
+        The GDK's XGameSaveDeleteContainer deletes a container and
+        its blobs through the locked game-save provider, which is
+        not this request. Xbox may refuse this outright (405 or
+        similar), and even a success is cloud-only: a console's
+        local copy may re-upload the world or raise a sync conflict
+        on the next launch -- unknown until a throwaway-world live
+        test. Callers must make a verified backup first, hold the
+        lock, and re-list to check the world is really gone; this
+        method refuses to run without an etag so a changed world
+        can never be deleted blind."""
+        if not etag:
+            raise ToolError("The server returned no version; delete refused. Nothing was deleted.")
+        name = container["fileName"]
+        if not name.lower().endswith(",savedgame"):
+            raise ToolError("Unknown savedGame filename suffix; refuse to guess delete path")
+        name = name[:-len(",savedGame")]
+        return self.call("DELETE", "/savedgames/" + quote(name, safe=""),
+                         stage="DeleteSavedGame",
+                         extra={"If-Match": etag}, expected=(200, 204))

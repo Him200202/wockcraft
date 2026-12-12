@@ -192,6 +192,18 @@ def classify(exc):
     if str(status) in ('409', '412') and (getattr(exc, 'stage', None) == 'CreateSavedGame'
                                           or text.startswith('CreateSavedGame:')):
         return 'xbox_create_refused', text
+    # 1.0.47: the experimental cloud delete. A 404 there is that one
+    # world already gone (not "no worlds for this account"), a 412 is
+    # the world changing under its etag, and anything else with a
+    # status -- 405 included -- is Xbox refusing a route no public
+    # prior art proves. The verified backup was made first either way.
+    if status and (getattr(exc, 'stage', None) == 'DeleteSavedGame'
+                   or text.startswith('DeleteSavedGame:')):
+        if str(status) == '404':
+            return 'xbox_delete_not_found', text
+        if str(status) == '412':
+            return 'xbox_delete_changed', text
+        return 'xbox_delete_refused', text
     code = from_status(status) if status else None
     if code:
         return code, text

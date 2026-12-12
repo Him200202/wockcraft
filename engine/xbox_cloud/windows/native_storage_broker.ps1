@@ -1,6 +1,8 @@
 # Own-user protected IPC. Native credentials stay inside the Xbox package process.
 # Signs and sends only: GETs of this account's Title Hub history, and requests under Minecraft's Connected Storage for this
-# account. Exits when Wockcraft closes the pipe, or after a minute if nothing connects.
+# account. DELETE is narrower still: the lock release, or one saved game under that storage (a single path segment, no
+# query, never SETTINGS) for the experimental cloud-only world delete. Exits when Wockcraft closes the pipe, or after a
+# minute if nothing connects.
 param([Parameter(Mandatory=$true)][ValidatePattern('^[^"\r\n]+$')][string]$Metadata,
       [Parameter(Mandatory=$true)][ValidatePattern('^XboxSaveTransfer-[0-9a-f]{32}$')][string]$PipeName,
       [Parameter(Mandatory=$true)][ValidatePattern('^[^"\r\n]+$')][string]$ReadyFile)
@@ -217,7 +219,18 @@ try {
             $isStorage = $scid -ne $zeroScid -and ($url -eq $storagePrefix -or $url.StartsWith($storagePrefix + '/', [StringComparison]::Ordinal) -or $url.StartsWith($storagePrefix + '?', [StringComparison]::Ordinal))
             if (-not ($isDiscovery -or $isStorage)) { throw 'Broker target outside confirmed account/title' }
             if ($method -notin @('GET', 'POST', 'PUT', 'DELETE')) { throw 'Unsupported broker HTTP method' }
-            if ($method -eq 'DELETE' -and -not $url.StartsWith($storagePrefix + '/lock?', [StringComparison]::Ordinal)) { throw 'Only lock release DELETE is permitted' }
+            if ($method -eq 'DELETE') {
+                # Lock release, or (1.0.47) ONE saved game: case-sensitive, a single non-empty segment after
+                # /savedgames/, no query and no further path. SETTINGS is refused here too (decoded first, so an
+                # escaped spelling cannot slip past), even though the engine already refuses it.
+                $isLock = $url.StartsWith($storagePrefix + '/lock?', [StringComparison]::Ordinal)
+                $isSavedGame = $false
+                if ($url -cmatch ('^' + [regex]::Escape($storagePrefix) + '/savedgames/([^/?]+)$')) {
+                    $segment = [Uri]::UnescapeDataString($Matches[1])
+                    $isSavedGame = ($segment -ine 'SETTINGS')
+                }
+                if (-not ($isLock -or $isSavedGame)) { throw 'Only lock release or one saved-game DELETE is permitted' }
+            }
             $body = [Convert]::FromBase64String([string]$command.body_base64)
             $reply = Send-Native $method $url $command.headers $body
         } catch {

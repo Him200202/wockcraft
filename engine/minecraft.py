@@ -2118,6 +2118,175 @@ def apply_ender_chest(root, spec, addon_items=()):
     return ["Ender chest [experimental]: " + "; ".join(labels) +
             ". Backup + Send to Xbox confirmation still gate the send"]
 
+# ---- 1.0.49: OP item builder ----
+# Bedrock item NBT (minecraft.wiki Bedrock Edition level format/Item
+# format, checked 2026-12-18): tag.display.Name / tag.display.Lore
+# (plain strings in Bedrock, section-sign codes allowed), tag.ench
+# [{id: Short, lvl: Short}] -- the same ench list every enchanted
+# Bedrock item carries, so levels past the vanilla cap are stored
+# exactly like a level-5; the game may clamp the *effect* of some
+# enchants, which the label says plainly. tag.Unbreakable (Byte) and
+# tag."minecraft:keep_on_death" (Byte; wiki marks it needs-testing,
+# so it is labelled unproven). NOT offered, because Bedrock item NBT
+# has no such route: potion effects on armor and custom potion
+# contents are Java-isms / component data this editor cannot verify,
+# and attribute modifiers are likewise not a documented Bedrock item
+# tag. Nothing fake: those options simply do not exist here.
+BUILT_NAME_MAX = 64
+BUILT_LORE_LINES = 8
+BUILT_LORE_MAX = 80
+BUILT_ENCHANT_MAX = 255
+
+def _built_text(value, what, cap):
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise MinecraftError("%s must be text; nothing was changed" % what)
+    text = value.strip()
+    if len(text) > cap or any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise MinecraftError("%s must be at most %d characters with no "
+                             "line breaks; nothing was changed" % (what, cap))
+    return text
+
+def validate_built_item(spec, addon_items=()):
+    """Clean OP-builder spec or a plain refusal. Item/count/slot use
+    the exact custom-preset validation (verified vanilla catalog with
+    max stack, or an exact addon id a bound pack in this world
+    declares; explicit slot only). Enchantments: any Bedrock
+    enchantment, level 1-255, each once."""
+    if not isinstance(spec, dict):
+        raise MinecraftError("Built item must be an object; nothing was changed")
+    pick = validate_inventory_picks(
+        [{"id": spec.get("id"), "count": spec.get("count", 1),
+          "slot": spec.get("slot")}], addon_items, explicit_only=True)[0]
+    ench_map = _enchant_map()
+    raw_ench = spec.get("enchants") or []
+    if isinstance(raw_ench, dict):
+        raw_ench = [{"name": k, "level": v} for k, v in raw_ench.items()]
+    if not isinstance(raw_ench, list):
+        raise MinecraftError("Enchantments must be a list; nothing was changed")
+    enchants, seen = [], set()
+    for e in raw_ench:
+        if not isinstance(e, dict):
+            raise MinecraftError("Bad enchantment entry; nothing was changed")
+        name = str(e.get("name", "")).strip().lower()
+        if name not in ench_map:
+            raise MinecraftError("Unknown enchantment: %s; nothing was changed"
+                                 % name)
+        if name in seen:
+            raise MinecraftError("Enchantment %s was picked twice; set one "
+                                 "level for it; nothing was changed" % name)
+        seen.add(name)
+        level = e.get("level", 1)
+        if isinstance(level, bool) or not isinstance(level, int) \
+                or not 1 <= level <= BUILT_ENCHANT_MAX:
+            raise MinecraftError("%s level must be a whole number 1-%d; "
+                                 "nothing was changed"
+                                 % (name, BUILT_ENCHANT_MAX))
+        enchants.append({"name": name, "level": level})
+    lore_raw = spec.get("lore") or []
+    if isinstance(lore_raw, str):
+        lore_raw = lore_raw.splitlines()
+    if not isinstance(lore_raw, list) or len(lore_raw) > BUILT_LORE_LINES:
+        raise MinecraftError("Lore is at most %d lines; nothing was changed"
+                             % BUILT_LORE_LINES)
+    lore = [_built_text(line, "Lore line", BUILT_LORE_MAX)
+            for line in lore_raw]
+    lore = [line for line in lore if line]
+    for flag in ("unbreakable", "keep_on_death"):
+        if spec.get(flag) not in (None, True, False):
+            raise MinecraftError("%s must be true or false; nothing was "
+                                 "changed" % flag)
+    return {"id": pick["id"], "count": pick["count"], "slot": pick["slot"],
+            "_name": pick["_name"],
+            "name": _built_text(spec.get("name"), "Custom name",
+                                BUILT_NAME_MAX),
+            "lore": lore, "enchants": enchants,
+            "unbreakable": bool(spec.get("unbreakable")),
+            "keep_on_death": bool(spec.get("keep_on_death"))}
+
+def build_built_item_nbt(clean, slot_index):
+    """The item compound for a validated built item in one slot."""
+    item = {"Name": Tag(STRING, clean["id"]),
+            "Count": Tag(BYTE, clean["count"]),
+            "Damage": Tag(SHORT, 0), "Slot": Tag(BYTE, slot_index),
+            "WasPickedUp": Tag(BYTE, 0)}
+    tag = {}
+    display = {}
+    if clean["name"]:
+        display["Name"] = Tag(STRING, clean["name"])
+    if clean["lore"]:
+        display["Lore"] = Tag(LIST, (STRING,
+                                     [Tag(STRING, line)
+                                      for line in clean["lore"]]))
+    if display:
+        tag["display"] = Tag(COMPOUND, display)
+    if clean["enchants"]:
+        ench_map = _enchant_map()
+        tag["ench"] = Tag(LIST, (COMPOUND, [
+            Tag(COMPOUND, {"id": Tag(SHORT, ench_map[e["name"]]),
+                           "lvl": Tag(SHORT, e["level"])})
+            for e in clean["enchants"]]))
+    if clean["unbreakable"]:
+        tag["Unbreakable"] = Tag(BYTE, 1)
+    if clean["keep_on_death"]:
+        tag["minecraft:keep_on_death"] = Tag(BYTE, 1)
+    if tag:
+        item["tag"] = Tag(COMPOUND, tag)
+    return Tag(COMPOUND, item)
+
+def apply_built_item(root, spec, addon_items=()):
+    """One built item into its exact slot (inventory 0-35, armor,
+    offhand), replacing what is there; every other slot untouched.
+    On Xbox this runs on the LevelDB player (leveldb_player)."""
+    clean = validate_built_item(spec, addon_items)
+    player = root.get("Player")
+    if player is None or player.type != COMPOUND:
+        return ["Built item skipped: player data is not in level.dat on "
+                "this world (it lives in LevelDB). Nothing was changed"]
+    p = player.value
+    slot = clean["slot"]
+    if slot == "offhand" or slot in _ARMOR_SLOTS:
+        list_name = "Offhand" if slot == "offhand" else "Armor"
+        idx = 0 if slot == "offhand" else _ARMOR_SLOTS[slot]
+        where = slot
+    else:
+        list_name, idx, where = "Inventory", slot, "slot %d" % slot
+    lst = p.get(list_name)
+    if lst is None:
+        lst = Tag(LIST, (COMPOUND, [])); p[list_name] = lst
+    if lst.type != LIST or (lst.value[1] and lst.value[0] != COMPOUND):
+        raise MinecraftError("Player %s has an unexpected type; nothing "
+                             "was changed" % list_name)
+    _place_item(lst.value[1], idx, build_built_item_nbt(clean, idx))
+    bits = []
+    if clean["name"]:
+        bits.append('named "%s"' % clean["name"])
+    if clean["enchants"]:
+        bits.append(", ".join("%s %d" % (e["name"], e["level"])
+                              for e in clean["enchants"]))
+    if clean["unbreakable"]:
+        bits.append("unbreakable")
+    if clean["keep_on_death"]:
+        bits.append("keep on death [unproven]")
+    vanilla_caps = dict(ENCHANT_CAPS, luck_of_the_sea=3, lure=3,
+                        frost_walker=2, binding=1, vanishing=1,
+                        impaling=5, riptide=3, loyalty=3, channeling=1,
+                        multishot=1, piercing=4, quick_charge=3,
+                        soul_speed=3, swift_sneak=3, wind_burst=3,
+                        density=5, breach=4, lunge=3)
+    over = [e["name"] for e in clean["enchants"]
+            if e["level"] > vanilla_caps.get(e["name"], 1)]
+    label = "OP item builder [experimental]: %s x%d -> %s%s" % (
+        clean["_name"], clean["count"], where,
+        (" (" + "; ".join(bits) + ")") if bits else "")
+    if over:
+        label += ("; over the vanilla cap (%s) -- stored as written, "
+                  "the game may clamp some effects" % ", ".join(over))
+    return [label + ". Other slots untouched. WARNING: inventory edits "
+            "are an achievement grey area; backup + Send to Xbox "
+            "confirmation still gate the send"]
+
 # ---- 1.0.11: survival player max stats ----
 PLAYER_ATTRIBUTES = {
     "health": "minecraft:health", "hunger": "minecraft:player.hunger",

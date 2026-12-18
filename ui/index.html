@@ -5870,7 +5870,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.48. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.48</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.49. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.49</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5991,6 +5991,17 @@ body{background:#000}
 <div class="queue-row"><span class="nm">Player</span><select id="playerPick"><option value="">Download a world first</option></select></div>
 <div class="section-head"><h2>Teleport</h2><p>Overworld is world spawn. Nether and End terrain is not checked — Nether can land inside netherrack or over lava, and a never-visited End may have no platform yet.</p></div>
 <div class="row"><button class="btn" type="button" data-teleport="overworld" aria-pressed="false">Teleport to Overworld spawn</button><button class="btn" type="button" data-teleport="nether" aria-pressed="false">Teleport to Nether</button><button class="btn" type="button" data-teleport="end" aria-pressed="false">Teleport to End</button></div>
+<div class="section-head"><h2>Powers</h2><p>One Wockcraft Powers pack on this world, for every player. Applying again replaces it; all off removes it. This is a behavior pack, so achievement earning is disabled on this world. Unproven on Xbox until you open the world there.</p></div>
+<div class="fields">
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/feather.png">Double jump</span><div class="inputs"><span class="detail">Press jump again in mid-air.</span><label class="toggle"><input type="checkbox" data-power="double_jump"><span class="track"></span><span class="vh">Double jump</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/diamond_pickaxe.png">Vein miner</span><div class="inputs"><span class="detail">Whole ore vein breaks together (max 64). Sneak for one block.</span><label class="toggle"><input type="checkbox" data-power="vein_miner"><span class="track"></span><span class="vh">Vein miner</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/diamond_pickaxe.png">Tree feller</span><div class="inputs"><span class="detail">Whole tree falls from one log (max 128). Sneak for one log.</span><label class="toggle"><input type="checkbox" data-power="tree_feller"><span class="track"></span><span class="vh">Tree feller</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/hopper.png">Item magnet</span><div class="inputs"><span class="detail">Dropped items within 6 blocks fly to you.</span><label class="toggle"><input type="checkbox" data-power="item_magnet"><span class="track"></span><span class="vh">Item magnet</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/sugar.png">Super speed</span><div class="inputs"><span class="detail">Permanent Speed III, no particles.</span><label class="toggle"><input type="checkbox" data-power="super_speed"><span class="track"></span><span class="vh">Super speed</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/elytra.png">No fall damage</span><div class="inputs"><span class="detail">Falls never hurt you.</span><label class="toggle"><input type="checkbox" data-power="no_fall_damage"><span class="track"></span><span class="vh">No fall damage</span></label></div></div>
+</div>
+<div class="row"><button class="btn" id="powersApply" type="button">Apply powers</button><span class="detail" id="powersState">Download a world to see its powers.</span></div>
+<ul class="changes" id="powersChanges"></ul>
 <div class="fields">
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Full health</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/cooked_beef.png">Full hunger</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger</span></label></div></div>
@@ -6049,7 +6060,8 @@ body{background:#000}
 </div>
 <details class="wc-fold"><summary>Enchant + armor editor</summary><div class="group"><div class="section-head"><p>Adds an armor set + sword + pickaxe with your enchant levels, in your real inventory. Over the vanilla cap is [experimental] and needs the acknowledgement below.</p></div>
 <div class="fields"><div class="field"><span class="name">Armor set material</span><div class="inputs"><select id="armor_material"><option value="">None</option><option value="leather">Leather</option><option value="chainmail">Chainmail</option><option value="iron">Iron</option><option value="golden">Golden</option><option value="diamond">Diamond</option><option value="netherite">Netherite</option></select></div></div>
-<div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></details><details class="wc-fold"><summary>Give me items</summary><div class="group"><div class="section-head"><p>Vanilla or addon items, once per player when the world loads. Survival OK, no cheats needed.</p></div>
+<div class="field"><span class="name">Protection (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="protection"></div></div><div class="field"><span class="name">Sharpness (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="sharpness"></div></div><div class="field"><span class="name">Efficiency (vanilla max 5)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="efficiency"></div></div><div class="field"><span class="name">Unbreaking (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="unbreaking"></div></div><div class="field"><span class="name">Mending (vanilla max 1)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="mending"></div></div><div class="field"><span class="name">Feather Falling (vanilla max 4)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="feather_falling"></div></div><div class="field"><span class="name">Looting (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="looting"></div></div><div class="field"><span class="name">Fortune (vanilla max 3)</span><div class="inputs"><input type="number" min="0" max="10" value="0" data-enchant="fortune"></div></div></div></div></details><details class="wc-fold" id="opFold"><summary>OP item builder</summary><div class="group"><div class="section-head"><p>Build one item with a custom name, lore and enchantments up to level 255, into an exact slot of the picked player. Other slots untouched. Over the vanilla cap is stored as written; the game may clamp some effects.</p></div>
+<div class="fields"><div class="field"><span class="name">Item</span><div class="inputs"><input type="text" id="opItem" list="opItems" placeholder="Search vanilla or addon items"><datalist id="opItems"></datalist><input type="number" id="opCount" min="1" max="64" value="1"><select id="opSlot"><option value="0">Hotbar 1</option><option value="1">Hotbar 2</option><option value="2">Hotbar 3</option><option value="3">Hotbar 4</option><option value="4">Hotbar 5</option><option value="5">Hotbar 6</option><option value="6">Hotbar 7</option><option value="7">Hotbar 8</option><option value="8">Hotbar 9</option><option value="9">Slot 9</option><option value="10">Slot 10</option><option value="11">Slot 11</option><option value="12">Slot 12</option><option value="13">Slot 13</option><option value="14">Slot 14</option><option value="15">Slot 15</option><option value="16">Slot 16</option><option value="17">Slot 17</option><option value="18">Slot 18</option><option value="19">Slot 19</option><option value="20">Slot 20</option><option value="21">Slot 21</option><option value="22">Slot 22</option><option value="23">Slot 23</option><option value="24">Slot 24</option><option value="25">Slot 25</option><option value="26">Slot 26</option><option value="27">Slot 27</option><option value="28">Slot 28</option><option value="29">Slot 29</option><option value="30">Slot 30</option><option value="31">Slot 31</option><option value="32">Slot 32</option><option value="33">Slot 33</option><option value="34">Slot 34</option><option value="35">Slot 35</option><option value="armor_helmet">Helmet</option><option value="armor_chestplate">Chestplate</option><option value="armor_leggings">Leggings</option><option value="armor_boots">Boots</option><option value="offhand">Offhand</option></select></div></div><div class="field"><span class="name">Custom name</span><div class="inputs"><input type="text" id="opName" maxlength="64" placeholder="Optional"></div></div><div class="field"><span class="name">Lore</span><div class="inputs"><textarea id="opLore" rows="2" placeholder="Optional, one line each, max 8"></textarea></div></div><div class="field"><span class="name">Enchantment</span><div class="inputs"><select id="opEnchant"></select><input type="number" id="opEnchantLevel" min="1" max="255" value="5"><button class="btn" id="opEnchantAdd" type="button">Add</button></div></div></div><div id="opEnchantList"></div><div class="fields"><div class="field"><span class="name">Unbreakable</span><div class="inputs"><label class="toggle"><input type="checkbox" id="opUnbreakable"><span class="track"></span><span class="vh">Unbreakable</span></label></div></div><div class="field"><span class="name">Keep on death [unproven]</span><div class="inputs"><label class="toggle"><input type="checkbox" id="opKeepOnDeath"><span class="track"></span><span class="vh">Keep on death</span></label></div></div></div><div class="row"><button class="btn primary" id="opQueue" type="button">Put in slot</button><span class="detail" id="opState">Nothing queued.</span></div><div class="queue-row"><input type="text" id="opBuildName" placeholder="Build name"><button class="btn" id="opBuildSave" type="button">Save build</button><select id="opBuildSaved"><option value="">Saved builds</option></select><button class="btn" id="opBuildLoad" type="button">Load + queue</button><button class="btn" id="opBuildDelete" type="button">Delete</button></div></div></details><details class="wc-fold"><summary>Give me items</summary><div class="group"><div class="section-head"><p>Vanilla or addon items, once per player when the world loads. Survival OK, no cheats needed.</p></div>
 <div class="fields"><div class="field"><span class="name">Item</span><div class="inputs"><input type="text" id="giveItem" list="giveItems" placeholder="Search vanilla or addon items"><datalist id="giveItems"></datalist><input type="number" id="giveCount" min="1" max="32767" value="1"><button class="btn" id="giveAdd" type="button">Add</button></div></div></div>
 <div id="giveList"></div>
 <div class="row"><button class="btn" id="giveApply" type="button">Attach give pack</button></div>
@@ -6114,7 +6126,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.48</span></span>
+      <span class="foot-actions"><span id="version">v1.0.49</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6268,6 +6280,7 @@ function collectEditOptions(){
  if($('ps_effect').value)ps.effects=[{name:$('ps_effect').value,amplifier:Number($('ps_effect_amp').value)||0,duration:Number($('ps_effect_dur').value)||12000}];
  if(Object.keys(ps).length)o.player_stats=ps;
  if(CUSTOM_DIRTY&&customPicks().length)o.inventory_items=customPicks();
+ if(OP_QUEUED)o.built_item=OP_QUEUED;
  const ec=enderChanges();if(ec)o.ender_chest=ec;
  if(TELEPORT)o.teleport=TELEPORT;
  if(PLAYER_KEY)o.player_key=PLAYER_KEY;
@@ -6317,7 +6330,7 @@ async function sendToXbox(btn){
 $('send').onclick=e=>sendToXbox(e.currentTarget);
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);
- if(name==='inventory')loadGiveItems();else if(name==='player')loadItems()}
+ if(name==='inventory')loadGiveItems();else if(name==='player'){loadItems();loadPowers()}}
 document.querySelectorAll('.round[data-tab]').forEach(t=>t.onclick=()=>selectTab(t.dataset.tab));
 $('snapshot').onclick=()=>runBusy($('snapshot'),'Saving backup…',async()=>{const j=await api('/api/backups/snapshot');
  $('backupNote').textContent='Snapshot saved: '+j.backup});
@@ -6395,7 +6408,7 @@ function hasUnsavedEdits(){
  // the one-shot controls (full health/hunger, template unlock,
  // re-enable achievements, preset/kit/armor picks, effect) changed
  // from their last previewed baseline (or their defaults).
- if((CUSTOM_DIRTY&&customPicks().length)||TELEPORT||enderChanges())return true;
+ if((CUSTOM_DIRTY&&customPicks().length)||TELEPORT||enderChanges()||OP_QUEUED)return true;
  let unsaved=false;
  document.querySelectorAll('#editorCard input,#editorCard select,#editorCard textarea').forEach(el=>{
   const k=keyFor(el);if(k&&changed(el,k))unsaved=true});
@@ -6420,7 +6433,7 @@ function markEditsSaved(){
   armor_material:$('armor_material').value,ps_effect:$('ps_effect').value};
  document.querySelectorAll('[data-enchant]').forEach(el=>{
   savedOneShot['ench_'+el.dataset.enchant]=Number(el.value||0)});
- CUSTOM_DIRTY=false;TELEPORT=null;renderTeleport();ENDER_ORIG=JSON.parse(JSON.stringify(ENDER))}
+ CUSTOM_DIRTY=false;TELEPORT=null;renderTeleport();ENDER_ORIG=JSON.parse(JSON.stringify(ENDER));OP_QUEUED=null}
 function goStep(name,opts){
  opts=opts||{};
  if(!STEPS.includes(name)||name===currentStep)return true;
@@ -6501,7 +6514,7 @@ function setField(id,val){const el=$(id);if(!el)return;
  if(val===undefined||val===null)blankField(el);else el.value=val;snap(el,id)}
 function setEl(el,key,val){if(val===undefined||val===null)blankField(el);else el.value=val;snap(el,key)}
 function clearStaleEdits(){
- CUSTOM_SLOTS={};CUSTOM_DIRTY=false;customSlot=null;savedOneShot=null;renderCustom();
+ CUSTOM_SLOTS={};CUSTOM_DIRTY=false;customSlot=null;savedOneShot=null;renderCustom();clearOpQueue();
  TELEPORT=null;ENDER={};ENDER_ORIG={};enderSlot=null;PLAYERS=[];PLAYER_KEY=null;renderTeleport();renderEnder(); ICON_APPLIED=null;$('iconFile').value='';$('iconPreview').hidden=true;
  ['inventory_preset','preset_package','armor_material','ps_effect'].forEach(id=>{if($(id))$(id).value=''});
  ['full_health','full_hunger','template_unlock','achievements_reenable'].forEach(id=>{if($(id))$(id).checked=false});
@@ -6513,7 +6526,7 @@ function prefill(sel){
  const c=sel.current||{}, ab=c.abilities||{}, pl=c.player||null, at=(pl&&pl.Attributes)||{};
  const inv=sel.inventory;
  $('playerStatus').textContent=(sel.leveldbPlayer&&sel.leveldbPlayer.available)?'Real player read from the world. Player edits are experimental; a backup is kept.':((sel.leveldbPlayer&&sel.leveldbPlayer.detail)||'Player data unavailable for this world.');
- loadExperiments();
+ loadExperiments();loadPowers();
  $('inventoryStatus').textContent=inv?(inv.available?('Real inventory: '+inv.detail+(inv.items.length?' '+inv.items.map(i=>'slot '+i.slot+': '+i.name+' x'+i.count).join(' · '):' Empty.')):inv.detail):"Inventory unavailable — Wockcraft can't read it for this world.";
  setField('gamemode',{0:'survival',1:'creative',2:'adventure'}[sel.gameType]);
  setField('difficulty',['peaceful','easy','normal','hard'][sel.difficulty]);
@@ -6586,9 +6599,10 @@ $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger
 // 1.0.44: no 1,000-item list. Catalog data stays in memory for
 // search only; results render (max 24) only while a slot is open
 // and something is typed. Addon items come from this world's packs.
-let ITEMS=[],CUSTOM_SLOTS={},CUSTOM_DIRTY=false,customSlot=null,SAVED_PRESETS=[];
+let ITEMS=[],ENCHANTS=[],CUSTOM_SLOTS={},CUSTOM_DIRTY=false,customSlot=null,SAVED_PRESETS=[];
 let PLAYERS=[],PLAYER_KEY=null,TELEPORT=null,ENDER={},ENDER_ORIG={},enderSlot=null;
-async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;
+async function loadItems(){if(ITEMS.length)return;return runTask('Loading items…',async()=>{const ri=await fetch('/api/items');if(!ri.ok)throw new Error('Could not load items.');const j=await ri.json();ITEMS=j.items;ENCHANTS=j.enchants||[];
+ $('opEnchant').innerHTML=ENCHANTS.map(e=>'<option value="'+esc(e)+'">'+esc(e.replaceAll('_',' '))+'</option>').join('');
  $('ps_effect').innerHTML='<option value="">None</option>'+j.effects.map(e=>'<option value="'+esc(e)+'">'+esc(e.replaceAll('_',' '))+'</option>').join('')})}
 const GEAR_SLOTS=[['armor_helmet','Helmet'],['armor_chestplate','Chest'],['armor_leggings','Legs'],['armor_boots','Boots'],['offhand','Offhand']];
 function slotLabel(k){const g=GEAR_SLOTS.find(x=>x[0]===k);return g?g[1]:(Number(k)<9?'Hotbar '+(Number(k)+1):'Slot '+k)}
@@ -6651,7 +6665,7 @@ function playerLabel(q,i){const pl=q.player||{};
   +(q.available?((dim?' · '+dim:'')+(pl.PlayerLevel!==undefined?' · XP '+pl.PlayerLevel:'')):' · unreadable')}
 function clearPlayerEdits(){
  CUSTOM_SLOTS={};CUSTOM_DIRTY=false;customSlot=null;$('customSearch').hidden=true;renderCustom();
- TELEPORT=null;renderTeleport();enderSlot=null;$('enderSearch').hidden=true;
+ TELEPORT=null;renderTeleport();enderSlot=null;$('enderSearch').hidden=true;clearOpQueue();
  ['inventory_preset','preset_package','armor_material'].forEach(id=>{if($(id))$(id).value=''});
  ['full_health','full_hunger'].forEach(id=>{if($(id))$(id).checked=false});
  document.querySelectorAll('[data-enchant]').forEach(el=>el.value=0);savedOneShot=null}
@@ -6878,7 +6892,7 @@ async function loadGiveItems(){
  await loadItems();
  try{const r=await fetch('/api/addon-items');const j=await r.json();ADDON_ITEMS=r.ok?(j.items||[]):[]}
  catch(e){ADDON_ITEMS=[]}
- renderCustom();renderEnder();await loadSavedPresets()}
+ renderCustom();renderEnder();await loadSavedPresets();await loadBuiltItems()}
 $('giveItem').addEventListener('input',()=>{
  $('giveItems').innerHTML=searchItems($('giveItem').value).map(i=>'<option value="'+esc(i.id)+'" label="'+esc(i.name)+'"></option>').join('')});
 function renderGive(){$('giveList').innerHTML=GIVE_PICKS.map((q,i)=>'<div class="queue-row"><span class="nm">'
@@ -6894,6 +6908,65 @@ $('giveApply').onclick=()=>runBusy($('giveApply'),'Attaching give pack…',async
  toastExperimental();
  toolDone('giveChanges',await api('/api/give-items',{picks:GIVE_PICKS}),'Give me items');
  GIVE_PICKS=[];renderGive()});
+
+
+/* 1.0.49: Powers pack (Player tab) + OP item builder (Inventory tab). */
+async function loadPowers(){
+ try{const r=await fetch('/api/powers');const j=await r.json();
+  if(!r.ok||j.error)throw new Error(j.error||'Could not read powers.');
+  document.querySelectorAll('[data-power]').forEach(el=>{el.checked=(j.powers||[]).includes(el.dataset.power)});
+  $('powersState').textContent=j.attached
+   ?(j.detectable?('On this world: '+(((j.powers||[]).map(x=>x.replaceAll('_',' ')).join(', '))||'none')+'.')
+                  :'Powers pack is attached, but its contents are not in this download, so which powers are on cannot be read.')
+   :'No powers pack on this world.'}
+ catch(e){$('powersState').textContent=(e&&e.message)||'Download a world to see its powers.'}}
+$('powersApply').onclick=()=>runBusy($('powersApply'),'Applying powers…',async()=>{
+ toastExperimental();
+ const powers=[...document.querySelectorAll('[data-power]')].filter(el=>el.checked).map(el=>el.dataset.power);
+ const j=await api('/api/powers',{powers:powers});
+ toolDone('powersChanges',j,'Powers');await loadPowers()});
+let OP_ENCH=[],OP_QUEUED=null,SAVED_BUILDS=[];
+function clearOpQueue(){OP_QUEUED=null;const el=$('opState');if(el)el.textContent='Nothing queued.'}
+function opSpec(){const slot=$('opSlot').value;
+ return {id:$('opItem').value.trim(),count:Math.max(1,Math.min(64,Number($('opCount').value)||1)),
+  slot:/^\d+$/.test(slot)?Number(slot):slot,name:$('opName').value.trim(),
+  lore:$('opLore').value.split('\n').map(x=>x.trim()).filter(Boolean),
+  enchants:OP_ENCH.map(e=>({name:e.name,level:e.level})),
+  unbreakable:$('opUnbreakable').checked,keep_on_death:$('opKeepOnDeath').checked}}
+function queueOp(spec){if(!spec.id){showToast('Pick an item first.','error');return false}
+ toastExperimental();OP_QUEUED=spec;
+ $('opState').textContent='Queued: '+spec.id+' x'+spec.count+' -> '+spec.slot
+  +(spec.enchants.length?' ('+spec.enchants.map(e=>e.name+' '+e.level).join(', ')+')':'')
+  +'. Send to Xbox applies it to the picked player.';
+ showToast('OP item queued — Send to Xbox when ready.','ok',3000);return true}
+function renderOpEnch(){$('opEnchantList').innerHTML=OP_ENCH.map((e,i)=>
+ '<div class="queue-row"><span class="nm">'+esc(e.name.replaceAll('_',' '))+'</span><span class="detail">level '+e.level+'</span>'
+ +'<button class="btn" type="button" data-op-ench-remove="'+i+'">Remove</button></div>').join('');
+ document.querySelectorAll('[data-op-ench-remove]').forEach(b=>b.onclick=()=>{OP_ENCH.splice(Number(b.dataset.opEnchRemove),1);renderOpEnch()})}
+$('opItem').addEventListener('input',()=>{
+ $('opItems').innerHTML=searchItems($('opItem').value).map(i=>'<option value="'+esc(i.id)+'" label="'+esc(i.name)+'"></option>').join('')});
+$('opEnchantAdd').onclick=()=>{const name=$('opEnchant').value;if(!name)return;
+ const level=Math.max(1,Math.min(255,Number($('opEnchantLevel').value)||1));
+ OP_ENCH=OP_ENCH.filter(e=>e.name!==name);OP_ENCH.push({name:name,level:level});renderOpEnch()};
+$('opQueue').onclick=()=>queueOp(opSpec());
+function renderSavedBuilds(){$('opBuildSaved').innerHTML='<option value="">Saved builds</option>'
+ +SAVED_BUILDS.map(r=>'<option value="'+esc(r.name)+'">'+esc(r.name)+'</option>').join('')}
+async function loadBuiltItems(){try{const r=await fetch('/api/built-items');const j=await r.json();
+  SAVED_BUILDS=r.ok?(j.builds||[]):[]}catch(e){SAVED_BUILDS=[]}renderSavedBuilds()}
+$('opBuildSave').onclick=()=>runBusy($('opBuildSave'),'Saving build…',async()=>{
+ const j=await api('/api/built-items',{name:$('opBuildName').value.trim(),spec:opSpec()});
+ SAVED_BUILDS=j.builds;renderSavedBuilds();showToast('Build saved.','ok',3000)});
+$('opBuildLoad').onclick=()=>{const r=SAVED_BUILDS.find(x=>x.name===$('opBuildSaved').value);
+ if(!r){showToast('Pick a saved build first.','error');return}
+ const q=r.spec||{};$('opItem').value=q.id||'';$('opCount').value=q.count||1;
+ $('opSlot').value=String(q.slot??0);$('opName').value=q.name||'';
+ $('opLore').value=(q.lore||[]).join('\n');OP_ENCH=(q.enchants||[]).map(e=>({name:e.name,level:e.level}));
+ $('opUnbreakable').checked=!!q.unbreakable;$('opKeepOnDeath').checked=!!q.keep_on_death;
+ renderOpEnch();queueOp(opSpec())};
+$('opBuildDelete').onclick=()=>runBusy($('opBuildDelete'),'Deleting…',async()=>{
+ if(!$('opBuildSaved').value)return;
+ const j=await api('/api/built-items/delete',{name:$('opBuildSaved').value});
+ SAVED_BUILDS=j.builds;renderSavedBuilds()});
 
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;

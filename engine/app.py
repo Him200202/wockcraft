@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.48'
+VERSION = '1.0.49'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -70,14 +70,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import leveldb_player, minecraft, moblab, packtools1042, updater, worldtools
+    from . import leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import leveldb_player, minecraft, moblab, packtools1042, updater, worldtools
+    from engine import leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -1230,7 +1230,7 @@ def _merge_leveldb_player(summary, files):
 PLAYER_EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
                     "armor_material", "gear_enchants", "abilities",
                     "xp_level", "full_health", "full_hunger",
-                    "ender_chest", "teleport")
+                    "ender_chest", "teleport", "built_item")
 
 def _expand_preset_package(options):
     """minecraft.PRESET_PACKAGES expanded BEFORE the player split, so
@@ -2057,6 +2057,56 @@ def delete_custom_preset(body):
     tmp.replace(f)
     return {'presets': rows}
 
+# 1.0.49: named OP item builds, saved on this PC only, same shape and
+# validation as custom presets. The spec is re-validated on save
+# against the verified catalog plus addon ids the open world really
+# declares, and again at apply time in LevelDB.
+def _built_items_path():
+    return DATA / 'built-items.json'
+
+def built_items():
+    f = _built_items_path()
+    if not f.exists():
+        return {'builds': []}
+    try:
+        data = json.loads(f.read_text(encoding='utf-8'))
+    except Exception as e:
+        raise ToolError('Saved item builds file is unreadable (%s); '
+                        'nothing was changed.' % e)
+    rows = data.get('builds') if isinstance(data, dict) else None
+    return {'builds': rows if isinstance(rows, list) else []}
+
+def _write_built_items(rows):
+    f = _built_items_path(); f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix('.tmp')
+    tmp.write_text(json.dumps({'builds': rows}, indent=1), encoding='utf-8')
+    tmp.replace(f)
+    return {'builds': rows}
+
+def save_built_item(body):
+    name = str(body.get('name') or '').strip()
+    if not name or len(name) > 64:
+        raise ToolError('Name the build first (64 characters max).')
+    files = _current_files()
+    addon = packtools1042.list_addon_items(files) if files else []
+    try:
+        clean = minecraft.validate_built_item(body.get('spec') or {}, addon)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    spec = {k: clean[k] for k in ('id', 'count', 'slot', 'name', 'lore',
+                                  'enchants', 'unbreakable',
+                                  'keep_on_death')}
+    rows = [r for r in built_items()['builds']
+            if not (isinstance(r, dict) and r.get('name') == name)]
+    rows.append({'name': name, 'spec': spec})
+    return _write_built_items(rows)
+
+def delete_built_item(body):
+    name = str(body.get('name') or '')
+    rows = [r for r in built_items()['builds']
+            if not (isinstance(r, dict) and r.get('name') == name)]
+    return _write_built_items(rows)
+
 def list_backups():
     # Wockstar downloads (xbox-cloud/downloads/<stamp>, verified backup +
     # workspace) plus Wockcraft snapshots (backups/<stamp>-snapshot-...).
@@ -2334,6 +2384,20 @@ def preview_give_items(body):
     return _files_preview('Give me items', lambda base:
                           packtools1042.attach_give_items(
                               base, body.get('picks') or []))
+
+def powers_state():
+    """What powers this world already has, read from the pack itself."""
+    try:
+        return powers1049.current_powers(_need_files())
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+
+def preview_powers(body):
+    out = _files_preview('Powers', lambda base:
+                         powers1049.apply_powers(
+                             base, body.get('powers') or []))
+    out['powers'] = powers1049.current_powers(SESSION['pending_files'])
+    return out
 
 def preview_experiments(body):
     return _files_preview('Experiments', lambda base:
@@ -2701,6 +2765,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, custom_presets())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path == '/api/built-items':
+            try:
+                return self._send(200, built_items())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
+        if path == '/api/powers':
+            try:
+                return self._send(200, powers_state())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/backups':
             return self._send(200, list_backups())
         if path == '/api/packs':
@@ -2763,6 +2837,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/import/detect': result = preview_import_queue(body)
                 elif path == '/api/import/apply': result = apply_import_queue(body)
                 elif path == '/api/give-items': result = preview_give_items(body)
+                elif path == '/api/powers': result = preview_powers(body)
+                elif path == '/api/built-items': result = save_built_item(body)
+                elif path == '/api/built-items/delete': result = delete_built_item(body)
                 elif path == '/api/custom-presets': result = save_custom_preset(body)
                 elif path == '/api/custom-presets/delete': result = delete_custom_preset(body)
                 elif path == '/api/experiments': result = preview_experiments(body)

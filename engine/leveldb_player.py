@@ -679,7 +679,8 @@ def player_summary_or_unavailable(files):
 # ---------------------------------------------------------------- writes
 _EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
               "armor_material", "gear_enchants", "abilities", "xp_level",
-              "full_health", "full_hunger", "ender_chest", "teleport")
+              "full_health", "full_hunger", "ender_chest", "teleport",
+              "built_item")
 
 # 1.0.45 teleport (minecraft.wiki Bedrock entity format: Int
 # DimensionId, Float Pos/Motion, Float FallDistance; dimension ids
@@ -887,6 +888,9 @@ def _apply_edits_inner(player, edits, addon_items=(), spawn=None):
     if edits.get("inventory_items"):
         changes += [_relabel(c) for c in minecraft.apply_inventory_items(
             root, edits["inventory_items"], addon_items=addon_items)]
+    if edits.get("built_item"):
+        changes += [_relabel(c) for c in minecraft.apply_built_item(
+            root, edits["built_item"], addon_items=addon_items)]
     if edits.get("ender_chest"):
         changes += [_relabel(c) for c in minecraft.apply_ender_chest(
             root, edits["ender_chest"], addon_items=addon_items)]

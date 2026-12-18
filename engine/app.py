@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.49'
+VERSION = '1.0.50'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -179,6 +179,13 @@ def _take_lock(storage):
         log('A lock an earlier send may still have held was %s.'
             % ('given back first' if leftover == 'released'
                else 'not given back; asking for the lock anyway'))
+        if leftover != 'released' and hasattr(storage, 'leftover_lock_state'):
+            state = storage.leftover_lock_state()
+            if state.get('remembered'):
+                log('Leftover lock still remembered (age %s s, uploaded=%s); '
+                    'its release will be retried on the next send. '
+                    'The lock id itself is never logged.'
+                    % (state.get('age_seconds'), state.get('uploaded')))
     def record(stage, **fields):
         if stage == 'LockWait':
             log('Minecraft is holding the Xbox lock; waiting %s s '

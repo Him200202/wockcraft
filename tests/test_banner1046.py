@@ -41,12 +41,12 @@ class Banner1046Tests(unittest.TestCase):
                          '<img src="/art/wockcraft-banner.jpg" alt="">')
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.49')
-        self.assertIn('v1.0.49', HTML)
+        self.assertEqual(app.VERSION, '1.0.50')
+        self.assertIn('v1.0.50', HTML)
         for q in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.49', (ROOT / q).read_text(encoding='utf-8'))
+            self.assertIn('1.0.50', (ROOT / q).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

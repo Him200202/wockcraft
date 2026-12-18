@@ -1244,6 +1244,10 @@ def apply_quick_options(data, options):
                 raise MinecraftError("Unknown ability: " + str(tag))
         changes.append("Abilities written to level.dat; if Xbox player data "
                        "lives in LevelDB (~local_player) they may be overridden")
+        if any(k in abilities for k in ("flySpeed", "walkSpeed")):
+            changes.append("walkSpeed/flySpeed: the game may reset ability "
+                           "speeds on load; the Powers pack super speed is "
+                           "the reliable speed route")
     # Hunger/saturation via Attributes when player data is present.
     if options.get("full_hunger"):
         player = root.get("Player")
@@ -2354,10 +2358,24 @@ def apply_player_stats(root, stats, experimental_ack=False):
             # 1.0.26: never invent an attribute (Base/Min/Max guessed)
             labels.append("%s skipped: not in level.dat" % attr_name)
             return False
+        # 1.0.50: raise the caps to at least the edited value, never
+        # lower them. Writing Current/Base above an untouched Max let
+        # the game clamp the edit back on load (Professor 26.71:
+        # player speed/damage sent with no in-game effect). Only tags
+        # the game already wrote are touched; none are invented.
+        cap = None
         if maxv is not None:
+            cap = float(maxv)
+        if current is not None:
+            cap = float(current) if cap is None else max(cap, float(current))
+        if cap is not None:
             for k in ("DefaultMax", "Max"):
                 if k in entry:
-                    entry[k] = Tag(FLOAT, float(maxv))
+                    try:
+                        existing = float(entry[k].value)
+                    except (TypeError, ValueError, AttributeError):
+                        existing = cap
+                    entry[k] = Tag(FLOAT, max(existing, cap))
         if current is not None:
             entry["Current"] = Tag(FLOAT, float(current))
             if "Base" in entry:

@@ -16,13 +16,20 @@ checked 2026-12-18):
   * Manifest: format_version 2, header min_engine_version, a "data"
     module plus a "script" module (language javascript, entry
     scripts/main.js), dependencies [{module_name: "@minecraft/server",
-    version: "2.0.0"}]. 2.0.0 is the first stable 2.x; every API used
+    version: "2.12.0"}]. 2.12.0 is the stable @minecraft/server
+    released with Bedrock 26.70 (26.71 hotfix keeps it); the 26.70
+    changelog's Script API changes are additive (new classes/APIs
+    released from beta, error-context improvements) with no removal
+    or change to any API used here. Every API used
     here (world.afterEvents.playerBreakBlock, world.beforeEvents.
     entityHurt, system.runInterval, Entity.applyImpulse/addEffect/
     getVelocity/isOnGround/isJumping/isSneaking, Dimension.getEntities/
     runCommand, Block.typeId/location) exists in the stable API, so no
-    Beta APIs experiment is needed. min_engine_version [1, 21, 0] is
-    the floor those stable APIs ship in; the Xbox game is far newer.
+    Beta APIs experiment is needed. min_engine_version [1, 26, 70] is
+    the floor that ships @minecraft/server 2.12.0; on an older game
+    the pack is refused plainly instead of half-loading. 1.0.50 bumped
+    this from 2.0.0/[1,21,0] so the pack asks for the current stable
+    API on Professor's 26.71 instead of a years-old one.
   * Double jump: the Script API has no jump-button event. The standard
     route (used by public double-jump addons) is polling
     player.isJumping / isOnGround every tick: leaving the ground arms
@@ -88,8 +95,8 @@ HEADER_UUID = str(uuid.uuid5(_NS, 'wockcraft-powers-header'))
 DATA_UUID = str(uuid.uuid5(_NS, 'wockcraft-powers-data'))
 SCRIPT_UUID = str(uuid.uuid5(_NS, 'wockcraft-powers-script'))
 PACK_VERSION = [1, 0, 0]
-MIN_ENGINE_VERSION = [1, 21, 0]
-SERVER_MODULE_VERSION = '2.0.0'
+MIN_ENGINE_VERSION = [1, 26, 70]
+SERVER_MODULE_VERSION = '2.12.0'
 MARKER_RE = re.compile(r'// wockcraft-powers:([a-z_,]*)')
 ACHIEVEMENTS_WARNING = ('Achievements: this is a behavior pack, so '
                         'achievement earning is disabled on this world.')

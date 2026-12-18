@@ -823,6 +823,11 @@ def _apply_abilities(player, abilities):
         else:
             ab.value[key] = Tag(minecraft.BYTE, 1 if val else 0)
             labels.append("Ability %s=%s" % (key, "on" if val else "off"))
+    if any(k in (abilities or {}) for k in
+           ("flySpeed", "walkSpeed", "verticalFlySpeed")):
+        labels.append("walkSpeed/flySpeed: the game may reset ability "
+                      "speeds on load; the Powers pack super speed is "
+                      "the reliable speed route")
     if skipped:
         labels.append("skipped (not in the LevelDB player): "
                       + ", ".join(sorted(skipped)))
@@ -907,6 +912,17 @@ def _apply_edits_inner(player, edits, addon_items=(), spawn=None):
     return changes
 
 
+def _player_key_label(player_keys, edited_key):
+    """1.0.50: when more than one player key exists, name the one
+    edited and the ones left alone -- never a silent wrong-key edit."""
+    if len(player_keys) <= 1:
+        return None
+    edited = edited_key.decode("utf-8", "surrogateescape")
+    others = [k for k in player_keys if k != edited]
+    return ("Player key edited: %s (also in this world, not edited: %s)"
+            % (edited, ", ".join(others)))
+
+
 def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
                        player_key=None):
     """Edit ~local_player and return the sendable result.  Backup first.
@@ -945,6 +961,11 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
         db_path = _materialise(raw, tmp)
         with _NativeDB(db_path) as db:
             original, root_name, player = _read_player_from(db, key)
+            # 1.0.50: name the exact key edited when other player keys
+            # exist too -- never a silent wrong-key edit.
+            player_keys = sorted(
+                k.decode("utf-8", "surrogateescape")
+                for k, _v in db.items() if _PLAYER_KEY.match(k))
             keys, digest = db.digest_except(key)
             # 1.0.44: custom-preset addon ids only if a bound pack in
             # this exact file set declares them.
@@ -955,6 +976,9 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
             changes = _apply_edits(
                 player, edits, _pt.list_addon_items(files),
                 _world_spawn(files) if edits.get("teleport") else None)
+            key_label = _player_key_label(player_keys, key)
+            if key_label:
+                changes = [key_label] + changes
             updated = build_player_nbt(root_name, player)
             if updated == original:
                 return {"files": dict(files), "changed": False,

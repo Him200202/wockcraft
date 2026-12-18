@@ -48,7 +48,7 @@ class PowersPack(unittest.TestCase):
         self.assertEqual(man['format_version'], 2)
         self.assertEqual(man['header']['name'], 'Wockcraft Powers')
         self.assertEqual(man['header']['uuid'], pw.HEADER_UUID)
-        self.assertEqual(man['header']['min_engine_version'], [1, 21, 0])
+        self.assertEqual(man['header']['min_engine_version'], [1, 26, 70])
         kinds = {mod['type']: mod for mod in man['modules']}
         self.assertEqual(kinds['script']['entry'], 'scripts/main.js')
         self.assertEqual(kinds['script']['language'], 'javascript')
@@ -56,7 +56,7 @@ class PowersPack(unittest.TestCase):
         self.assertEqual(kinds['data']['uuid'], pw.DATA_UUID)
         self.assertEqual(man['dependencies'],
                          [{'module_name': '@minecraft/server',
-                           'version': '2.0.0'}])
+                           'version': '2.12.0'}])
         script = a['files']['scripts/main.js'].decode()
         self.assertTrue(script.startswith(
             '// wockcraft-powers:double_jump,vein_miner'))
@@ -262,9 +262,9 @@ class OpItemBuilder(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_version_and_ui(self):
-        self.assertEqual(app.VERSION, '1.0.49')
-        self.assertIn('v1.0.49', HTML)
-        self.assertIn('1.0.49', (ROOT / 'desktop/WockcraftShell/'
+        self.assertEqual(app.VERSION, '1.0.50')
+        self.assertIn('v1.0.50', HTML)
+        self.assertIn('1.0.50', (ROOT / 'desktop/WockcraftShell/'
                                  'Program.cs').read_text(encoding='utf-8'))
         # Tabs stay exactly World / Player / Inventory / Import.
         for tab in ('world', 'player', 'inventory', 'import'):

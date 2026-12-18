@@ -83,9 +83,14 @@ def rebuild_manifest(manifest, replacements):
 
 
 class Storage:
-    # 1.0.48 (ported from Wockstar 1.57.0; roxxiee.5oh, Discord, 10 Dec 2026): a lock id kept on disk from a send that
-    # may still hold the cloud's lock is forgotten after this long, whatever happened to it
-    LOCK_MEMORY = 7 * 24 * 3600
+    # 1.0.50: a remembered lock id is NEVER aged out. The old 7-day
+    # expiry dropped a lock that was never confirmed released, orphaning
+    # it in the cloud (Professor's AcquireLock 409/2019 with Minecraft
+    # fully closed). A stale release attempt is harmless -- if the lock
+    # is truly gone the service answers and we keep asking next send --
+    # while forgetting a live lock is unrecoverable. LOCK_MEMORY kept
+    # only so old references do not break; it no longer expires anything.
+    LOCK_MEMORY = None
 
     def __init__(self, transport, identity, target, *, base=BASE, contract="107", update_method="PUT", lock_file=None):
         self.http, self.identity, self.target = transport, identity, target
@@ -185,7 +190,7 @@ class Storage:
     # gives it back at the end (DELETE /lock). Before 1.0.48 the lock id was made new for every send and dropped on any
     # failure, so a lock Wockcraft may still hold was never given back: an AcquireLock whose answer never came (no
     # answer in time, the broker closed), a ReleaseLock that failed, or Wockcraft closed part way. The id is now kept in
-    # lock_file (per account and game) from before the PUT until a DELETE is answered, and the next send gives that lock
+    # lock_file (per account and game) from before the PUT until a DELETE is answered 2xx (1.0.50: any other answer keeps it remembered), and the next send gives that lock
     # back first; it asks with the same id only when that leftover is still remembered (the release got no settling
     # answer), and with a new id once the leftover was released or forgotten. What the service does with a lock nobody
     # gives back is not known here.
@@ -218,12 +223,20 @@ class Storage:
         if not isinstance(entry, dict) or not isinstance(entry.get("ext"), str) \
                 or not re.fullmatch(r"[A-Za-z0-9+/]{22}==", entry["ext"]):
             return None
-        try:
-            if time.time() - float(entry.get("since", 0)) > self.LOCK_MEMORY:
-                return None
-        except (TypeError, ValueError):
-            return None
         return entry
+
+    def leftover_lock_state(self):
+        """Diagnostic shape for logs/UI: whether a leftover lock is
+        remembered, its age and uploaded flag. Never the lock id."""
+        entry = self.remembered_lock()
+        if not entry:
+            return {"remembered": False}
+        try:
+            age = max(0, int(time.time() - float(entry.get("since", 0))))
+        except (TypeError, ValueError):
+            age = None
+        return {"remembered": True, "age_seconds": age,
+                "uploaded": bool(entry.get("uploaded"))}
 
     def _remember_lock(self, ext, uploaded=False):
         data = self._locks()
@@ -256,8 +269,14 @@ class Storage:
             raise
 
     def release_lock(self, uploaded=False):
-        """Give the lock back, asking twice when the first answer never came. The id stays remembered until the cloud
-        answers the DELETE (any answer but one it may give for a request that never reached it: 429, 5xx)."""
+        """Give the lock back, asking twice on any failure. 1.0.50:
+        the id is forgotten ONLY on a definitive 2xx answer. Any other
+        outcome -- no answer, 429/5xx, or an answered refusal such as
+        404/409 -- is ambiguous (the lock may still be held in the
+        cloud under this id), so the id stays remembered and the next
+        send retries the release via release_leftover before asking
+        for the lock. Forgetting on an ambiguous answer orphaned the
+        lock: nobody could ever give it back."""
         if self.lock_ext:
             self._remember_lock(self.lock_ext, uploaded)
             uploaded = bool((self.remembered_lock() or {}).get("uploaded")) or uploaded
@@ -268,11 +287,7 @@ class Storage:
                               stage="ReleaseLock", expected=(200, 204))
                     self._forget_lock()
                     return
-                except Exception as exc:
-                    status = getattr(exc, "status", None)
-                    if status is not None and status != 429 and not 500 <= int(status) <= 599:
-                        self._forget_lock()     # answered: there is no lock of ours to give back (or it isn't ours)
-                        raise
+                except Exception:
                     if attempt:
                         raise
                     time.sleep(1)

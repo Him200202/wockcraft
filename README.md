@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.49 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.50 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -861,9 +861,17 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
 
+## 1.0.50 additions
+
+- Lock orphan fix: a ReleaseLock answer that is not a definitive success (404/409/429/5xx/no answer) no longer forgets the lock id, and remembered locks no longer expire after 7 days; the release is retried on the next send and the log names leftover-lock state without the id. Only a 2xx release forgets it.
+- Player attribute caps: editing movement speed / attack damage / etc. now raises Max and DefaultMax to at least the edited value (never lowers them), so the game cannot clamp the edit back on load.
+- Abilities honesty: walk/fly speed labels and preset-stats copy now say the game may reset ability speeds and that Powers pack super speed is the reliable route; preset copy reflects the LevelDB player route.
+- Player key safety: when a world carries both ~local_player and player_* keys, the change labels name the key edited and the ones left alone.
+- Powers pack manifest now asks for @minecraft/server 2.12.0 with min_engine_version [1, 26, 70] (Bedrock 26.70/26.71); the 26.70 Script API changes are additive for the APIs used.
+
 ## 1.0.49 additions
 
-- Powers pack (Player tab): toggle double jump, vein miner, tree feller, item magnet, super speed and no fall damage. Wockcraft generates one "Wockcraft Powers" script behavior pack (stable UUIDs, only the picked powers in scripts/main.js, @minecraft/server 2.0.0, no Beta APIs experiment); applying again replaces it and all-off removes it. The toggles show what is attached when a world loads, read from the pack itself. Behavior pack = achievement earning disabled on that world. Vein/tree extra blocks drop loot but get no Fortune/Silk Touch; sneak breaks a single block. Unproven on Xbox until Professor opens a world with it.
+- Powers pack (Player tab): toggle double jump, vein miner, tree feller, item magnet, super speed and no fall damage. Wockcraft generates one "Wockcraft Powers" script behavior pack (stable UUIDs, only the picked powers in scripts/main.js, @minecraft/server 2.0.0 as shipped in 1.0.49 (2.12.0 from 1.0.50), no Beta APIs experiment); applying again replaces it and all-off removes it. The toggles show what is attached when a world loads, read from the pack itself. Behavior pack = achievement earning disabled on that world. Vein/tree extra blocks drop loot but get no Fortune/Silk Touch; sneak breaks a single block. Unproven on Xbox until Professor opens a world with it.
 - OP item builder (Inventory tab): pick a vanilla/addon item, count, exact slot (hotbar/inventory/armor/offhand), custom name, lore (max 8 lines), any Bedrock enchantment up to level 255, unbreakable and keep-on-death [unproven], delivered to the picked player through the LevelDB route with other slots untouched. Named builds save on this PC (built-items.json) and load+queue in one tap. Not offered: potion effects on armor / custom potions / attribute modifiers -- no verified Bedrock item-NBT route.
 
 ## 1.0.48 additions

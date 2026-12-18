@@ -197,14 +197,19 @@ class TheLockIdIsKeptUntilGivenBack(unittest.TestCase):
         self.assertIsNone(make_storage(self.file, cloud).release_leftover())
         self.assertEqual(cloud.sent, [])
 
-    def test_a_release_the_cloud_refuses_is_forgotten(self):
-        cloud = Cloud({'ReleaseLock': [404]})
+    def test_a_release_the_cloud_refuses_is_kept_not_forgotten(self):
+        # 1.0.50: an answered refusal (404/409/...) is ambiguous -- the
+        # lock may still be held under this id -- so it stays
+        # remembered and the release is retried, never orphaned.
+        cloud = Cloud({'ReleaseLock': [404, 404]})
         s = make_storage(self.file, cloud)
         s.acquire_lock()
+        ext = s.lock_ext
         with self.assertRaises(ServiceError):
             s.release_lock()
-        self.assertEqual([x[0] for x in cloud.sent], ['AcquireLock', 'ReleaseLock'])   # answered: not asked twice
-        self.assertIsNone(s.remembered_lock())
+        self.assertEqual([x[0] for x in cloud.sent],
+                         ['AcquireLock', 'ReleaseLock', 'ReleaseLock'])
+        self.assertEqual(s.remembered_lock()['ext'], ext)
         self.assertIsNone(s.lock_ext)
 
     def test_a_release_answered_429_or_5xx_is_retried_once_and_kept(self):
@@ -234,11 +239,13 @@ class TheLockIdIsKeptUntilGivenBack(unittest.TestCase):
         key = '1000/' + SCID
         self.file.parent.mkdir(parents=True)
         self.file.write_text(json.dumps({key: {'ext': 'A' * 22 + '==', 'since': 0}}), 'utf-8')
-        self.assertIsNone(s.remembered_lock())                           # older than a week
+        # 1.0.50: never aged out -- an unconfirmed release is retried
+        # however old, instead of orphaning the lock in the cloud.
+        self.assertEqual(s.remembered_lock()['ext'], 'A' * 22 + '==')
         self.file.write_text(json.dumps(
             {key: {'ext': 'A' * 22 + '==',
-                   'since': time.time() - Storage.LOCK_MEMORY - 1}}), 'utf-8')
-        self.assertIsNone(s.remembered_lock())                           # just past LOCK_MEMORY
+                   'since': time.time() - 365 * 24 * 3600}}), 'utf-8')
+        self.assertEqual(s.remembered_lock()['ext'], 'A' * 22 + '==')
         self.file.write_text(json.dumps(
             {key: {'ext': 'A' * 22 + '==', 'since': time.time() - 60}}), 'utf-8')
         self.assertEqual(s.remembered_lock()['ext'], 'A' * 22 + '==')    # recent: kept

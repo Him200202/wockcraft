@@ -5763,6 +5763,21 @@ body{background:#000}
 #packDetails { margin: 0 0 1.25rem; }
 #packDetails summary { cursor: pointer; padding: .5rem 0; }
 #packDetails pre { max-height: 240px; overflow: auto; white-space: pre-wrap; }
+
+/* 1.0.52 simplify: same Wockstar layout, pitch black, tabs -- just
+   shorter pages: tighter headings/spacing, one-line section intros,
+   diagnostics collapsed. No control moved or removed. */
+.section-head{margin:1.1rem 0 .55rem}
+.section-head h2{font-size:1.35rem;margin:0 0 .25rem}
+.section-head p{margin:0;max-width:62ch}
+.tab-panel>.section-head:first-child{margin-top:.4rem}
+.field{padding:.55rem 0}
+.group,.gamemode-group{padding:.8rem 1rem;margin:.7rem 0}
+.panel{padding:1rem 1.1rem}
+.title-card{padding:1rem 1.1rem}
+.title-card h1{font-size:1.6rem;margin:0 0 .35rem}
+details.wc-fold{margin:.7rem 0;border:1px solid var(--sg-line-1,#262626);border-radius:12px;padding:.7rem 1rem}
+details.wc-fold>summary{cursor:pointer;font-weight:700}
 </style>
 </head>
 <body>
@@ -5870,7 +5885,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.51. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.51</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.53. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.53</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5894,12 +5909,12 @@ body{background:#000}
 <section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
 <div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p>All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
 <div class="panel" id="downloadCard" hidden>
-<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. No automatic backups: downloading just downloads. Save timestamped backup makes one on demand.</p></div>
+<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore.</p></div>
 <div id="worlds"></div>
-<div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
+<details class="wc-fold"><summary>Diagnostics</summary><div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
 <div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div><div class="group"><div class="section-head"><h2>SETTINGS diagnostic (skins?)</h2><p>Read-only check of the cloud SETTINGS container: names, sizes, types and skin-related key names only, values redacted. No lock, nothing written. Skins are not claimed — this decides what SETTINGS holds.</p></div>
 <div class="row"><button class="btn" id="settingsDiagnostic" type="button">Download SETTINGS diagnostic</button><button class="btn" id="copySettingsDiagnostic" type="button">Copy report</button></div>
-<div class="fields"><div class="field"><span class="name">Report</span><div class="inputs"><textarea id="settingsReport" rows="8" readonly></textarea></div></div></div></div></div>
+<div class="fields"><div class="field"><span class="name">Report</span><div class="inputs"><textarea id="settingsReport" rows="8" readonly></textarea></div></div></div></div></details></div>
 <div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>Save a timestamped backup on demand, or export the world.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
@@ -5912,7 +5927,7 @@ body{background:#000}
 
 <section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
 <div class="section-head"><h2>World</h2><p>Every field shows this world’s actual current value. Change what you want; unchanged fields are not rewritten.</p></div>
-<div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.</p></div>
+<div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited.</p></div>
 <div class="fields"><div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/grass_block.png">Game mode (GameType)</span><div class="inputs"><select id="gamemode"><option value="survival">Survival</option><option value="creative">Creative</option><option value="adventure">Adventure</option></select><span class="detail">Creative / cheats can disable achievements on this world.</span></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/command_block.png">Force Cheats</span><div class="inputs"><label class="toggle"><input type="checkbox" id="force_cheats"><span class="track"></span><span class="vh">Force Cheats</span></label><span class="detail">For imported maps that won't let you switch survival to creative: turns cheats/commands on, gives you operator permissions, and clears forced-gamemode / hardcore / locked-template locks. Gamemode itself is left alone — switch in-game (settings or /gamemode creative) after sending. Cheats on disables achievement earning on this world.</span></div></div></div></div>
 <div class="group"><div class="section-head"><h2>Preset packages</h2><p>One click applies a combo of existing options. Send to Xbox recompiles your edits automatically.</p></div>
@@ -5988,11 +6003,11 @@ body{background:#000}
 </section>
 
 <section class="tab-panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
-<div class="section-head"><h2>Player</h2><p>Real players saved in this world. Pick one — Player, Inventory and Ender chest edit that player. Experimental; no automatic backup.</p></div>
+<div class="section-head"><h2>Player</h2><p>Real players saved in this world. Pick one — Player, Inventory and Ender chest edit that player.</p></div>
 <div class="queue-row"><span class="nm">Player</span><select id="playerPick"><option value="">Download a world first</option></select></div>
 <div class="section-head"><h2>Teleport</h2><p>Overworld is world spawn. Nether and End terrain is not checked — Nether can land inside netherrack or over lava, and a never-visited End may have no platform yet.</p></div>
 <div class="row"><button class="btn" type="button" data-teleport="overworld" aria-pressed="false">Teleport to Overworld spawn</button><button class="btn" type="button" data-teleport="nether" aria-pressed="false">Teleport to Nether</button><button class="btn" type="button" data-teleport="end" aria-pressed="false">Teleport to End</button></div>
-<div class="section-head"><h2>Powers</h2><p>One Wockcraft Powers pack on this world, for every player. Applying again replaces it; all off removes it. This is a behavior pack, so achievement earning is disabled on this world. Unproven on Xbox until you open the world there.</p></div>
+<div class="section-head"><h2>Powers</h2><p>One pack for every player; applying again replaces it, all off removes it. Behavior pack: achievement earning is disabled. Unproven on Xbox until you open the world there.</p></div>
 <div class="fields">
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/feather.png">Double jump</span><div class="inputs"><span class="detail">Press jump again in mid-air.</span><label class="toggle"><input type="checkbox" data-power="double_jump"><span class="track"></span><span class="vh">Double jump</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/diamond_pickaxe.png">Vein miner</span><div class="inputs"><span class="detail">Whole ore vein breaks together (max 64). Sneak for one block.</span><label class="toggle"><input type="checkbox" data-power="vein_miner"><span class="track"></span><span class="vh">Vein miner</span></label></div></div>
@@ -6000,9 +6015,31 @@ body{background:#000}
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/hopper.png">Item magnet</span><div class="inputs"><span class="detail">Dropped items within 6 blocks fly to you.</span><label class="toggle"><input type="checkbox" data-power="item_magnet"><span class="track"></span><span class="vh">Item magnet</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/sugar.png">Super speed</span><div class="inputs"><span class="detail">Permanent Speed III, no particles.</span><label class="toggle"><input type="checkbox" data-power="super_speed"><span class="track"></span><span class="vh">Super speed</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/elytra.png">No fall damage</span><div class="inputs"><span class="detail">Falls never hurt you.</span><label class="toggle"><input type="checkbox" data-power="no_fall_damage"><span class="track"></span><span class="vh">No fall damage</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/redstone.png">Auto-smelt</span><div class="inputs"><span class="detail">Mined ores drop the smelted ingot. Silk Touch still drops the ore.</span><label class="toggle"><input type="checkbox" data-power="auto_smelt"><span class="track"></span><span class="vh">Auto-smelt</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/experience_bottle.png">XP magnet</span><div class="inputs"><span class="detail">XP orbs within 8 blocks fly to you.</span><label class="toggle"><input type="checkbox" data-power="xp_magnet"><span class="track"></span><span class="vh">XP magnet</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/feather.png">Wall climb</span><div class="inputs"><span class="detail">Hold jump facing a wall to climb; sneak to cling.</span><label class="toggle"><input type="checkbox" data-power="wall_climb"><span class="track"></span><span class="vh">Wall climb</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/torch.png">Night vision</span><div class="inputs"><span class="detail">Permanent night vision, no particles.</span><label class="toggle"><input type="checkbox" data-power="night_vision"><span class="track"></span><span class="vh">Night vision</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/chest.png">Grave on death</span><div class="inputs"><span class="detail">Dropped items go into a chest where you died. XP stays dropped.</span><label class="toggle"><input type="checkbox" data-power="grave"><span class="track"></span><span class="vh">Grave on death</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/bundle.png">Backpack</span><div class="inputs"><span class="detail">Sneak + use a chest: swap inventory with your 27-slot ender storage.</span><label class="toggle"><input type="checkbox" data-power="backpack"><span class="track"></span><span class="vh">Backpack</span></label></div></div>
 </div>
 <div class="row"><button class="btn" id="powersApply" type="button">Apply powers</button><span class="detail" id="powersState">Download a world to see its powers.</span></div>
 <ul class="changes" id="powersChanges"></ul>
+<div class="section-head"><h2>Morph pack</h2><p>Abilities + a companion mob beside you. Your model and hitbox do not change — Bedrock scripts cannot swap them.</p></div>
+<div class="fields"><div class="field"><span class="name">Morph</span><div class="inputs"><select id="morphPick"><option value="">Off</option><option value="bat">Bat — slow falling, night vision, speed</option><option value="ghast">Ghast — fire resistance, slow falling</option><option value="dolphin">Dolphin — water breathing, dolphin grace</option><option value="spider">Spider — wall climb, speed, night vision</option><option value="enderman">Enderman — speed, strength</option><option value="zombie">Zombie — strength, resistance, slow</option><option value="skeleton">Skeleton — speed, jump boost</option><option value="iron_golem">Iron Golem — strength II, resistance II, slow</option><option value="bee">Bee — slow falling, speed, jump boost</option><option value="wolf">Wolf — speed, strength, night vision</option></select></div></div>
+<div class="field"><span class="name">Giant / Tiny player</span><div class="inputs"><select id="scalePick"><option value="1">Normal (1x)</option><option value="0.25">Tiny 0.25x</option><option value="0.5">Small 0.5x</option><option value="2">Giant 2x</option><option value="4">Huge 4x</option></select><span class="detail">Bedrock has no Java scale attribute: this tries the scale component if the game exposes one and says so in chat if not. Hitbox/camera/doors may not follow. Unproven on Xbox.</span></div></div></div>
+<div class="section-head"><h2>World Events</h2><p>Night events on the chosen rhythm. Meteor fireballs can damage blocks — play on a copy first. Unproven on Xbox.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Blood moon</span><div class="inputs"><span class="detail">Red fog, buffed monsters, bonus loot from kills.</span><label class="toggle"><input type="checkbox" data-event="blood_moon"><span class="track"></span><span class="vh">Blood moon</span></label></div></div>
+<div class="field"><span class="name">Meteor shower</span><div class="inputs"><span class="detail">Fireballs fall near players at night.</span><label class="toggle"><input type="checkbox" data-event="meteor_shower"><span class="track"></span><span class="vh">Meteor shower</span></label></div></div>
+<div class="field"><span class="name">Mob invasion</span><div class="inputs"><span class="detail">Waves of hostile mobs near players at night.</span><label class="toggle"><input type="checkbox" data-event="mob_invasion"><span class="track"></span><span class="vh">Mob invasion</span></label></div></div>
+<div class="field"><span class="name">Treasure hunt</span><div class="inputs"><span class="detail">A loot chest near a random player each day, coordinates in chat.</span><label class="toggle"><input type="checkbox" data-event="treasure_hunt"><span class="track"></span><span class="vh">Treasure hunt</span></label></div></div>
+<div class="field"><span class="name">Event nights</span><div class="inputs"><select id="eventFreq"><option value="1">Every night</option><option value="3" selected>1 in 3 nights</option><option value="7">1 in 7 nights</option></select></div></div></div>
+<div class="section-head"><h2>Script Injects</h2><p>Your own Bedrock Script API JavaScript, packed alongside Powers. Syntax-checked before send, never run on this PC. Achievements off; a bad script can break world behavior — only inject scripts you trust.</p></div>
+<div class="fields"><div class="field"><span class="name">Script name</span><div class="inputs"><input type="text" id="injectName" maxlength="60" placeholder="My script"></div></div>
+<div class="field"><span class="name">JavaScript</span><div class="inputs"><textarea id="injectCode" rows="8" placeholder="import { world } from &quot;@minecraft/server&quot;;"></textarea></div></div></div>
+<div class="row"><input type="file" id="injectFile" accept=".js,.mjs,text/javascript"><button class="btn" id="injectSave" type="button">Save inject</button><span class="detail" id="injectState"></span></div>
+<div id="injectList"></div>
+<div class="row"><button class="btn primary" id="crazyApply" type="button">Apply powers + morph + events + injects</button></div>
 <div class="fields">
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Full health</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_health"><span class="track"></span><span class="vh">Full health</span></label></div></div>
 <div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/cooked_beef.png">Full hunger</span><div class="inputs"><label class="toggle"><input type="checkbox" id="full_hunger"><span class="track"></span><span class="vh">Full hunger</span></label></div></div>
@@ -6126,7 +6163,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.51</span></span>
+      <span class="foot-actions"><span id="version">v1.0.53</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6914,16 +6951,36 @@ async function loadPowers(){
  try{const r=await fetch('/api/powers');const j=await r.json();
   if(!r.ok||j.error)throw new Error(j.error||'Could not read powers.');
   document.querySelectorAll('[data-power]').forEach(el=>{el.checked=(j.powers||[]).includes(el.dataset.power)});
+  if($('morphPick'))$('morphPick').value=j.morph||'';
+  if($('scalePick'))$('scalePick').value=String(j.scale||1);
+  document.querySelectorAll('[data-event]').forEach(el=>{el.checked=(j.events||[]).includes(el.dataset.event)});
+  if($('eventFreq'))$('eventFreq').value=String(j.eventFreq||3);
   $('powersState').textContent=j.attached
    ?(j.detectable?('On this world: '+(((j.powers||[]).map(x=>x.replaceAll('_',' ')).join(', '))||'none')+'.')
                   :'Powers pack is attached, but its contents are not in this download, so which powers are on cannot be read.')
    :'No powers pack on this world.'}
  catch(e){$('powersState').textContent=(e&&e.message)||'Download a world to see its powers.'}}
-$('powersApply').onclick=()=>runBusy($('powersApply'),'Applying powers…',async()=>{
- toastExperimental();
- const powers=[...document.querySelectorAll('[data-power]')].filter(el=>el.checked).map(el=>el.dataset.power);
- const j=await api('/api/powers',{powers:powers});
- toolDone('powersChanges',j,'Powers');await loadPowers()});
+function crazyBody(){return {powers:[...document.querySelectorAll('[data-power]')].filter(el=>el.checked).map(el=>el.dataset.power),
+ morph:$('morphPick').value||null,scale:Number($('scalePick').value)||1,
+ events:[...document.querySelectorAll('[data-event]')].filter(el=>el.checked).map(el=>el.dataset.event),
+ eventFreq:Number($('eventFreq').value)||3,
+ injects:INJECTS.filter(i=>i.on).map(i=>({name:i.name,code:i.code}))}}
+let INJECTS=[];
+async function loadInjects(){try{const r=await fetch('/api/injects');const j=await r.json();INJECTS=j.injects||[];
+ $('injectList').innerHTML=INJECTS.map((i,x)=>'<div class="queue-row"><span class="nm">'+escHtml(i.name)+'</span><label class="toggle"><input type="checkbox" data-inject="'+x+'"'+(i.on?' checked':'')+'><span class="track"></span><span class="vh">On</span></label><button class="btn" type="button" data-inject-load="'+x+'">Load</button><button class="btn" type="button" data-inject-del="'+x+'">Delete</button></div>').join('')||'<p class="detail">No saved injects yet.</p>';
+ document.querySelectorAll('[data-inject]').forEach(el=>el.onchange=()=>{INJECTS[Number(el.dataset.inject)].on=el.checked});
+ document.querySelectorAll('[data-inject-load]').forEach(el=>el.onclick=()=>{const i=INJECTS[Number(el.dataset.injectLoad)];$('injectName').value=i.name;$('injectCode').value=i.code});
+ document.querySelectorAll('[data-inject-del]').forEach(el=>el.onclick=()=>runBusy(el,'Deleting inject…',async()=>{await api('/api/injects/delete',{name:INJECTS[Number(el.dataset.injectDel)].name});await loadInjects()}));
+}catch(e){$('injectState').textContent=(e&&e.message)||''}}
+$('injectFile').onchange=()=>{const f=$('injectFile').files[0];if(!f)return;f.text().then(txt=>{$('injectCode').value=txt;if(!$('injectName').value)$('injectName').value=f.name.replace(/\.m?js$/,'')})};
+$('injectSave').onclick=()=>runBusy($('injectSave'),'Checking script…',async()=>{
+ const j=await api('/api/injects',{name:$('injectName').value,code:$('injectCode').value,on:true});
+ $('injectState').textContent='Saved. Syntax checked by '+(j.checkedBy||'check')+'.';await loadInjects()});
+async function applyCrazy(btn){toastExperimental();const j=await api('/api/powers',crazyBody());
+ toolDone('powersChanges',j,'Powers');await loadPowers()}
+$('powersApply').onclick=()=>runBusy($('powersApply'),'Applying powers…',()=>applyCrazy($('powersApply')));
+$('crazyApply').onclick=()=>runBusy($('crazyApply'),'Applying…',()=>applyCrazy($('crazyApply')));
+loadInjects();
 let OP_ENCH=[],OP_QUEUED=null,SAVED_BUILDS=[];
 function clearOpQueue(){OP_QUEUED=null;const el=$('opState');if(el)el.textContent='Nothing queued.'}
 function opSpec(){const slot=$('opSlot').value;

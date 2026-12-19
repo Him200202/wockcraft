@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.51'
+VERSION = '1.0.53'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -2439,10 +2439,60 @@ def powers_state():
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
 
+def _inject_library_path():
+    return DATA / 'script-injects.json'
+
+def inject_library():
+    """Saved script injects on this PC (name/code/on). Pack
+    generation only -- inject code is never executed here."""
+    try:
+        data = json.loads(_inject_library_path().read_text(encoding='utf-8'))
+        items = data.get('injects') or []
+    except Exception:
+        items = []
+    return {'injects': [{'name': i.get('name'), 'code': i.get('code'),
+                         'on': bool(i.get('on'))} for i in items
+                        if isinstance(i, dict)]}
+
+def _save_inject_library(items):
+    DATA.mkdir(parents=True, exist_ok=True)
+    _inject_library_path().write_text(
+        json.dumps({'injects': items}, indent=2), encoding='utf-8')
+    return inject_library()
+
+def save_inject(body):
+    name, code = powers1049.check_inject(body.get('name'), body.get('code'))
+    ok, how, err = powers1049.syntax_check(code)
+    if not ok:
+        raise ToolError('Script %r failed %s: %s. Not saved.'
+                        % (name, how, err))
+    items = [i for i in inject_library()['injects'] if i['name'] != name]
+    items.append({'name': name, 'code': code,
+                  'on': body.get('on') is not False})
+    if len(items) > powers1049.MAX_INJECTS:
+        raise ToolError('At most %d saved injects.' % powers1049.MAX_INJECTS)
+    out = _save_inject_library(items)
+    out['checkedBy'] = how
+    return out
+
+def delete_inject(body):
+    name = str(body.get('name') or '')
+    return _save_inject_library(
+        [i for i in inject_library()['injects'] if i['name'] != name])
+
 def preview_powers(body):
+    injects = body.get('injects')
+    if injects is None:  # default: library entries toggled on
+        injects = [{'name': i['name'], 'code': i['code']}
+                   for i in inject_library()['injects'] if i['on']]
     out = _files_preview('Powers', lambda base:
                          powers1049.apply_powers(
-                             base, body.get('powers') or []))
+                             base, body.get('powers') or [],
+                             injects=injects,
+                             morph=body.get('morph') or None,
+                             scale=body.get('scale') or 1,
+                             events=body.get('events') or [],
+                             freq=body.get('eventFreq') or 3))
     out['powers'] = powers1049.current_powers(SESSION['pending_files'])
     return out
 
@@ -2818,6 +2868,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, built_items())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path == '/api/injects':
+            try:
+                return self._send(200, inject_library())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/powers':
             try:
                 return self._send(200, powers_state())
@@ -2886,6 +2941,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/import/apply': result = apply_import_queue(body)
                 elif path == '/api/give-items': result = preview_give_items(body)
                 elif path == '/api/powers': result = preview_powers(body)
+                elif path == '/api/injects': result = save_inject(body)
+                elif path == '/api/injects/delete': result = delete_inject(body)
                 elif path == '/api/built-items': result = save_built_item(body)
                 elif path == '/api/built-items/delete': result = delete_built_item(body)
                 elif path == '/api/custom-presets': result = save_custom_preset(body)

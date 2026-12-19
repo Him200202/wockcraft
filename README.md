@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.51 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.53 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -861,11 +861,23 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
 
+## 1.0.53 additions
+
+- Script Injects (Player tab): paste or import your own Bedrock Script API JavaScript, save it in a library on this PC (name/save/load/delete, toggle each on/off), and it is packed as its own module alongside Powers, loaded by dynamic import inside try/catch so a bad inject cannot kill Powers. Syntax-checked before save/send (node --check when node is on the PC, else a bracket/string balance check, labelled which), 256 KB cap, max 20. Never executed on the PC -- pack generation only. Achievements off; a bad script can break world behavior, only inject scripts you trust. What is attached reads back on world load from the pack markers, like Powers.
+- Morph pack: pick a mob (bat/ghasts/dolphin/spider/enderman/zombie/skeleton/iron golem/bee/wolf) for its abilities plus a named companion mob that follows you. Honest limit: Bedrock scripts cannot swap the player model or hitbox (true morph addons override vanilla entity files in a behavior+resource pair with Mojang models Wockcraft does not bundle), so your model does not change.
+- Giant/Tiny player: 0.25x/0.5x/1x/2x/4x presets. Bedrock has no Java minecraft:scale player attribute; the script tries the scale component if the game exposes one and tells you in chat if it does not. Hitbox/camera/doors may not follow. Reset by picking Normal and applying again.
+- World Events: blood moon (crimson fog via /fog, buffed monsters, bonus loot from kills), meteor shower (fireballs near players at night -- can damage blocks, play on a copy first), mob invasion (hostile waves at night), treasure hunt (daily loot chest, coordinates in chat); frequency every night / 1 in 3 / 1 in 7. All unproven on Xbox until Professor opens a world with them.
+
+## 1.0.52 additions
+
+- Powers round 2 (Player tab, same one pack): auto-smelt (mined ores drop the ingot; Silk Touch left alone, no furnace XP, vein-miner extra blocks still drop raw), XP magnet, wall climb (hold jump facing a wall, sneak to cling), night vision, grave on death (dropped items into a chest where you died, second chest over 27 stacks, XP stays dropped, keepInventory = no grave), backpack (sneak + use a chest swaps your first 27 slots with ender storage -- Bedrock has no script API to open a chest screen from a held item, so no fake chest UI). All unproven on Xbox until Professor opens a world with them.
+- UI simplify: same Wockstar layout/flow, pitch black, World/Player/Inventory/Import tabs, banner unchanged. Shorter pages: tighter headings/spacing, diagnostics collapsed on the Worlds screen, repeated backup/recompile copy trimmed. No control moved or removed. Screenshots for Professor's verdict before shipping.
+
 ## 1.0.51 additions
 
 - Force Cheats (World tab, Professor's name): for imported maps that will not let you switch survival to creative in-game. Turns commandsEnabled/cheatsEnabled on, raises player permissions to operator (permissionsLevel/playerPermissionsLevel/abilities.op where present), and clears ForceGameType / IsHardcore / immutableWorld / locked-template flags where present. Gamemode itself is left alone -- switch in-game after sending. Cheats on disables achievement earning.
 - No automatic backups (Professor's call): download, edit, send, import and delete make no backup and wait for none; delete/import-replace confirms say plainly it cannot be undone. Save timestamped backup still makes a full backup on demand, and backups already on disk from older versions still restore (including deleted-world backups as a new world).
-- Speed: send no longer re-downloads every world before/after (manifest+etag check under lock, read-back of changed atoms only, after-state built locally); re-downloading an unchanged open world reuses the local copy; incremental download reuses identical atom references from the last download; world-list metadata + thumbnails are cached on disk keyed by cloud time; item catalog cached; editable files hardlink instead of copying.
+- Speed: send no longer re-downloads every world before/after (manifest+etag check under lock, read-back of changed atoms only, after-state built locally); re-downloading an unchanged open world reuses the local copy; incremental download reuses identical atom references from the last download; world-list metadata + thumbnails are cached on disk keyed by cloud time; item catalog cached.
 
 ## 1.0.50 additions
 

@@ -98,7 +98,8 @@ class PowersPack(unittest.TestCase):
         state = pw.current_powers(files)
         self.assertEqual(state, {'attached': True,
                                  'powers': ['double_jump', 'super_speed'],
-                                 'detectable': True})
+                                 'detectable': True, 'injects': [], 'morph': None, 'scale': 1,
+                                 'events': [], 'eventFreq': 3})
         bound = json.loads(files['world_behavior_packs.json'])
         self.assertEqual([e['pack_id'] for e in bound], [pw.HEADER_UUID])
         folders = {n.split('/')[1] for n in files
@@ -120,7 +121,8 @@ class PowersPack(unittest.TestCase):
                              for n in files3))
         self.assertEqual(pw.current_powers(files3),
                          {'attached': False, 'powers': [],
-                          'detectable': True})
+                          'detectable': True, 'injects': [], 'morph': None, 'scale': 1,
+                                 'events': [], 'eventFreq': 3})
         self.assertIn('all off', changes3[0])
         # All off with nothing attached is a plain no-op.
         same, changes4 = pw.apply_powers(world(), [])
@@ -131,7 +133,8 @@ class PowersPack(unittest.TestCase):
             [{'pack_id': pw.HEADER_UUID, 'version': [1, 0, 0]}]).encode()})
         self.assertEqual(pw.current_powers(files),
                          {'attached': True, 'powers': [],
-                          'detectable': False})
+                          'detectable': False, 'injects': [], 'morph': None, 'scale': 1,
+                                 'events': [], 'eventFreq': 3})
 
 
 class OpItemBuilder(unittest.TestCase):
@@ -262,9 +265,9 @@ class OpItemBuilder(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_version_and_ui(self):
-        self.assertEqual(app.VERSION, '1.0.51')
-        self.assertIn('v1.0.51', HTML)
-        self.assertIn('1.0.51', (ROOT / 'desktop/WockcraftShell/'
+        self.assertEqual(app.VERSION, '1.0.53')
+        self.assertIn('v1.0.53', HTML)
+        self.assertIn('1.0.53', (ROOT / 'desktop/WockcraftShell/'
                                  'Program.cs').read_text(encoding='utf-8'))
         # Tabs stay exactly World / Player / Inventory / Import.
         for tab in ('world', 'player', 'inventory', 'import'):

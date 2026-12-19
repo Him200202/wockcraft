@@ -57,15 +57,25 @@ class CuratedTest(unittest.TestCase):
             self.assertEqual(s['port'], 19132)
             self.assertNotIn('hypixel', s['name'].lower())
             self.assertNotIn('hypixel', s['address'])
-        # 27 verified live 2026-12-18 (/v1/join answered); dropped
-        # no-answer candidates are not listed.
-        self.assertGreaterEqual(len(servers1056.CURATED), 20)
-        for dropped in ('PikaNetwork', 'Hyperlands', 'EarthMC'):
+        # 24 listed: verified live 2026-12-18 (/v1/join answered)
+        # AND a real image fetch succeeds (Professor: only use
+        # ones with real images). No-answer and no-image
+        # candidates are not listed.
+        self.assertEqual(len(servers1056.CURATED), 24)
+        for dropped in ('PikaNetwork', 'Hyperlands', 'EarthMC',
+                        'EnchantedMC', 'MellowCraft', 'Venity'):
             self.assertNotIn(dropped, by_name)
+        # Rescued via other official domains / icon paths.
+        self.assertEqual(by_name['DonutSMP']['image_sites'],
+                         ['rules.donutsmp.net'])
+        self.assertEqual(by_name['Zeqa']['image_sites'],
+                         ['store.zeqa.net'])
+        for f in servers1056.FEATURED:
+            self.assertTrue(f['site'], f['name'])
         # HTTPS only where it actually answered on 2026-12-18.
         for name in ('DonutSMP', 'ManaCube', 'Complex', 'TalonMC',
                      'Mineplex', 'NetherGames', 'VortexNetwork',
-                     'CherryCraft', 'BlockRealms', 'Venity'):
+                     'CherryCraft', 'BlockRealms'):
             self.assertTrue(by_name[name]['https'], name)
         for name in ('OPBlocks', 'AkumaMC', 'JartexNetwork', 'Zeqa'):
             self.assertFalse(by_name[name]['https'], name)
@@ -213,7 +223,7 @@ class ProxyTest(unittest.TestCase):
 
 
 class ImageTest(unittest.TestCase):
-    PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
+    PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64 + b'IEND'
 
     def test_site_for(self):
         self.assertEqual(servers1056.site_for('bedrock.opblocks.com'),
@@ -229,6 +239,9 @@ class ImageTest(unittest.TestCase):
             b'<!DOCTYPE html>' + b'x' * 64))
         self.assertIsNone(servers1056.image_type(
             b'<svg xmlns="x">' + b'x' * 64))
+        # Truncated PNG (no IEND) refused.
+        self.assertIsNone(servers1056.image_type(
+            b'\x89PNG\r\n\x1a\n' + b'0' * 64))
 
     def test_fetch_order_favicon_then_apple_then_og(self):
         seen = []
@@ -297,14 +310,26 @@ class UiTest(unittest.TestCase):
         self.assertLess(html.index('data-tab="import"'),
                         html.index('data-tab="servers"'))
         self.assertIn("STANDALONE_TABS=['import','servers']", html)
-        # Professor's ruling at the top, plainly.
-        self.assertIn('Your Xbox must be ON Minecraft to join and play',
+        # Professor: short numbered tutorial, no wall of text.
+        self.assertIn('class="srv-how"', html)
+        self.assertIn('Xbox on Minecraft', html)
+        self.assertIn('same Wi-Fi as this PC. Game Pass needed.',
                       html)
-        self.assertIn('opposite of editing', html)
+        self.assertIn('Allow</b> the Windows Firewall prompt', html)
         self.assertIn('Play &gt; Worlds &gt; LAN Games', html)
         self.assertIn('connects twice', html)
-        self.assertIn('same network', html)
-        self.assertIn('Game Pass', html)
+        self.assertIn('Unofficial — may break on Minecraft updates.',
+                      html)
+        self.assertNotIn('opposite of editing', html)
+        # Join popup: live dot, image+name, Stop, keep-running
+        # pill when minimized.
+        self.assertIn('id="srvLiveModal"', html)
+        self.assertIn('Server is live on your WiFi', html)
+        self.assertIn('srv-live-dot', html)
+        self.assertIn('id="srvLiveStop"', html)
+        self.assertIn('id="srvLivePill"', html)
+        self.assertIn('srvShowLive([s])', html)
+        self.assertIn('srvShowLive(favs)', html)
         self.assertIn('BCMain', html)
         self.assertIn('broken / not working as intended since '
                       'Minecraft 26.70', html)
@@ -317,7 +342,7 @@ class UiTest(unittest.TestCase):
         self.assertIn('/api/servers/image', html)
         self.assertIn('srv-tile', html)
         self.assertIn('id="srvSearch"', html)
-        self.assertIn('cached on this PC', html)
+        self.assertIn('image_sites', html)
 
 
 if __name__ == '__main__':

@@ -3070,8 +3070,11 @@ class Handler(BaseHTTPRequestHandler):
             # Runtime-fetched from the server's own site, cached on
             # this PC; 404 -> the UI shows a letter tile.
             q = parse_qs(urlsplit(self.path).query)
-            found = SERVER_IMAGES.get((q.get('address') or [''])[0],
-                                      (q.get('site') or [None])[0])
+            found = SERVER_IMAGES.get(
+                (q.get('address') or [''])[0],
+                (q.get('site') or [None])[0],
+                [x for x in (q.get('sites') or [''])[0].split(',')
+                 if x])
             if not found:
                 return self._send(404, {'error': 'no image'})
             return self._send(200, found[0], found[1],

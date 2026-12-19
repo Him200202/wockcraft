@@ -5796,6 +5796,32 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 .srv-img,.srv-tile{width:48px;height:48px;border-radius:10px;flex:0 0 48px;object-fit:cover;background:#050505;border:1px solid var(--sg-line-1,#262626)}
 .srv-tile{display:grid;place-items:center;font-size:1.35rem;font-weight:800;color:var(--sg-text-2,#d9d9d9)}
 .srv-search{width:100%;max-width:420px}
+.srv-how{border:1px solid var(--sg-line-1,#262626);border-radius:14px;background:var(--sg-surface-1,#0a0a0a);padding:.9rem 1rem;margin:.2rem 0 .8rem}
+.srv-how h2{margin:0 0 .65rem;font-size:1rem;color:var(--sg-text-1,#fff)}
+.srv-how ol{list-style:none;counter-reset:srvstep;margin:0;padding:0;display:grid;gap:.55rem}
+.srv-how li{counter-increment:srvstep;display:flex;gap:.65rem;align-items:flex-start;color:var(--sg-text-2,#d9d9d9);line-height:1.35}
+.srv-how li::before{content:counter(srvstep);flex:0 0 1.45rem;width:1.45rem;height:1.45rem;border-radius:50%;display:grid;place-items:center;background:var(--sg-sunset);color:var(--sg-text-on-accent,#fff);font-weight:800;font-size:.82rem}
+.srv-how b{color:var(--sg-text-1,#fff)}
+.srv-how .srv-fine{margin:.7rem 0 0;font-size:.78rem;color:var(--sg-text-3,#a8a8a8)}
+.srv-live-dot{width:.62rem;height:.62rem;border-radius:50%;background:#35d461;flex:0 0 auto;animation:srvpulse 1.4s ease-in-out infinite}
+@keyframes srvpulse{0%,100%{box-shadow:0 0 0 0 rgb(53 212 97/.55)}50%{box-shadow:0 0 0 7px rgb(53 212 97/0)}}
+@media (prefers-reduced-motion:reduce){.srv-live-dot{animation:none}}
+.srv-live-modal{border:1px solid var(--sg-line-1,#262626);border-radius:16px;background:#000;color:var(--sg-text-1,#fff);padding:0;max-width:min(30rem,calc(100vw - 2rem));width:100%}
+.srv-live-modal::backdrop{background:rgb(0 0 0/.72)}
+.srv-live-box{padding:1.1rem 1.2rem;display:grid;gap:.8rem}
+.srv-live-head{display:flex;gap:.8rem;align-items:center}
+.srv-live-head .srv-img,.srv-live-head .srv-tile{width:64px;height:64px;flex-basis:64px;border-radius:14px}
+.srv-live-name{font-size:1.25rem;font-weight:800;line-height:1.15}
+.srv-live-sub{display:flex;gap:.45rem;align-items:center;color:#35d461;font-weight:700;font-size:.86rem;letter-spacing:.04em;text-transform:uppercase}
+.srv-live-list{display:grid;gap:.45rem}
+.srv-live-row{display:flex;gap:.6rem;align-items:center}
+.srv-live-row .srv-img,.srv-live-row .srv-tile{width:36px;height:36px;flex-basis:36px;border-radius:9px}
+.srv-live-steps{margin:0;padding:0;list-style:none;counter-reset:srvstep;display:grid;gap:.5rem;color:var(--sg-text-2,#d9d9d9)}
+.srv-live-steps li{counter-increment:srvstep;display:flex;gap:.6rem;align-items:flex-start;line-height:1.35}
+.srv-live-steps li::before{content:counter(srvstep);flex:0 0 1.4rem;width:1.4rem;height:1.4rem;border-radius:50%;display:grid;place-items:center;background:var(--sg-sunset);color:var(--sg-text-on-accent,#fff);font-weight:800;font-size:.8rem}
+.srv-live-actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.srv-live-pill{position:fixed;left:1rem;bottom:1rem;z-index:45;display:flex;gap:.5rem;align-items:center;border:1px solid rgb(53 212 97/.5);border-radius:999px;background:#000;color:#fff;padding:.5rem .85rem;font-weight:700;cursor:pointer;box-shadow:0 10px 28px rgb(0 0 0/.55)}
+.srv-live-pill[hidden]{display:none}
 .pkg-scan{border:1px solid var(--sg-line-1,#262626);border-radius:12px;padding:.7rem .9rem;margin:.7rem 0}
 </style>
 </head>
@@ -6163,10 +6189,14 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 
 
 <section class="tab-panel" id="panel-servers" role="tabpanel" aria-labelledby="tab-servers" hidden>
-<div class="callout info"><b>Your Xbox must be ON Minecraft to join and play.</b> This is the opposite of editing: for editing you quit Minecraft, for servers you open it. Keep this PC and Wockcraft open until you are in the server — then you can stop the proxy or close Wockcraft.</div>
-<div class="section-head"><h2>Servers</h2><p>Popular Bedrock servers Xbox cannot add by itself. Press Join, then on Xbox go to <b>Play &gt; Worlds &gt; LAN Games</b> and tap the server. It connects twice in a row — that is normal, wait for the second one. No sign-in and no downloaded world needed. Xbox and this PC must be on the same network (same Wi-Fi/router, not guest Wi-Fi). Online play needs Game Pass. This is unofficial and may break when Minecraft updates; the first Join may ask Windows Firewall to allow UDP — allow it on your private network.</p></div>
+<div class="srv-how"><h2>How to join</h2><ol>
+<li><span><b>Xbox on Minecraft</b>, same Wi-Fi as this PC. Game Pass needed.</span></li>
+<li><span>Hit <b>Join</b> here. First time: <b>Allow</b> the Windows Firewall prompt.</span></li>
+<li><span>On Xbox: <b>Play &gt; Worlds &gt; LAN Games</b> — tap the server.</span></li>
+<li><span>It <b>connects twice</b> — normal. You&rsquo;re in.</span></li>
+</ol><p class="srv-fine">Unofficial — may break on Minecraft updates.</p></div>
 <div class="row"><span class="detail" id="srvProxyState">Checking proxy…</span><button class="btn" id="srvStop" type="button" hidden>Stop proxy</button><button class="btn" id="srvJoinAll" type="button">Join all</button></div>
-<div class="section-head"><h2>Popular servers</h2><p>Server images are fetched from each server&rsquo;s own website and cached on this PC — none are bundled with Wockcraft; a letter tile means no image was found. Status is checked live when you press Check; a server that only answers over HTTP may fail on Xbox 26.70+, which needs HTTPS — that is the server&rsquo;s side, not your Xbox.</p></div>
+<div class="section-head"><h2>Popular servers</h2><p>Images load from each server&rsquo;s own site. HTTP-only servers may fail on Xbox.</p></div>
 <div class="row"><input type="search" class="srv-search" id="srvSearch" placeholder="Search servers…" aria-label="Search servers"></div>
 <div class="srv-grid" id="srvCurated"></div>
 <div class="section-head"><h2>Your servers</h2><p>Add any Bedrock server by address. Saved on this PC only.</p></div>
@@ -6182,6 +6212,16 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 <p class="detail"><b>DNS method warning:</b> changing your Xbox DNS to BedrockConnect&rsquo;s used to work, but it is broken / not working as intended since Minecraft 26.70. Do not rely on it; use the add-friend method or the Join buttons above.</p></div></details>
 </section>
 
+<dialog class="srv-live-modal" id="srvLiveModal" aria-labelledby="srvLiveTitle"><div class="srv-live-box">
+<div id="srvLiveBody"></div>
+<ol class="srv-live-steps">
+<li><span>On Xbox: <b>Play &gt; Worlds &gt; LAN Games</b></span></li>
+<li><span>Tap <b id="srvLiveTap">the server</b></span></li>
+<li><span>It <b>connects twice</b> — normal. You&rsquo;re in.</span></li>
+</ol>
+<div class="srv-live-actions"><button class="btn" type="button" id="srvLiveStop">Stop</button><button class="btn primary" type="button" id="srvLiveMin">Keep running</button></div>
+</div></dialog>
+<button class="srv-live-pill" id="srvLivePill" type="button" hidden></button>
 <div class="editor-foot" id="editorFoot">
 <ul class="changes" id="changes"></ul>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
@@ -7177,12 +7217,12 @@ function gateEditor(loaded){worldLoaded=!!loaded;
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
  if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('import')}
 /* 1.0.56: Servers tab. Join starts the bundled LAN proxy on this PC;
-   the Xbox must be ON Minecraft (opposite of editing). */
+   the Xbox must be ON Minecraft. */
 let SRV={curated:[],custom:[],favorites:[],featured:[],proxy:null};
 function srvKey(s){return s.address+':'+s.port}
 function srvImg(s){
  const letter=esc((s.name||'?').trim().charAt(0).toUpperCase()||'?');
- const src='/api/servers/image?address='+encodeURIComponent(s.address||s.site||'')+(s.site?'&site='+encodeURIComponent(s.site):'');
+ const src='/api/servers/image?address='+encodeURIComponent(s.address||s.site||'')+(s.site?'&site='+encodeURIComponent(s.site):'')+((s.image_sites&&s.image_sites.length)?'&sites='+encodeURIComponent(s.image_sites.join(',')):'');
  return '<span class="srv-tile" aria-hidden="true">'+letter+'</span><img class="srv-img" alt="" loading="lazy" src="'+src+'" onerror="this.remove()" onload="this.previousElementSibling.remove()">'}
 function srvCard(s,custom){
  const fav=SRV.favorites.includes(srvKey(s));
@@ -7195,6 +7235,33 @@ function srvCard(s,custom){
  +'<button class="btn srv-fav" type="button" aria-pressed="'+fav+'" data-srv-fav="'+esc(srvKey(s))+'">'+(fav?'★ Favorite':'☆ Favorite')+'</button>'
  +(custom?'<button class="btn" type="button" data-srv-del="'+esc(srvKey(s))+'">Delete</button>':'')
  +'</div></div>'}
+
+function srvLiveServers(){return SRV.liveServers&&SRV.liveServers.length?SRV.liveServers:((SRV.proxy&&SRV.proxy.servers)||[]).map(p=>SRV.curated.concat(SRV.custom).find(s=>s.address===p.address&&s.port===p.port)||p)}
+function srvShowLive(servers){
+ if(servers&&servers.length)SRV.liveServers=servers;
+ const list=srvLiveServers();if(!list.length)return;
+ const one=list.length===1;
+ $('srvLiveBody').innerHTML=one
+  ?'<div class="srv-live-head">'+srvImg(list[0])+'<span><span class="srv-live-sub"><span class="srv-live-dot"></span>Live</span><br><span class="srv-live-name" id="srvLiveTitle">'+esc(list[0].name)+'</span><br><span class="detail">Server is live on your WiFi</span></span></div>'
+  :'<div><span class="srv-live-sub"><span class="srv-live-dot"></span>Live</span><div class="srv-live-name" id="srvLiveTitle">'+list.length+' servers live on your WiFi</div></div><div class="srv-live-list">'+list.map(s=>'<div class="srv-live-row">'+srvImg(s)+'<b>'+esc(s.name)+'</b></div>').join('')+'</div>';
+ $('srvLiveTap').textContent=one?list[0].name:'a server';
+ $('srvLivePill').hidden=true;
+ const m=$('srvLiveModal');if(!m.open)m.showModal()}
+function srvMinLive(){const m=$('srvLiveModal');if(m.open)m.close();srvPill()}
+function srvPill(){
+ const running=!!(SRV.proxy&&SRV.proxy.running);const list=srvLiveServers();
+ const pill=$('srvLivePill');
+ pill.hidden=!running||$('srvLiveModal').open;
+ if(running)pill.innerHTML='<span class="srv-live-dot"></span>LIVE · '+esc(list.map(s=>s.name).join(', ')||'Server')}
+$('srvLiveMin').onclick=srvMinLive;
+$('srvLiveModal').addEventListener('click',e=>{if(e.target===$('srvLiveModal'))srvMinLive()});
+$('srvLiveModal').addEventListener('cancel',e=>{e.preventDefault();srvMinLive()});
+$('srvLivePill').onclick=()=>srvShowLive();
+async function srvStopLive(btn){await runBusy(btn,'Stopping…',async()=>{
+ const r=await api('/api/servers/stop',{});SRV.proxy=r.proxy;SRV.liveServers=[];
+ const m=$('srvLiveModal');if(m.open)m.close();srvRender();
+ showToast('Stopped. Server no longer shows in LAN Games.','ok')})}
+$('srvLiveStop').onclick=()=>srvStopLive($('srvLiveStop'));
 function srvFind(key){return SRV.curated.concat(SRV.custom).find(s=>srvKey(s)===key)}
 function srvRender(){
  const q=($('srvSearch').value||'').trim().toLowerCase();
@@ -7204,11 +7271,10 @@ function srvRender(){
  $('srvFeatured').innerHTML=SRV.featured.map(f=>'<div class="srv-card"><div class="srv-head">'+srvImg(f)+'<span><span class="srv-name">'+esc(f.name)+'</span><br><span class="srv-addr">Play &gt; Servers on Xbox</span></span></div></div>').join('');
  const p=SRV.proxy||{};
  $('srvProxyState').textContent=p.detail||'';
- $('srvStop').hidden=!p.running;
+ $('srvStop').hidden=!p.running;srvPill();
  document.querySelectorAll('[data-srv-join]').forEach(b=>b.onclick=()=>runBusy(b,'Starting proxy…',async()=>{
   const s=srvFind(b.dataset.srvJoin);const r=await api('/api/servers/join',{servers:[s]});
-  SRV.proxy=r.proxy;srvRender();
-  showToast('Now on Xbox: Play > Worlds > LAN Games, tap '+s.name+'. It connects twice — normal.','ok',9000)}));
+  SRV.proxy=r.proxy;srvRender();srvShowLive([s])}));
  document.querySelectorAll('[data-srv-check]').forEach(b=>b.onclick=()=>runBusy(b,'Checking…',async()=>{
   const s=srvFind(b.dataset.srvCheck);const r=await api('/api/servers/check',s);
   const el=$('srv-status-'+srvKey(s).replace(/[^a-z0-9]/gi,'-'));
@@ -7224,13 +7290,11 @@ async function loadServers(){
   SRV=await r.json();srvRender()}
  catch(e){$('srvProxyState').textContent='Could not load servers from Wockcraft.'}}
 $('srvSearch').addEventListener('input',srvRender);
-$('srvStop').onclick=()=>runBusy($('srvStop'),'Stopping…',async()=>{
- const r=await api('/api/servers/stop',{});SRV.proxy=r.proxy;srvRender()});
+$('srvStop').onclick=()=>srvStopLive($('srvStop'));
 $('srvJoinAll').onclick=()=>runBusy($('srvJoinAll'),'Starting proxy…',async()=>{
  const favs=SRV.curated.concat(SRV.custom).filter(s=>SRV.favorites.includes(srvKey(s)));
  if(!favs.length){showToast('Star a favorite first, then Join all.','error');return}
- const r=await api('/api/servers/join',{servers:favs});SRV.proxy=r.proxy;srvRender();
- showToast('All favorites are in LAN Games on Xbox now. Tap one; it connects twice — normal.','ok',9000)});
+ const r=await api('/api/servers/join',{servers:favs});SRV.proxy=r.proxy;srvRender();srvShowLive(favs)});
 $('srvCustomAdd').onclick=()=>runBusy($('srvCustomAdd'),'Saving…',async()=>{
  const body={name:$('srvCustomName').value,address:$('srvCustomAddr').value,port:Number($('srvCustomPort').value||19132)};
  const r=await api('/api/servers/custom',body);

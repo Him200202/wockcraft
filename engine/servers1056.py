@@ -48,13 +48,18 @@ PROXY_BINARY = 'nethernet-proxy.exe' if os.name == 'nt' else 'nethernet-proxy'
 # is Java-only and is never listed. 'site' is the server's own
 # website domain, used only to fetch its icon at runtime (see
 # fetch_server_image); no logos are bundled in Wockcraft.
-def _srv(name, address, site, https, note):
+def _srv(name, address, site, https, note, image_sites=None):
+    # image_sites: other official domains of the same server
+    # (store/rules/...) verified 2026-12-18 to serve its real
+    # icon when the main site does not. Runtime fetch only.
     return {'name': name, 'address': address, 'port': 19132,
-            'site': site, 'https': https, 'note': note}
+            'site': site, 'https': https, 'note': note,
+            'image_sites': image_sites or []}
 
 CURATED = [
     _srv('DonutSMP', 'donutsmp.net', 'donutsmp.net', True,
-         'SMP / lifesteal. Answered HTTPS check.'),
+         'SMP / lifesteal. Answered HTTPS check.',
+         image_sites=['rules.donutsmp.net']),
     _srv('AkumaMC', 'bedrock.akumamc.net', 'akumamc.net', False,
          'OP prison / skyblock / gens. HTTP check only.'),
     _srv('ManaCube', 'play.manacube.com', 'manacube.com', True,
@@ -63,8 +68,6 @@ CURATED = [
          'Minigames / PvP. HTTP check only.'),
     _srv('OPBlocks', 'bedrock.opblocks.com', 'opblocks.com', False,
          'Skyblock / prison / SMP. HTTP check only.'),
-    _srv('EnchantedMC', 'bedrock.enchantedmc.net', 'enchantedmc.net',
-         False, 'RPG survival. HTTP check only.'),
     _srv('Complex', 'mp.mc-complex.com', 'mc-complex.com', True,
          'Skyblock / SMP / factions. Answered HTTPS check.'),
     _srv('Minecadia', 'play.minecadia.com', 'minecadia.com', False,
@@ -74,7 +77,8 @@ CURATED = [
     _srv('TalonMC', 'bedrock.talonmc.net', 'talonmc.net', True,
          'Skyblock / prison / SMP. Answered HTTPS check.'),
     _srv('Zeqa', 'zeqa.net', 'zeqa.net', False,
-         'Practice / PvP. HTTP check only.'),
+         'Practice / PvP. HTTP check only.',
+         image_sites=['store.zeqa.net']),
     _srv('JartexNetwork', 'bedrock.jartex.fun', 'jartexnetwork.com',
          False, 'BedWars / skyblock / prison. HTTP check only.'),
     _srv('Hoplite', 'hoplite.gg', 'hoplite.gg', False,
@@ -90,14 +94,10 @@ CURATED = [
     _srv('VortexNetwork', 'bedrock.vortexnetwork.net',
          'vortexnetwork.net', True,
          'Skyblock / prison. Answered HTTPS check.'),
-    _srv('MellowCraft', 'play.mellowcraft.org', 'mellowcraft.org',
-         False, 'Survival SMP. HTTP check only.'),
     _srv('Lifesteal', 'bedrock.lifesteal.net', 'lifesteal.net', False,
          'Lifesteal SMP. HTTP check only.'),
     _srv('CherryCraft', 'mc.cherrycraft.co', 'cherrycraft.co', True,
          'Survival SMP. Answered HTTPS check.'),
-    _srv('Venity', 'play.venitymc.com', 'venitymc.com', True,
-         'Skyblock / SMP. Answered HTTPS check.'),
     _srv('NetherGames', 'play.nethergames.org', 'nethergames.org', True,
          'BedWars / SkyWars minigames. Answered HTTPS check.'),
     _srv('Advancius', 'play.advancius.net', 'advancius.net', False,
@@ -112,15 +112,20 @@ CURATED = [
 ]
 
 # Already in the game (Play > Servers on Xbox) -- no proxy needed.
-# 'site' only where the server's own website domain is known;
-# the rest get a plain letter tile, never fake art.
+# Professor 2026-12-18: only servers with a real image are listed
+# (curated and featured); EnchantedMC, MellowCraft and Venity were
+# removed after their official sites/store/support domains served
+# no usable icon. Custom/favorite servers keep the letter tile.
 FEATURED = [
     {'name': 'The Hive', 'site': 'playhive.com'},
     {'name': 'CubeCraft', 'site': 'cubecraft.net'},
-    {'name': 'Lifeboat', 'site': None},
-    {'name': 'Mineville', 'site': None},
+    {'name': 'Lifeboat', 'site': 'lbsg.net',
+     'image_sites': []},
+    {'name': 'Mineville', 'site': 'mineville.gg',
+     'image_sites': ['inpvp.net']},
     {'name': 'Galaxite', 'site': 'galaxite.net'},
-    {'name': 'Enchanted', 'site': None},
+    {'name': 'Enchanted', 'site': 'enchanted.gg',
+     'image_sites': []},
 ]
 
 _HOST_RE = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$')
@@ -240,8 +245,19 @@ def image_type(data):
         return None
     for magic, ctype, ext in _IMAGE_MAGIC:
         if data.startswith(magic):
+            # Refuse truncated downloads (a partial PNG will not
+            # render): each format must carry its end marker.
+            if ctype == 'image/png' and b'IEND' not in data[-16:]:
+                return None
+            if ctype == 'image/jpeg' and not data.endswith(
+                    b'\xff\xd9'):
+                return None
+            if ctype == 'image/gif' and not data.endswith(b';'):
+                return None
             return ctype, ext
     if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        if int.from_bytes(data[4:8], 'little') + 8 > len(data):
+            return None
         return 'image/webp', '.webp'
     return None
 
@@ -263,10 +279,9 @@ def site_for(address, site=None):
 
 
 def _read_capped(resp, cap):
-    try:
-        return resp.read(cap + 1)
-    except http.client.IncompleteRead as e:
-        return e.partial or b''
+    # IncompleteRead propagates: a truncated image must be
+    # retried/refused, never cached as if whole.
+    return resp.read(cap + 1)
 
 
 def _fetch_bytes(url, opener, timeout, cap=IMAGE_MAX):
@@ -275,13 +290,20 @@ def _fetch_bytes(url, opener, timeout, cap=IMAGE_MAX):
                       'Wockcraft server image',
         'Accept': 'image/*,*/*;q=0.5'})
     open_fn = opener or urllib.request.urlopen
-    with open_fn(req, timeout=timeout) as resp:
-        return _read_capped(resp, cap)
+    last = None
+    for _attempt in range(2):
+        try:
+            with open_fn(req, timeout=timeout) as resp:
+                return _read_capped(resp, cap)
+        except (http.client.IncompleteRead,
+                http.client.RemoteDisconnected) as e:
+            last = e
+    raise last
 
 
-def _homepage_image_urls(site, opener, timeout):
+def _homepage_image_urls(site, opener, timeout, scheme=None):
     """Icon links + og:image from the server's homepage, in order."""
-    for scheme in ('https', 'http'):
+    for scheme in ((scheme,) if scheme else ('https', 'http')):
         try:
             raw = _fetch_bytes('%s://%s/' % (scheme, site), opener,
                                timeout, cap=1024 * 1024)
@@ -296,61 +318,95 @@ def _homepage_image_urls(site, opener, timeout):
             m = re.search(r'href=["\']([^"\']+)', tag, re.I)
             if m:
                 urls.append(urljoin(base, m.group(1)))
-        for pat in (r'property=["\']og:image["\'][^>]*'
-                    r'content=["\']([^"\']+)',
+        for pat in (r'(?:property|name)=["\'](?:og:image|'
+                    r'twitter:image|msapplication-TileImage)["\']'
+                    r'[^>]*content=["\']([^"\']+)',
                     r'content=["\']([^"\']+)["\'][^>]*'
-                    r'property=["\']og:image'):
-            m = re.search(pat, html, re.I)
-            if m:
+                    r'(?:property|name)=["\'](?:og:image|'
+                    r'twitter:image)'):
+            for m in re.finditer(pat, html, re.I):
                 urls.append(urljoin(base, m.group(1)))
-                break
-        return [u for u in urls
-                if urlsplit(u).scheme in ('http', 'https')][:6]
+        for tag in re.findall(r'<link[^>]+>', html, re.I):
+            if re.search(r'rel=["\'][^"\']*manifest', tag, re.I):
+                m = re.search(r'href=["\']([^"\']+)', tag, re.I)
+                if m:
+                    urls.append(urljoin(base, m.group(1)))
+        for m in re.finditer(
+                r'<img[^>]+src=["\']([^"\']*(?:logo|icon)'
+                r'[^"\']*)', html, re.I):
+            urls.append(urljoin(base, m.group(1)))
+        out = []
+        for u in urls:
+            if urlsplit(u).scheme in ('http', 'https') \
+                    and u not in out:
+                out.append(u)
+        return out[:10]
     return []
 
 
 def fetch_server_image(site, opener=None, timeout=6):
     """(bytes, content type, source url) from the server's own
-    site, or None. Order: /favicon.ico, /apple-touch-icon.png
-    (+ precomposed), then homepage icon links / og:image."""
+    site, or None. HTTPS first (icon paths, then homepage icon
+    links / og:image / manifest / logo), then HTTP."""
     if not site or not _HOST_RE.match(site):
         return None
     sites = [site] if site.startswith('www.') else [site,
                                                     'www.' + site]
-    candidates = []
-    for path in ('/favicon.ico', '/apple-touch-icon.png',
-                 '/apple-touch-icon-precomposed.png'):
-        for host in sites:
-            for scheme in ('https', 'http'):
-                candidates.append('%s://%s%s' % (scheme, host, path))
+    paths = ('/favicon.ico', '/apple-touch-icon.png',
+             '/apple-touch-icon-precomposed.png', '/favicon.png',
+             '/icon.png', '/logo.png',
+             '/android-chrome-192x192.png',
+             '/android-chrome-512x512.png')
     seen = set()
-    for url in candidates:
+
+    def try_url(url):
         if url in seen:
-            continue
+            return None
         seen.add(url)
         try:
             data = _fetch_bytes(url, opener, timeout)
         except Exception:
-            continue
+            return None
         kind = image_type(data)
         if kind:
             return data, kind[0], url
-    homepage = []
-    for host in sites:
-        homepage = _homepage_image_urls(host, opener, timeout)
-        if homepage:
-            break
-    for url in homepage:
-        if url in seen:
-            continue
-        seen.add(url)
-        try:
-            data = _fetch_bytes(url, opener, timeout)
-        except Exception:
-            continue
-        kind = image_type(data)
-        if kind:
-            return data, kind[0], url
+        if urlsplit(url).path.endswith(
+                ('.webmanifest', 'manifest.json')):
+            try:
+                manifest = json.loads(data.decode('utf-8',
+                                                  'replace'))
+                for icon in manifest.get('icons') or []:
+                    if isinstance(icon, dict) and icon.get('src'):
+                        found = try_url(urljoin(url, icon['src']))
+                        if found:
+                            return found
+            except Exception:
+                pass
+        return None
+
+    for scheme in ('https', 'http'):
+        for host in sites:
+            for path in paths:
+                found = try_url('%s://%s%s' % (scheme, host, path))
+                if found:
+                    return found
+            for url in _homepage_image_urls(host, opener, timeout,
+                                            scheme=scheme):
+                found = try_url(url)
+                if found:
+                    return found
+    return None
+
+
+def fetch_server_image_any(sites, opener=None, timeout=6):
+    """First real image from any of the server's own official
+    sites, in order, or None."""
+    for site in sites or []:
+        if site and _HOST_RE.match(site) and '..' not in site:
+            found = fetch_server_image(site, opener=opener,
+                                       timeout=timeout)
+            if found:
+                return found
     return None
 
 
@@ -375,13 +431,19 @@ class ServerImageCache:
         with self._locks_guard:
             return self._locks.setdefault(site, threading.Lock())
 
-    def get(self, address, site=None):
-        """(bytes, content type, source url) or None."""
+    def get(self, address, site=None, sites=None):
+        """(bytes, content type, source url) or None. sites are
+        other official domains of the same server, tried first
+        (they are the ones verified to serve the icon)."""
         site = site_for(address, site)
         if not site:
             return None
-        with self._lock_for(site):
-            img_path, meta_path = self._paths(site)
+        alts = [str(x).strip().lower() for x in (sites or [])
+                if x and _HOST_RE.match(str(x).strip().lower())
+                and '..' not in str(x)][:4]
+        key = '|'.join(alts + [site])
+        with self._lock_for(key):
+            img_path, meta_path = self._paths(key)
             meta = {}
             try:
                 meta = json.loads(meta_path.read_text(
@@ -400,7 +462,8 @@ class ServerImageCache:
                     pass
             if meta.get('miss') and age < IMAGE_MISS_TTL:
                 return None
-            found = fetch_server_image(site, opener=self._opener)
+            found = fetch_server_image_any(alts + [site],
+                                       opener=self._opener)
             self.dir.mkdir(parents=True, exist_ok=True)
             if not found:
                 meta_path.write_text(json.dumps(

@@ -21,7 +21,7 @@ jobs:
           test "$(stat -c%s staging/wockcraft-1.0.59-tree.tgz)" = "10034167"
           echo "bb8589d769508633279ccb9d52f9f17905a82bb874abdacb32c255c1b2ef6369  staging/wockcraft-1.0.59-tree.tgz" | sha256sum -c -
           mkdir newtree
-          tar -xzf staging/wockcraft-1.0.59-tree.tgz -C newtree
+          tar -xzf staging/wockcraft-1.0.59-tree.tgz -C newtree --strip-components=1
           grep -qx "VERSION = '1.0.59'" newtree/engine/app.py
           test "$(find newtree -type f | wc -l)" = "310"
           rsync -a --delete --exclude '.git' --exclude 'staging' --exclude 'newtree' --exclude '.github/workflows/' newtree/ ./

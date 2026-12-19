@@ -680,7 +680,7 @@ def apply_powers(files, enabled, injects=None, morph=None,
                    'the powers work. Nothing is sent until Send to Xbox.')
     return new, changes
 
-# ------------------------------------------------- 1.0.53 crazy pack
+# ------------------------------------------------- 1.0.54 crazy pack
 # Script Injects + Morph + Giant/Tiny + World Events, same pack.
 # Honest limits (researched 2026-12-18): Bedrock has no Java-style
 # minecraft:scale player attribute and no script API to swap the

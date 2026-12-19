@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.53'
+VERSION = '1.0.54'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -70,14 +70,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
+    from . import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
+    from engine import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -846,10 +846,12 @@ def settings_diagnostic(storage=None):
     return {'report': '\n'.join(lines)}
 
 def sign_in():
-    # Wockstar flow: account check loads ALL title metadata, then the
-    # user chooses the game. No auto-filtering: every title found is
-    # listed, Minecraft highlighted; the guard runs on the chosen entry
-    # in choose_game() before any storage access.
+    # 1.0.54: Minecraft is TitleId 1828326430 -- the profile check
+    # must not show the rest of the account's games. One confident
+    # match (TitleId, SCID suffix, or Microsoft.Minecraft PFN; name
+    # alone never decides, TitleHub omits identifiers) auto-selects
+    # and goes straight to worlds. The full list is only a labelled
+    # fallback for no match / ambiguous candidates / a failed load.
     if os.name != 'nt':
         raise ToolError('xbox_windows_required')
     close_session()
@@ -877,9 +879,24 @@ def sign_in():
     games = [{'index': i, 'id': g['id'], 'name': g['name'],
               'icon': g.get('icon'), 'minecraft': bool(g.get('minecraft')),
               'ready': bool(g.get('ready'))} for i, g in enumerate(found)]
+    index, reason = discovery.auto_select(found)
+    if index is not None:
+        try:
+            worlds = choose_game(index)
+        except Exception as e:
+            reason = ('Minecraft matched, but its worlds did not load '
+                      '(%s). Choose the Minecraft entry to try again.'
+                      % plain_error(e))
+        else:
+            log('Auto-selected Minecraft: ' + reason)
+            STATE.update(identity=identity, games=[], error=None)
+            return {'games': [], 'worlds': worlds, 'autoSelected': True,
+                    'reason': reason}
+    log('Game picker fallback: ' + reason)
     STATE.update(stage='choose-game', identity=identity, games=games,
                  error=None)
-    return games
+    return {'games': games, 'worlds': None, 'autoSelected': False,
+            'reason': reason}
 
 def choose_game(index):
     """Guard the chosen entry, then list its cloud worlds."""
@@ -2703,6 +2720,85 @@ def apply_import_queue(body):
     return {'changes': changes, 'files': len(files)}
 
 
+# ------------------------------------------------- 1.0.54 Import Package
+def _package_root():
+    return DATA / 'import-package'
+
+def package_library():
+    return {'items': import_package1054.library_public(_package_root())}
+
+def scan_package(body):
+    """Scan one package zip. Writes nothing: items stage in memory
+    until Confirm; Cancel discards them."""
+    raw = _b64(body.get('data'), 'Package file')
+    existing = import_package1054.load_library(_package_root())
+    try:
+        items, report = import_package1054.scan_package(
+            body.get('name') or 'package.zip', raw, existing)
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    token = uuid.uuid4().hex
+    SESSION['package_scan'] = {'token': token, 'items': items}
+    report['token'] = token
+    return report
+
+def confirm_package(body):
+    staged = SESSION.get('package_scan') or {}
+    if not staged or body.get('token') != staged.get('token'):
+        raise ToolError('That package scan is no longer staged; scan '
+                        'the zip again. Nothing was saved.')
+    items = import_package1054.confirm_library(
+        _package_root(), staged['items'])
+    SESSION['package_scan'] = None
+    return {'items': items, 'added': len(staged['items'])}
+
+def cancel_package(body):
+    SESSION['package_scan'] = None
+    return {'cancelled': True}
+
+def delete_package_item(body):
+    try:
+        items = import_package1054.delete_item(
+            _package_root(), body.get('id'))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    return {'items': items}
+
+def apply_package_item(body):
+    """Apply one library item through the existing paths: scripts go
+    to the Script Injects library; everything else stages into the
+    normal Import queue (slot / new-vs-replace / subpack choices and
+    the one Apply + Send to Xbox stay exactly as they were)."""
+    try:
+        meta, raw = import_package1054.item_payload(
+            _package_root(), body.get('id'))
+    except minecraft.MinecraftError as e:
+        raise ToolError(str(e))
+    if meta['kind'] == 'script':
+        try:
+            code = raw.decode('utf-8-sig')
+        except Exception:
+            raise ToolError('That script is not UTF-8 text.')
+        out = save_inject({'name': meta['name'], 'code': code, 'on': True})
+        return {'applied': 'script', 'injects': out['injects'],
+                'changes': ['Script %r added to Script Injects and '
+                            'switched on. Apply powers + injects on '
+                            'the Player tab to pack it into a world.'
+                            % meta['name']]}
+    name = meta.get('payloadName') or meta['name']
+    try:
+        detected = detect_import(name, raw)
+    except Exception as e:
+        raise ToolError(plain_error(e))
+    token = uuid.uuid4().hex
+    queue = SESSION.setdefault('import_queue', {})
+    queue[token] = {'name': name, 'data': raw, 'kind': detected['kind']}
+    row = dict(detected, id=token, name=name, bytes=len(raw),
+               libraryId=meta['id'])
+    return {'applied': 'queue', 'item': row,
+            'changes': ['%s queued in Import. Pick any options on its '
+                        'row, then Apply.' % meta['name']]}
+
 def send_pending(confirmed, options=None):
     """The single Send to Xbox button: sends the last previewed edit,
     whichever page previewed it. Confirmation still gates the send.
@@ -2873,6 +2969,43 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, inject_library())
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path == '/api/package/library':
+            try:
+                return self._send(200, package_library())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
+        if path == '/api/package/scan-thumb':
+            q = parse_qs(urlsplit(self.path).query)
+            staged = SESSION.get('package_scan') or {}
+            if (q.get('token') or [''])[0] != staged.get('token'):
+                return self._send(404, {'error': 'no scan'})
+            for it in staged.get('items') or []:
+                if it['id'] == (q.get('id') or [''])[0] and it.get('thumb'):
+                    kind = import_package1054.image_type(it['thumb'])
+                    if kind:
+                        return self._send(200, it['thumb'], kind[0],
+                                          [('Cache-Control',
+                                            'private, no-store')])
+            return self._send(404, {'error': 'no image'})
+        if path in ('/api/package/thumb', '/api/package/payload'):
+            item_id = (parse_qs(urlsplit(self.path).query).get('id')
+                       or [''])[0]
+            try:
+                if path.endswith('/thumb'):
+                    found = import_package1054.item_thumb(
+                        _package_root(), item_id)
+                    if not found:
+                        return self._send(404, {'error': 'no image'})
+                    return self._send(200, found[0], found[1],
+                                      [('Cache-Control',
+                                        'private, no-store')])
+                _meta, raw = import_package1054.item_payload(
+                    _package_root(), item_id)
+                return self._send(200, raw, 'application/octet-stream',
+                                  [('Cache-Control',
+                                    'private, no-store')])
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
         if path == '/api/powers':
             try:
                 return self._send(200, powers_state())
@@ -2917,7 +3050,7 @@ class Handler(BaseHTTPRequestHandler):
                     os.startfile(r'shell:AppsFolder\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App')
                     result = {'ok': True}
                 elif path == '/api/navigate': result = navigate(body.get('step', ''))
-                elif path == '/api/sign-in': result = {'games': sign_in()}
+                elif path == '/api/sign-in': result = sign_in()
                 elif path == '/api/choose-game': result = {'worlds': choose_game(body.get('index'))}
                 elif path == '/api/download': result = {'world': download_world(body.get('container', ''))}
                 elif path == '/api/world/delete': result = delete_world(body.get('container', ''), body.get('confirmed') is True)
@@ -2939,6 +3072,11 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/structure/send': result = send_import(body.get('confirmed') is True)
                 elif path == '/api/import/detect': result = preview_import_queue(body)
                 elif path == '/api/import/apply': result = apply_import_queue(body)
+                elif path == '/api/package/scan': result = scan_package(body)
+                elif path == '/api/package/confirm': result = confirm_package(body)
+                elif path == '/api/package/cancel': result = cancel_package(body)
+                elif path == '/api/package/delete': result = delete_package_item(body)
+                elif path == '/api/package/apply': result = apply_package_item(body)
                 elif path == '/api/give-items': result = preview_give_items(body)
                 elif path == '/api/powers': result = preview_powers(body)
                 elif path == '/api/injects': result = save_inject(body)

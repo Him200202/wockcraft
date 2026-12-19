@@ -259,7 +259,6 @@
   --sg-z-bar: 30;      /* the unsaved-changes bar */
   --sg-z-toast: 40;
   --sg-z-moment: 50;   /* "Edits saved" */
-  --sg-z-skip: 60;     /* the skip link */
 
   /* ================================================================ 11. COMPONENT TOKENS (only where states multiply) */
   --sg-control-h: 2.75rem;      /* 44px: every button, input and stepper on touch-capable screens */
@@ -459,9 +458,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .icon { width: 1.25em; height: 1.25em; flex: none; display: inline-block; vertical-align: -0.2em; }
 [dir="rtl"] .icon--flip { transform: scaleX(-1); }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-.skip { position: absolute; inset-inline-start: -999px; top: 8px; z-index: var(--sg-z-skip); padding: .55rem 1.1rem; border-radius: var(--sg-radius-pill);
-  background: var(--sg-sunset); color: var(--sg-text-on-accent); font-weight: 600; text-decoration: none; }
-.skip:focus { inset-inline-start: 8px; }
 .cash { color: var(--sg-cash); font-variant-numeric: tabular-nums; }
 .fig { font-family: var(--sg-font-display); font-stretch: var(--sg-num-stretch); font-weight: 720; font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0; }   /* display numerals */
 .note { color: var(--sg-text-2); font-size: var(--sg-text-small); max-width: var(--sg-measure); }
@@ -5778,6 +5774,16 @@ body{background:#000}
 .title-card h1{font-size:1.6rem;margin:0 0 .35rem}
 details.wc-fold{margin:.7rem 0;border:1px solid var(--sg-line-1,#262626);border-radius:12px;padding:.7rem 1rem}
 details.wc-fold>summary{cursor:pointer;font-weight:700}
+.pkg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.7rem;margin:.7rem 0}
+.pkg-card{border:1px solid var(--sg-line-1,#262626);border-radius:12px;overflow:hidden;background:var(--sg-surface-1,#0a0a0a);display:flex;flex-direction:column}
+.pkg-thumb{aspect-ratio:16/9;width:100%;object-fit:cover;display:block;background:#000}
+.pkg-noimg{aspect-ratio:16/9;display:grid;place-items:center;color:var(--sg-text-3,#a8a8a8);background:#050505;font-size:.8rem;text-align:center;padding:.5rem}
+.pkg-body{padding:.6rem .7rem;display:flex;flex-direction:column;gap:.25rem;flex:1}
+.pkg-name{font-weight:700;color:var(--sg-text-1,#fff);overflow-wrap:anywhere}
+.pkg-meta{font-size:.78rem;color:var(--sg-text-3,#a8a8a8);overflow-wrap:anywhere}
+.pkg-desc{font-size:.82rem;color:var(--sg-text-2,#d9d9d9);overflow-wrap:anywhere}
+.pkg-actions{display:flex;gap:.45rem;margin-top:auto;padding-top:.45rem}
+.pkg-scan{border:1px solid var(--sg-line-1,#262626);border-radius:12px;padding:.7rem .9rem;margin:.7rem 0}
 </style>
 </head>
 <body>
@@ -5875,7 +5881,6 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
     <symbol id="i-zoom" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></g></symbol>
   </svg>
   <!-- sprite:end -->
-  <a class="skip" href="#main">Skip to content</a>
   <header class="mast" id="mast">
     <div class="mast-row">
       <a class="brand" href="./">
@@ -5885,7 +5890,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.53. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.53</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.54. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.54</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5907,7 +5912,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 <li>Sending replaces your Minecraft cloud world. No automatic backup is made — Save timestamped backup first if you want one.</li></ul>
 <div class="row"><button class="btn" id="openXboxApp2" type="button">Open Xbox app</button><button class="btn primary" id="continueBtn" type="button">Continue</button></div></div></div>
 <section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
-<div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p>All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
+<div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p id="gamesNote">All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
 <div class="panel" id="downloadCard" hidden>
 <div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore.</p></div>
 <div id="worlds"></div>
@@ -6112,6 +6117,11 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 <div id="importQueue"></div>
 <div class="row" id="importApplyRow" hidden><button class="btn primary" id="importApply" type="button">Apply</button></div>
 <ul class="changes" id="importChanges"></ul>
+<div class="section-head"><h2>Import Package</h2><p>One zip with your own packages — worlds, packs, addons, structures, scripts, paintings and discs inside it are sorted into a library on this PC, with each package&rsquo;s real image (pack icon, world icon, or a preview/screenshot in the zip). No image in the package means a plain placeholder, never a made-up picture. Scan writes nothing; Confirm import saves the library, and it stays saved between restarts.</p></div>
+<div class="row"><button class="btn primary" id="pkgBtn" type="button">Import Package zip</button><input type="file" id="pkgFile" accept=".zip,.mcaddon,.mcpack,.mcworld" hidden><span class="detail" id="pkgState"></span></div>
+<div id="pkgScan"></div>
+<div class="row"><input type="text" id="pkgSearch" placeholder="Search your library"><select id="pkgFilter"><option value="">All</option><option value="world">Worlds</option><option value="pack">Packs</option><option value="addon">Addons</option><option value="structure">Structures</option><option value="script">Scripts</option><option value="painting">Paintings</option><option value="disc">Discs</option></select></div>
+<div class="pkg-grid" id="pkgGrid"></div>
 <details class="wc-fold" id="importLinks"><summary>Links</summary>
 <div class="list-row"><span class="nm"><a href="https://www.minecraftmaps.com" target="_blank" rel="noopener">MinecraftMaps</a></span></div>
 <div class="list-row"><span class="nm"><a href="https://www.minecraftmaps.com/search" target="_blank" rel="noopener">MinecraftMaps search</a></span></div>
@@ -6163,7 +6173,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.53</span></span>
+      <span class="foot-actions"><span id="version">v1.0.54</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6274,8 +6284,14 @@ function renderWorlds(worlds){
   runBusy(b,'Deleting…',async()=>{const r=await api('/api/world/delete',{container:b.dataset.deleteWorld,confirmed:true});showState(r.state);renderWorlds(r.worlds);showToast('"'+name+'" deleted from Xbox cloud only. The console copy may bring it back.','ok',9000)})});
  document.querySelectorAll('[data-settings-diagnostic]').forEach(b=>b.onclick=()=>runSettingsDiagnostic(b))}
 $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
+ /* 1.0.54: confident Minecraft match skips the game picker (the
+    rest of the account's games) and goes straight to worlds. */
+ if(j.autoSelected){gamesAvailable=false;$('gamesCard').hidden=true;
+  goStep('download');renderWorlds(j.worlds||[]);
+  showToast(j.reason||'Minecraft found — worlds loaded.','ok',4000);return}
  gamesAvailable=j.games.length>0;
  $('gamesCard').hidden=false;
+ $('gamesNote').textContent=j.reason||'Choose Minecraft to load its worlds.';
  $('games').innerHTML=j.games.length?j.games.map(g=>
   '<div class="world-row game-row'+(g.minecraft?' is-minecraft':'')+'"><img class="world-thumb" loading="lazy" alt="" src="'+esc(g.icon||'/art/icon.png')+'" onerror="this.onerror=null;this.src=\'/art/icon.png\'"><span class="world-meta"><span class="nm">'+esc(g.name)+(g.minecraft?' · Minecraft':'')+'</span>'+(g.id?'<span class="detail">Title '+esc(g.id)+'</span>':'')+'</span><button class="btn'+(g.minecraft?' primary':'')+'" data-game="'+g.index+'"'+(g.minecraft&&g.ready?'':' disabled')+'>'+(g.minecraft?'Choose Minecraft':'Not Minecraft')+'</button></div>').join('')
   :'<p class="detail">No titles found on this account. Play Minecraft on the Xbox while online, save once, then check again.</p>';
@@ -6866,7 +6882,9 @@ async function applyImportQueue(){
  if(usable.some(q=>q.kind==='structure'))toastExperimental();
  const items=[];
  for(const q of usable){const it={id:q.id,slot:q.slot,world_mode:q.world_mode,subpacks:q.subpacks||{}};
-  if(q.kind==='painting'){const [w,h]=PAINTINGS[q.slot];it.data=bytesB64(await paintingPng(q.file,w,h))}
+  if(q.kind==='painting'){const [w,h]=PAINTINGS[q.slot];let pf=q.file;
+   if(!pf&&q.libraryId){const r=await fetch('/api/package/payload?id='+encodeURIComponent(q.libraryId));pf=new File([await r.blob()],q.name)}
+   it.data=bytesB64(await paintingPng(pf,w,h))}
   items.push(it)}
  const j=await api('/api/import/apply',{items:items});
  IMPORT_QUEUE=IMPORT_QUEUE.filter(q=>q.kind==='error');renderImportQueue();
@@ -6879,6 +6897,87 @@ $('importFiles').addEventListener('change',e=>{const f=e.target.files;
  e.preventDefault();$('importBtn').classList.toggle('drop',n==='dragover');
  if(n==='drop')runBusy($('importBtn'),'Checking files…',()=>addImportFiles(e.dataTransfer.files))}));
 $('importApply').onclick=()=>runBusy($('importApply'),'Applying…',applyImportQueue);
+
+/* 1.0.54 Import Package: scan -> confirm -> persistent library.
+   Cards show the package's real extracted image or a plain
+   placeholder. Apply reuses the Import queue / Script Injects. */
+let PKG_ITEMS=[],PKG_SCAN=null;
+function pkgSize(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(1)+' MB'}
+function pkgCard(it){
+ const img=it.hasImage?'<img class="pkg-thumb" loading="lazy" alt="" src="'+esc(it.thumbUrl)+'">'
+  :'<div class="pkg-noimg">No image in package</div>';
+ const meta=[it.label,it.version?('v'+it.version):'',pkgSize(it.size),
+  it.files>1?(it.files+' files'):''].filter(Boolean).join(' · ');
+ const applyLabel=it.kind==='script'?'Add to Script Injects'
+  :it.kind==='world'?'Queue world import'
+  :(it.kind==='behavior'||it.kind==='resource'||it.kind==='addon')?'Attach to world'
+  :'Queue in Import';
+ return '<div class="pkg-card">'+img+'<div class="pkg-body">'
+  +'<span class="pkg-name">'+esc(it.name)+'</span>'
+  +'<span class="pkg-meta">'+esc(meta)+'</span>'
+  +(it.description?'<span class="pkg-desc">'+esc(it.description)+'</span>':'')
+  +'<span class="pkg-meta">'+esc(it.source||'')+(it.imageSource?(' · image: '+esc(it.imageSource)):'')+'</span>'
+  +'<div class="pkg-actions"><button class="btn primary" type="button" data-pkg-apply="'+esc(it.id)+'">'+applyLabel+'</button>'
+  +'<button class="btn" type="button" data-pkg-del="'+esc(it.id)+'">Delete</button></div></div></div>'}
+function renderPkgLibrary(){
+ const q=($('pkgSearch').value||'').toLowerCase(),f=$('pkgFilter').value;
+ const rows=PKG_ITEMS.filter(it=>{
+  if(f==='pack'&&!['behavior','resource'].includes(it.kind))return false;
+  if(f&&f!=='pack'&&it.kind!==f)return false;
+  return !q||(it.name+' '+it.label+' '+(it.description||'')+' '+(it.source||'')).toLowerCase().includes(q)});
+ $('pkgGrid').innerHTML=rows.map(pkgCard).join('')
+  ||'<p class="detail">'+(PKG_ITEMS.length?'Nothing matches.':'Library is empty. Import a package zip to fill it.')+'</p>';
+ document.querySelectorAll('[data-pkg-apply]').forEach(b=>b.onclick=()=>runBusy(b,'Applying…',async()=>{
+  const j=await api('/api/package/apply',{id:b.dataset.pkgApply});
+  if(j.applied==='queue'){IMPORT_QUEUE.push(Object.assign(j.item,{
+   slot:j.item.kind==='painting'?'baroque':j.item.kind==='disc'?'cat':undefined,
+   world_mode:'new',subpacks:{}}));renderImportQueue()}
+  if(j.applied==='script')await loadInjects();
+  $('importChanges').innerHTML=(j.changes||[]).map(c=>'<li>'+esc(c)+'</li>').join('');
+  showToast((j.changes||['Applied.'])[0],'ok',5000)}));
+ document.querySelectorAll('[data-pkg-del]').forEach(b=>b.onclick=()=>runBusy(b,'Deleting…',async()=>{
+  const j=await api('/api/package/delete',{id:b.dataset.pkgDel});
+  PKG_ITEMS=j.items||[];renderPkgLibrary();showToast('Removed from library.','ok',3000)}))}
+async function loadPkgLibrary(){try{const r=await fetch('/api/package/library');
+ const j=await r.json();PKG_ITEMS=j.items||[];renderPkgLibrary()}
+ catch(e){$('pkgState').textContent=(e&&e.message)||''}}
+function pkgReportRows(title,rows){if(!rows||!rows.length)return '';
+ return '<p class="detail"><b>'+esc(title)+' ('+rows.length+')</b></p><ul class="changes">'
+  +rows.map(r=>'<li>'+esc(r.name)+' — '+esc(r.reason)+'</li>').join('')+'</ul>'}
+async function scanPkgFile(file){
+ const data=bytesB64(new Uint8Array(await file.arrayBuffer()));
+ const j=await api('/api/package/scan',{name:file.name,data:data});
+ PKG_SCAN=j;
+ const counts=Object.entries(j.counts||{}).map(([k,v])=>v+' '+k).join(', ')||'nothing usable';
+ $('pkgScan').innerHTML='<div class="pkg-scan"><p><b>'+esc(j.name)+'</b> — '
+  +esc(counts)+' · '+j.withImages+' with images. Scan only: nothing saved yet.</p>'
+  +(j.items&&j.items.length?'<div class="pkg-grid">'+j.items.map(it=>{
+     const shown=Object.assign({},it,{thumbUrl:it.hasImage
+      ?'/api/package/scan-thumb?token='+encodeURIComponent(j.token)+'&id='+encodeURIComponent(it.id):''});
+     return pkgCard(shown).replace(/data-pkg-(apply|del)="[^"]*"/g,'disabled')}).join('')+'</div>':'')
+  +pkgReportRows('Duplicates skipped',j.duplicates)
+  +pkgReportRows('Refused',j.refused)
+  +pkgReportRows('Unreadable',j.unreadable)
+  +'<div class="row"><button class="btn primary" id="pkgConfirm" type="button"'
+  +(j.total?'':' disabled')+'>Confirm import</button>'
+  +'<button class="btn" id="pkgCancel" type="button">Cancel</button></div></div>';
+ $('pkgConfirm').onclick=()=>runBusy($('pkgConfirm'),'Saving library…',async()=>{
+  const r=await api('/api/package/confirm',{token:PKG_SCAN.token});
+  PKG_ITEMS=r.items||[];PKG_SCAN=null;$('pkgScan').innerHTML='';
+  renderPkgLibrary();showToast(r.added+' item'+(r.added===1?'':'s')+' saved to your library.','ok',4000)});
+ $('pkgCancel').onclick=()=>runBusy($('pkgCancel'),'Cancelling…',async()=>{
+  await api('/api/package/cancel',{});PKG_SCAN=null;$('pkgScan').innerHTML='';
+  showToast('Scan discarded. Nothing was saved.','ok',3000)})}
+$('pkgBtn').onclick=()=>$('pkgFile').click();
+$('pkgFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+ runBusy($('pkgBtn'),'Scanning package…',async()=>{await scanPkgFile(f);e.target.value=''})});
+['dragover','dragleave','drop'].forEach(n=>$('pkgBtn').addEventListener(n,e=>{
+ e.preventDefault();$('pkgBtn').classList.toggle('drop',n==='dragover');
+ if(n==='drop'&&e.dataTransfer.files[0])
+  runBusy($('pkgBtn'),'Scanning package…',()=>scanPkgFile(e.dataTransfer.files[0]))}));
+$('pkgSearch').addEventListener('input',renderPkgLibrary);
+$('pkgFilter').addEventListener('change',renderPkgLibrary);
+loadPkgLibrary();
 
 /* 1.0.42 tools: experiments, rename/duplicate/icon, give me items.
    Experimental is a toast only; backup + Send to Xbox still gate. */

@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.53 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.54 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -860,6 +860,16 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.54 additions
+
+- Import Package (Import tab): import one zip holding your own packages (a single .mcaddon/.mcpack/.mcworld also works). Scan first -- it writes nothing and reports counts, duplicates, refused and unreadable entries; Confirm import saves the library to the app data folder (`import-package/`), Cancel discards the scan. The library persists across restarts.
+- Classification is by content, recursively: worlds (.mcworld or level.dat folders), behavior/resource packs, addons (nested packs), structures (.mcstructure), script injects (.js), custom paintings (loose images) and custom discs (.ogg).
+- Package images are real images extracted from the package only: `pack_icon.png`, `world_icon.jpeg/png`, manifest name/description/version, and loose preview/screenshot images matched by folder or name. Cards show thumbnail, name, type, version and size; no image in the package means a plain "No image in package" placeholder, never a generated picture. Image magic bytes and a 5 MB cap are checked.
+- Library search + filter (Worlds/Packs/Addons/Structures/Scripts/Paintings/Discs), delete from library, dedupe by file hash and by pack uuid+version. Apply reuses the existing paths: packs/addons/worlds/structures/paintings/discs stage into the normal Import queue (slot, new-vs-replace and subpack choices unchanged, one Apply + Send to Xbox), scripts go to the Script Injects library switched on.
+- Guards match the existing import: 200 MB input, 20,000 files, 500 MB uncompressed zip-bomb cap, path-traversal entries skipped and reported. Skin packs and Java mods (.jar / Fabric / Forge markers) are refused plainly.
+- Minecraft auto-select: the profile check no longer shows the rest of the account's games. One confident Minecraft match -- TitleId 1828326430, SCID ending 6cfa0c1e, or a Microsoft.Minecraft package family name (any one; TitleHub omits identifiers, and the name alone never decides) -- skips the game picker and loads worlds directly. The full title list is only a fallback when nothing matches confidently, several distinct Minecraft candidates are ambiguous, or the matched worlds fail to load, labelled plainly with why.
+- Removed the "Skip to content" link and its CSS.
 
 ## 1.0.53 additions
 

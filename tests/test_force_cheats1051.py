@@ -190,7 +190,7 @@ class SpeedWins(unittest.TestCase):
         cloud_backup.verify(self.root / 'ws2')
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.53')
+        self.assertEqual(app.VERSION, '1.0.54')
         self.assertIn('## 1.0.51 additions',
                       (ROOT / 'README.md').read_text(encoding='utf-8'))
 

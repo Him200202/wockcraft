@@ -1,6 +1,10 @@
 import base64
 import json
+import sys
 import unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine'))
 
 from engine.xbox_cloud import discovery
 from engine.xbox_cloud.common import (MINECRAFT_PFN, MINECRAFT_SCID,
@@ -72,3 +76,88 @@ class Discovery109(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AutoSelect1054(unittest.TestCase):
+    """1.0.54: confident Minecraft match skips the game picker."""
+
+    def select(self, titles):
+        games, _ = discovery.discover_with_diagnostics(FakeBroker(titles))
+        return games, discovery.auto_select(games)
+
+    def test_exact_title_id_auto_selects(self):
+        games, (index, reason) = self.select([OTHER, MC_TITLE_ONLY])
+        self.assertEqual(games[index]['name'], 'Minecraft')
+        self.assertIn('title_id', reason)
+        self.assertEqual(games[index]['match'], ['title_id'])
+
+    def test_missing_title_id_pfn_match_auto_selects(self):
+        entry = {'name': 'Minecraft',
+                 'detail': {'packageFamilyName': MINECRAFT_PFN}}
+        games, (index, reason) = self.select([OTHER, entry])
+        self.assertIsNotNone(index)
+        self.assertIn('pfn', reason)
+        self.assertEqual(games[index]['target']['title_id'],
+                         '1828326430')
+
+    def test_scid_only_auto_selects(self):
+        _games, (index, reason) = self.select([OTHER, MC_SCID_ONLY])
+        self.assertIsNotNone(index)
+        self.assertIn('scid', reason)
+
+    def test_no_match_shows_list_with_reason(self):
+        _games, (index, reason) = self.select([OTHER])
+        self.assertIsNone(index)
+        self.assertIn('1828326430', reason)
+        self.assertIn('every title is shown', reason)
+
+    def test_name_alone_never_matches(self):
+        entry = {'titleId': 555, 'name': 'Minecraft'}
+        _games, (index, _reason) = self.select([entry])
+        self.assertIsNone(index)
+
+    def test_multiple_distinct_candidates_ambiguous(self):
+        other_mc = {'name': 'Minecraft Preview',
+                    'detail': {'packageFamilyName':
+                               'Microsoft.MinecraftPreview_8wekyb3d8bbwe'}}
+        _games, (index, reason) = self.select([MC_TITLE_ONLY, other_mc])
+        self.assertIsNone(index)
+        self.assertIn('different Minecraft candidates', reason)
+
+    def test_duplicate_rows_same_target_still_auto(self):
+        _games, (index, _reason) = self.select(
+            [MC_TITLE_ONLY, dict(MC_TITLE_ONLY)])
+        self.assertIsNotNone(index)
+
+
+class AppSignIn1054(unittest.TestCase):
+    def run_sign_in(self, titles):
+        import os
+        from unittest import mock
+        from engine import app
+        broker = FakeBroker(titles)
+        broker.close = lambda: None
+        chosen = []
+        with mock.patch.object(os, 'name', 'nt'), \
+                mock.patch.object(app, 'broker_for',
+                                  return_value=broker), \
+                mock.patch.object(app, 'choose_game',
+                                  side_effect=lambda i: chosen.append(i)
+                                  or [{'container': 'W'}]):
+            result = app.sign_in()
+        return result, chosen
+
+    def test_sign_in_skips_picker_straight_to_worlds(self):
+        result, chosen = self.run_sign_in([OTHER, MC_TITLE_ONLY])
+        self.assertTrue(result['autoSelected'])
+        self.assertEqual(result['games'], [])
+        self.assertEqual(result['worlds'], [{'container': 'W'}])
+        self.assertEqual(len(chosen), 1)
+
+    def test_sign_in_no_match_fallback_list(self):
+        result, chosen = self.run_sign_in([OTHER])
+        self.assertFalse(result['autoSelected'])
+        self.assertEqual([g['name'] for g in result['games']],
+                         ['Other Game'])
+        self.assertEqual(chosen, [])
+        self.assertIn('1828326430', result['reason'])

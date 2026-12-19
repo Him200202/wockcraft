@@ -7,6 +7,11 @@ reliably return every decoration for Minecraft, and requiring all three
 rejected real accounts. Every title seen is kept as a name/ID-only
 diagnostic so a no-match error can say what the account actually has.
 No tokens or credentials are ever included.
+
+1.0.54: one confident Minecraft match auto-selects and the game
+picker (the rest of the account's games) is never shown. The list is
+only a fallback when no title matches confidently or several distinct
+Minecraft candidates make the choice ambiguous, labelled with why.
 """
 import base64
 import json
@@ -48,6 +53,49 @@ def _is_candidate(summary):
     return is_minecraft_target(summary)
 
 
+def match_fields(summary):
+    """Which strong identifiers actually matched, for the UI/log:
+    title_id == 1828326430, SCID ending 6cfa0c1e, PFN starting
+    Microsoft.Minecraft. Name alone never decides it."""
+    fields = []
+    if str(summary.get('title_id', '')) == MINECRAFT_TITLE_ID:
+        fields.append('title_id')
+    if str(summary.get('scid', '')).lower().endswith(MINECRAFT_SCID_SUFFIX):
+        fields.append('scid')
+    if str(summary.get('pfn', '')).startswith('Microsoft.Minecraft'):
+        fields.append('pfn')
+    return fields
+
+
+def auto_select(games):
+    """(index, reason) -- index of the one confident Minecraft
+    entry, or None with the plain fallback reason. Duplicate rows
+    for the same normalized target count as one; distinct targets
+    are ambiguous and keep the picker."""
+    candidates = [(i, g) for i, g in enumerate(games)
+                  if g.get('minecraft') and g.get('ready')]
+    if not candidates:
+        return None, ('No title matched Minecraft confidently '
+                      '(TitleId %s, SCID ending %s, or a '
+                      'Microsoft.Minecraft package name), so every '
+                      'title is shown. Choose Minecraft if it is '
+                      'listed.' % (MINECRAFT_TITLE_ID,
+                                   MINECRAFT_SCID_SUFFIX))
+    targets = {}
+    for i, g in candidates:
+        t = g.get('target') or {}
+        key = (str(t.get('title_id', '')), str(t.get('scid', '')).lower(),
+               str(t.get('pfn', '')))
+        targets.setdefault(key, (i, g))
+    if len(targets) > 1:
+        return None, ('%d different Minecraft candidates matched, so '
+                      'nothing was picked for you. Choose the '
+                      'Minecraft entry.' % len(targets))
+    i, g = next(iter(targets.values()))
+    matched = ', '.join(g.get('match') or ['identifier'])
+    return i, 'Minecraft matched by %s; loading its worlds.' % matched
+
+
 def _icon_url(raw):
     """TitleHub image decoration URL, if present (https only)."""
     stack = [raw]
@@ -67,7 +115,8 @@ def _icon_url(raw):
 
 def discover_with_diagnostics(broker):
     """(games, titles_seen). games: ALL titles found, Minecraft first,
-    each with minecraft/ready flags — the user picks, like Wockstar."""
+    each with minecraft/ready/match flags. auto_select() decides
+    whether the picker can be skipped entirely."""
     xuid = broker.state['xuid']
     url = f'https://titlehub.xboxlive.com/users/xuid({xuid})/titles/titlehistory/decoration/scid,image,detail'
     games = {}
@@ -100,6 +149,7 @@ def discover_with_diagnostics(broker):
                             else ('Minecraft' if candidate else 'Unknown title'),
                     'icon': _icon_url(raw),
                     'minecraft': candidate,
+                    'match': match_fields(summary),
                     'devices': raw.get('devices') if isinstance(raw.get('devices'), list) else [],
                     'ready': False}
             if candidate:

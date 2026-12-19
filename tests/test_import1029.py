@@ -47,9 +47,9 @@ class Import1029Tests(unittest.TestCase):
                      'id="importQueue"', 'id="importLinks"',
                      'Custom seed', 'id="customSeed"',
                      'id="copyCustomSeed"', 'id="applyCustomSeed"',
-                     'Attached packs', 'id="attachedPacksFold"'):
+                     'Attached packs', 'id="attachedPacksFold"', 'Import Package', 'id="pkgBtn"'):
             self.assertIn(hook, p, hook)
-        self.assertEqual(p.count('<p>'), 1)   # one description only
+        self.assertEqual(p.count('<p>'), 2)   # Import + Import Package (1.0.54) descriptions
         for i in ('importFiles', 'customSeed'):
             self.assertEqual(HTML.count('id="%s"' % i), 1, i)
         worlds = HTML[HTML.index('id="downloadCard"'):]
@@ -109,9 +109,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.53')
-        self.assertIn('v1.0.53', HTML)
-        self.assertIn('1.0.53', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertEqual(app.VERSION, '1.0.54')
+        self.assertIn('v1.0.54', HTML)
+        self.assertIn('1.0.54', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':

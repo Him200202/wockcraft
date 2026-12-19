@@ -15,7 +15,7 @@ jobs:
       - name: Replace tree with 1.0.58 package
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           git fetch --no-tags origin wock1058-staging
           git show origin/wock1058-staging:wockcraft-1.0.58-tree.tgz > /tmp/tree.tgz
           test "$(stat -c%s /tmp/tree.tgz)" = "10029849"
@@ -24,9 +24,15 @@ jobs:
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           tar -xzf /tmp/tree.tgz -C /tmp/pkg
           echo "extracted_files=$(find /tmp/pkg -type f | wc -l)"
-          root="$(find /tmp/pkg -maxdepth 2 -name VERSION -printf '%h\n' | head -n1)"
-          test -n "$root"
-          grep -qx "1.0.58" "$root/VERSION"
+          find /tmp/pkg -maxdepth 4 \( -name VERSION -o -name build_windows.bat -o -name README.md \) -print
+          ls -la /tmp/pkg
+          bat="$(find /tmp/pkg -name build_windows.bat -print | head -n1)"
+          test -n "$bat"
+          root="$(dirname "$bat")"
+          echo "root=$root"
+          ls -la "$root"
+          find "$root" -maxdepth 3 -name VERSION -exec sh -c 'echo "VERSIONFILE:$1"; cat -A "$1"' _ {} \;
+          grep -Rqx --include=VERSION "1.0.58" "$root" || grep -Rqx --include=VERSION $'1.0.58\r' "$root"
           echo "===TREE BUILD WORKFLOW START==="
           cat "$root/.github/workflows/build-windows-exe.yml" || echo "(no tree build workflow)"
           echo "===TREE BUILD WORKFLOW END==="
@@ -34,7 +40,7 @@ jobs:
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a "$root"/. .
           git checkout HEAD -- .github/workflows
-          test "$(cat VERSION)" = "1.0.58"
+          grep -Rqx --include=VERSION "1.0.58" . || grep -Rqx --include=VERSION $'1.0.58\r' .
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -5929,7 +5929,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.56. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.56</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.57. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.57</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6068,6 +6068,36 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 </div>
 <div class="row"><button class="btn" id="powersApply" type="button">Apply powers</button><span class="detail" id="powersState">Download a world to see its powers.</span></div>
 <ul class="changes" id="powersChanges"></ul>
+<div class="section-head"><h2>All players</h2><p>Speed etc. for everyone in the world, not just you. Two kinds, kept separate below.</p></div>
+<div class="section-head"><h2>All players — live effects</h2><p>Everyone in the world, including people who join later: applied on join/respawn, refreshed every second. Same one Powers pack — behavior pack, so achievement earning is disabled. All off + Apply removes them. Unproven on Xbox until you open the world there.</p></div>
+<div class="fields">
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/sugar.png">Speed</span><div class="inputs"><select data-all-level="speed" aria-label="Speed level"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3" selected>Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="speed"><span class="track"></span><span class="vh">Speed for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/feather.png">Jump boost</span><div class="inputs"><select data-all-level="jump_boost" aria-label="Jump boost level"><option value="1">Level 1</option><option value="2" selected>Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="jump_boost"><span class="track"></span><span class="vh">Jump boost for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/golden_apple.png">Regeneration</span><div class="inputs"><select data-all-level="regeneration" aria-label="Regeneration level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="regeneration"><span class="track"></span><span class="vh">Regeneration for all players</span></label></div></div>
+<div class="field"><span class="name">Strength</span><div class="inputs"><select data-all-level="strength" aria-label="Strength level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="strength"><span class="track"></span><span class="vh">Strength for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/shield.png">Resistance</span><div class="inputs"><select data-all-level="resistance" aria-label="Resistance level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="resistance"><span class="track"></span><span class="vh">Resistance for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/diamond_pickaxe.png">Haste</span><div class="inputs"><select data-all-level="haste" aria-label="Haste level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="haste"><span class="track"></span><span class="vh">Haste for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/torch.png">Night vision</span><div class="inputs"><select data-all-level="night_vision" aria-label="Night vision level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="night_vision"><span class="track"></span><span class="vh">Night vision for all players</span></label></div></div>
+<div class="field"><span class="name">Fire resistance</span><div class="inputs"><select data-all-level="fire_resistance" aria-label="Fire resistance level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="fire_resistance"><span class="track"></span><span class="vh">Fire resistance for all players</span></label></div></div>
+<div class="field"><span class="name">Water breathing</span><div class="inputs"><select data-all-level="water_breathing" aria-label="Water breathing level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="water_breathing"><span class="track"></span><span class="vh">Water breathing for all players</span></label></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/elytra.png">Slow falling</span><div class="inputs"><select data-all-level="slow_falling" aria-label="Slow falling level"><option value="1" selected>Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select><label class="toggle"><input type="checkbox" data-all-effect="slow_falling"><span class="track"></span><span class="vh">Slow falling for all players</span></label></div></div>
+</div>
+<div class="row"><button class="btn" id="allPlayersApply" type="button">Apply live effects to all players</button><span class="detail" id="allPlayersState">Download a world to see what is on.</span></div>
+<div class="section-head"><h2>All players — saved players</h2><p>Stored stats written into every player already saved in this world (you + everyone who has played). Blank = do not touch. Only fields the game already wrote are changed, never invented; the game may reset walk/fly speed on load — live Speed above is the reliable one. People who join later are not in the save yet, so use live effects for them. Experimental; nothing sends until Send to Xbox.</p></div>
+<div class="fields">
+<div class="field"><span class="name">Movement speed</span><div class="inputs"><input type="number" id="ap_movement_speed" step="0.01" min="0" max="2" placeholder="0.1 = normal"></div></div>
+<div class="field"><span class="name">Max health</span><div class="inputs"><input type="number" id="ap_max_health" step="1" min="1" max="1024" placeholder="20 = normal"></div></div>
+<div class="field"><span class="name">Attack damage</span><div class="inputs"><input type="number" id="ap_attack_damage" step="0.5" min="0" max="1024" placeholder="1 = normal"></div></div>
+<div class="field"><span class="name">Knockback resistance</span><div class="inputs"><input type="number" id="ap_knockback_resistance" step="0.1" min="0" max="1" placeholder="0 to 1"></div></div>
+<div class="field"><span class="name">Luck</span><div class="inputs"><input type="number" id="ap_luck" step="1" min="-100" max="1024"></div></div>
+<div class="field"><span class="name">Walk speed</span><div class="inputs"><input type="number" id="ap_walkSpeed" step="0.01" min="0" max="10" placeholder="may reset on load"></div></div>
+<div class="field"><span class="name">Fly speed</span><div class="inputs"><input type="number" id="ap_flySpeed" step="0.01" min="0" max="10" placeholder="may reset on load"></div></div>
+<div class="field"><span class="name">May fly</span><div class="inputs"><select id="ap_mayfly"><option value="">Do not touch</option><option value="1">On for all saved players</option><option value="0">Off for all saved players</option></select></div></div>
+<div class="field"><span class="name">Invulnerable</span><div class="inputs"><select id="ap_invulnerable"><option value="">Do not touch</option><option value="1">On for all saved players</option><option value="0">Off for all saved players</option></select></div></div>
+<div class="field"><span class="name">Instant build</span><div class="inputs"><select id="ap_instabuild"><option value="">Do not touch</option><option value="1">On for all saved players</option><option value="0">Off for all saved players</option></select></div></div>
+</div>
+<div class="row"><button class="btn" id="allSavedApply" type="button">Apply saved stats to all saved players</button></div>
+<ul class="changes" id="allPlayersChanges"></ul>
 <div class="section-head"><h2>Morph pack</h2><p>Abilities + a companion mob beside you. Your model and hitbox do not change — Bedrock scripts cannot swap them.</p></div>
 <div class="fields"><div class="field"><span class="name">Morph</span><div class="inputs"><select id="morphPick"><option value="">Off</option><option value="bat">Bat — slow falling, night vision, speed</option><option value="ghast">Ghast — fire resistance, slow falling</option><option value="dolphin">Dolphin — water breathing, dolphin grace</option><option value="spider">Spider — wall climb, speed, night vision</option><option value="enderman">Enderman — speed, strength</option><option value="zombie">Zombie — strength, resistance, slow</option><option value="skeleton">Skeleton — speed, jump boost</option><option value="iron_golem">Iron Golem — strength II, resistance II, slow</option><option value="bee">Bee — slow falling, speed, jump boost</option><option value="wolf">Wolf — speed, strength, night vision</option></select></div></div>
 <div class="field"><span class="name">Giant / Tiny player</span><div class="inputs"><select id="scalePick"><option value="1">Normal (1x)</option><option value="0.25">Tiny 0.25x</option><option value="0.5">Small 0.5x</option><option value="2">Giant 2x</option><option value="4">Huge 4x</option></select><span class="detail">Bedrock has no Java scale attribute: this tries the scale component if the game exposes one and says so in chat if not. Hitbox/camera/doors may not follow. Unproven on Xbox.</span></div></div></div>
@@ -6247,7 +6277,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.56</span></span>
+      <span class="foot-actions"><span id="version">v1.0.57</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -7125,6 +7155,12 @@ async function loadPowers(){
  try{const r=await fetch('/api/powers');const j=await r.json();
   if(!r.ok||j.error)throw new Error(j.error||'Could not read powers.');
   document.querySelectorAll('[data-power]').forEach(el=>{el.checked=(j.powers||[]).includes(el.dataset.power)});
+  const ap=j.allPlayers||{};
+  document.querySelectorAll('[data-all-effect]').forEach(el=>{el.checked=el.dataset.allEffect in ap});
+  document.querySelectorAll('[data-all-level]').forEach(el=>{if(ap[el.dataset.allLevel])el.value=String(ap[el.dataset.allLevel])});
+  if($('allPlayersState'))$('allPlayersState').textContent=Object.keys(ap).length
+   ?('On this world for all players: '+Object.entries(ap).map(([k,v])=>k.replaceAll('_',' ')+' '+v).join(', ')+'.')
+   :'No all-players live effects on this world.';
   if($('morphPick'))$('morphPick').value=j.morph||'';
   if($('scalePick'))$('scalePick').value=String(j.scale||1);
   document.querySelectorAll('[data-event]').forEach(el=>{el.checked=(j.events||[]).includes(el.dataset.event)});
@@ -7134,7 +7170,10 @@ async function loadPowers(){
                   :'Powers pack is attached, but its contents are not in this download, so which powers are on cannot be read.')
    :'No powers pack on this world.'}
  catch(e){$('powersState').textContent=(e&&e.message)||'Download a world to see its powers.'}}
-function crazyBody(){return {powers:[...document.querySelectorAll('[data-power]')].filter(el=>el.checked).map(el=>el.dataset.power),
+function allPlayersBody(){const o={};document.querySelectorAll('[data-all-effect]').forEach(el=>{
+ if(el.checked){const lv=document.querySelector('[data-all-level="'+el.dataset.allEffect+'"]');
+ o[el.dataset.allEffect]=Number(lv&&lv.value)||1}});return o}
+function crazyBody(){return {allPlayers:allPlayersBody(),powers:[...document.querySelectorAll('[data-power]')].filter(el=>el.checked).map(el=>el.dataset.power),
  morph:$('morphPick').value||null,scale:Number($('scalePick').value)||1,
  events:[...document.querySelectorAll('[data-event]')].filter(el=>el.checked).map(el=>el.dataset.event),
  eventFreq:Number($('eventFreq').value)||3,
@@ -7153,6 +7192,23 @@ $('injectSave').onclick=()=>runBusy($('injectSave'),'Checking script…',async()
 async function applyCrazy(btn){toastExperimental();const j=await api('/api/powers',crazyBody());
  toolDone('powersChanges',j,'Powers');await loadPowers()}
 $('powersApply').onclick=()=>runBusy($('powersApply'),'Applying powers…',()=>applyCrazy($('powersApply')));
+if($('allPlayersApply'))$('allPlayersApply').onclick=()=>runBusy($('allPlayersApply'),'Applying to all players…',async()=>{
+ toastExperimental();const j=await api('/api/powers',crazyBody());
+ toolDone('allPlayersChanges',j,'All players');await loadPowers()});
+if($('allSavedApply'))$('allSavedApply').onclick=()=>runBusy($('allSavedApply'),'Applying to all saved players…',async()=>{
+ const num=id=>{const v=$(id).value.trim();return v===''?null:Number(v)};
+ const attrs={};for(const k of ['movement_speed','attack_damage','knockback_resistance','luck']){
+  const v=num('ap_'+k);if(v!==null&&Number.isFinite(v))attrs[k]=v}
+ const stats={};if(Object.keys(attrs).length)stats.attributes=attrs;
+ const mh=num('ap_max_health');if(mh!==null&&Number.isFinite(mh))stats.max_health=mh;
+ const abilities={};
+ for(const k of ['walkSpeed','flySpeed']){const v=num('ap_'+k);if(v!==null&&Number.isFinite(v))abilities[k]=v}
+ for(const k of ['mayfly','invulnerable','instabuild']){const v=$('ap_'+k).value;if(v!=='')abilities[k]=v==='1'}
+ if(!Object.keys(stats).length&&!Object.keys(abilities).length){
+  showToast('Pick at least one saved-player stat first.','error');return}
+ toastExperimental();
+ const j=await api('/api/all-players-saved',{player_stats:stats,abilities});
+ toolDone('allPlayersChanges',j,'All players (saved)')});
 $('crazyApply').onclick=()=>runBusy($('crazyApply'),'Applying…',()=>applyCrazy($('crazyApply')));
 loadInjects();
 let OP_ENCH=[],OP_QUEUED=null,SAVED_BUILDS=[];

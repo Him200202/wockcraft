@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.56 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.57 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -860,6 +860,12 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.57 additions
+
+- All players (Player tab): speed etc. for everyone in the world, not just the picked player, in two clearly separate kinds. Live effects (Speed, Jump boost, Regeneration, Strength, Resistance, Haste, Night vision, Fire resistance, Water breathing, Slow falling; level 1-5 each) ride the same one Wockcraft Powers pack -- no second pack -- and the script applies them on join/respawn plus a refresh every second for every player, so people who join later get them too. Behavior pack: achievement earning is disabled; all effects and powers off + Apply removes the pack. What is on reads back from the pack marker on world load.
+- All players, saved players: stored stats (movement speed, max health, attack damage, knockback resistance, luck, walk/fly speed, may fly, invulnerable, instant build) written into every player already saved in the world (~local_player + player_*) in one LevelDB pass, with the same read-back and other-keys-unchanged proofs as a single-player edit. Blank fields are untouched, only fields the game already wrote are changed (never invented; attribute caps raised, never lowered), an unreadable player record is skipped and named, and walk/fly speed may still reset on load -- live Speed is the reliable route. Joiners are not in the save yet, so saved stats cannot cover them; live effects do.
+- Unproven on Xbox until Professor opens a world there with a second player joining.
 
 ## 1.0.56 additions
 

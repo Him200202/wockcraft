@@ -356,9 +356,14 @@ class _NativeDB:
     def digest_except(self, skip):
         """(key count, sha256) of every key/value except ``skip``.  This
         is the proof that a player edit changed nothing else."""
+        # 1.0.57: skip may be one key (bytes, the original proof) or
+        # a set of player keys for an all-players edit; either way
+        # every non-skipped key/value digests exactly as before.
+        skips = skip if isinstance(skip, (set, frozenset, tuple, list)) \
+            else {skip}
         h, count = hashlib.sha256(), 0
         for key, value in self.items():
-            if key == skip:
+            if key in skips:
                 continue
             count += 1
             h.update(struct.pack("<Q", len(key))); h.update(key)
@@ -1091,3 +1096,113 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
                 "delta": delta, "changes": changes, "backupRequired": True,
                 "experimental": True, "keysVerified": keys,
                 "player": _summary(player, key)}
+
+
+def apply_all_player_edits(files, edits, backup_confirmed=False):
+    """1.0.57: the same stored-stat edits for EVERY player already
+    saved in the world (~local_player + player_*), in one LevelDB
+    pass with the same proofs as apply_player_edits: every edited
+    player read back byte-for-byte, every other key (chunks, actors,
+    unreadable players) digest-identical, explicit db/ delta.
+
+    Only fields the game already wrote are touched (the existing
+    _apply_edits rules: attributes/abilities never invented, caps
+    raised never lowered). A player record that is not a lossless
+    minecraft:player compound is skipped and named, never edited
+    and never silently dropped; if no player is editable, refuse.
+    New joiners are NOT covered here -- they have no stored record
+    yet; the Powers pack all-players live effects cover them.
+    Returns (new_files, changes) for app._files_preview chaining.
+    """
+    if backup_confirmed is not True:
+        raise LevelDBPlayerError(
+            "No backup confirmed for this world; LevelDB player editing "
+            "refused. Back the world up first. Nothing was changed.")
+    edits = dict(edits or {})
+    if not edits:
+        raise LevelDBPlayerError(
+            "No all-players stats chosen; nothing was changed.")
+    unknown = sorted(set(edits) - {"player_stats", "abilities"})
+    if unknown:
+        raise LevelDBPlayerError(
+            "All-players saved stats only take player_stats/abilities, "
+            "not %s. Nothing was changed." % ", ".join(unknown))
+    raw = raw_db_files(files)
+    with tempfile.TemporaryDirectory(prefix="wockcraft-leveldb-") as tmp:
+        db_path = _materialise(raw, tmp)
+        with _NativeDB(db_path) as db:
+            pairs, _total = db.matching_items(
+                lambda k: bool(_PLAYER_KEY.match(k)))
+            found = dict(pairs)
+            if not found:
+                raise LevelDBPlayerError(
+                    "No saved players in this world's LevelDB, so there "
+                    "is nobody to apply stored stats to. Nothing was "
+                    "changed. (Live effects still cover joiners.)")
+            editable, skipped = [], []
+            for key in sorted(found, key=lambda x: (x != LOCAL_PLAYER_KEY, x)):
+                try:
+                    name, player = parse_player_nbt(found[key])
+                    _lossless_or_refuse(found[key], name, player)
+                    ident = player.get("identifier")
+                    if ident is not None and \
+                            str(ident.value) != "minecraft:player":
+                        raise LevelDBPlayerError(
+                            "identifier is %s, not minecraft:player"
+                            % ident.value)
+                    editable.append((key, name, player))
+                except LevelDBPlayerError as e:
+                    skipped.append("%s (%s)" % (
+                        key.decode("utf-8", "surrogateescape"), e))
+            if not editable:
+                raise LevelDBPlayerError(
+                    "No saved player could be edited safely: %s. "
+                    "Nothing was changed." % "; ".join(skipped))
+            keys, digest = db.digest_except({k for k, _n, _p in editable})
+            changes, updated = [], {}
+            for key, name, player in editable:
+                label = key.decode("utf-8", "surrogateescape")
+                who = _player_name(player) or (
+                    "You (~local_player)" if key == LOCAL_PLAYER_KEY
+                    else label)
+                per = _apply_edits(player, dict(edits))
+                changes.append("All players (saved): %s -- %s"
+                               % (who, " | ".join(per)))
+                updated[key] = build_player_nbt(name, player)
+            if all(updated[k] == found[k] for k in updated):
+                return dict(files), changes + [
+                    "All players (saved): the chosen stats changed no "
+                    "byte for any of the %d saved player(s), so no db/ "
+                    "file is sent." % len(editable)]
+            for key, data in updated.items():
+                if data != found[key]:
+                    db.put(key, data)
+        with _NativeDB(db_path) as db:
+            for key, data in updated.items():
+                if db.get(key) != data:
+                    raise LevelDBPlayerError(
+                        "LevelDB read-back of %s differs from what was "
+                        "written. Nothing was changed."
+                        % key.decode("utf-8", "surrogateescape"))
+            keys2, digest2 = db.digest_except(set(updated))
+        if (keys2, digest2) != (keys, digest):
+            raise LevelDBPlayerError(
+                "LevelDB keys other than the saved players changed "
+                "during the edit (%d -> %d keys). Refused; nothing "
+                "was changed." % (keys, keys2))
+        delta = db_delta(raw, _collect(db_path))
+        if not delta["changed"] and not delta["deleted"]:
+            raise LevelDBPlayerError(
+                "Saved players changed but no db/ file did, which "
+                "cannot be right. Refused; nothing was changed.")
+        changes.append(
+            "All players (saved) [experimental]: %d saved player(s) "
+            "edited in one pass; %d other keys verified unchanged. "
+            "Players who join later are not in the save yet -- use "
+            "All players (live effects) for them. Nothing is sent "
+            "until Send to Xbox." % (len(editable), keys))
+        if skipped:
+            changes.append(
+                "Skipped, not edited (unreadable player record): "
+                + "; ".join(skipped))
+        return apply_delta(files, delta), changes

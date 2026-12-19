@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.56'
+VERSION = '1.0.57'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -2539,9 +2539,30 @@ def preview_powers(body):
                              morph=body.get('morph') or None,
                              scale=body.get('scale') or 1,
                              events=body.get('events') or [],
-                             freq=body.get('eventFreq') or 3))
+                             freq=body.get('eventFreq') or 3,
+                             all_players=body.get('allPlayers') or {}))
     out['powers'] = powers1049.current_powers(SESSION['pending_files'])
     return out
+
+def preview_all_players_saved(body):
+    """1.0.57: stored stats for every player already saved in the
+    world. Blank fields are not sent by the UI, so nothing the user
+    did not pick is touched; live effects for joiners are the
+    Powers pack all-players section, a separate apply."""
+    edits = {}
+    stats = body.get('player_stats') or {}
+    abilities = body.get('abilities') or {}
+    if stats:
+        edits['player_stats'] = stats
+    if abilities:
+        edits['abilities'] = abilities
+    if not edits:
+        raise ToolError('Pick at least one saved-player stat first. '
+                        'Nothing was changed.')
+    return _files_preview(
+        'All players (saved stats)',
+        lambda base: leveldb_player.apply_all_player_edits(
+            base, edits, backup_confirmed=True))
 
 def preview_experiments(body):
     return _files_preview('Experiments', lambda base:
@@ -3159,6 +3180,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/servers/favorite': result = {'stored': SERVER_STORE.toggle_favorite(body)}
                 elif path == '/api/give-items': result = preview_give_items(body)
                 elif path == '/api/powers': result = preview_powers(body)
+                elif path == '/api/all-players-saved':
+                    result = preview_all_players_saved(body)
                 elif path == '/api/injects': result = save_inject(body)
                 elif path == '/api/injects/delete': result = delete_inject(body)
                 elif path == '/api/built-items': result = save_built_item(body)

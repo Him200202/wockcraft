@@ -100,6 +100,60 @@ POWERS = (
 POWER_IDS = tuple(p[0] for p in POWERS)
 POWER_LABELS = {p[0]: p[1] for p in POWERS}
 
+# 1.0.57 All players: live effects for EVERY player in the world,
+# including people who join later. Same one Powers pack (no second
+# pack, no conflict): the script applies each picked effect on
+# playerSpawn (join + respawn) and refreshes it every second for
+# world.getAllPlayers(), so a new joiner gets it within a second
+# even if a spawn event is missed. Effect names are the vanilla
+# Bedrock effect ids Entity.addEffect already uses above (speed,
+# night_vision, slow_falling, strength, resistance, jump_boost,
+# fire_resistance, water_breathing) plus regeneration/haste, the
+# same vanilla ids in minecraft.EFFECT_IDS. Amplifier = level - 1.
+ALL_PLAYER_EFFECTS = (
+    ('speed', 'Speed'),
+    ('jump_boost', 'Jump boost'),
+    ('regeneration', 'Regeneration'),
+    ('strength', 'Strength'),
+    ('resistance', 'Resistance'),
+    ('haste', 'Haste'),
+    ('night_vision', 'Night vision'),
+    ('fire_resistance', 'Fire resistance'),
+    ('water_breathing', 'Water breathing'),
+    ('slow_falling', 'Slow falling'),
+)
+ALL_PLAYER_EFFECT_IDS = tuple(e[0] for e in ALL_PLAYER_EFFECTS)
+ALL_PLAYER_LABELS = dict(ALL_PLAYER_EFFECTS)
+MAX_EFFECT_LEVEL = 5
+
+
+def _check_all_players(all_players):
+    """{effect: level 1..5} canonical order, or a plain refusal."""
+    if not all_players:
+        return {}
+    if not isinstance(all_players, dict):
+        raise MinecraftError('All-players effects must be a set of '
+                             'effect levels. Nothing was changed.')
+    out = {}
+    for name, level in all_players.items():
+        if name not in ALL_PLAYER_EFFECT_IDS:
+            raise MinecraftError(
+                'Unknown all-players effect %r; Wockcraft only has: %s. '
+                'Nothing was changed.'
+                % (name, ', '.join(ALL_PLAYER_EFFECT_IDS)))
+        try:
+            level = int(level)
+        except (TypeError, ValueError):
+            raise MinecraftError('All-players %s level must be 1-%d. '
+                                 'Nothing was changed.'
+                                 % (name, MAX_EFFECT_LEVEL))
+        if not 1 <= level <= MAX_EFFECT_LEVEL:
+            raise MinecraftError('All-players %s level must be 1-%d. '
+                                 'Nothing was changed.'
+                                 % (name, MAX_EFFECT_LEVEL))
+        out[name] = level
+    return {e: out[e] for e in ALL_PLAYER_EFFECT_IDS if e in out}
+
 PACK_NAME = 'Wockcraft Powers'
 # Stable UUIDs (uuid5 of fixed names): re-applying replaces this pack
 # instead of stacking a second copy, on every world, forever.
@@ -506,14 +560,38 @@ _SECTIONS = {
 }
 
 
+_ALL_PLAYERS_JS = '''
+// All players: picked effects for everyone in the world, including
+// people who join later. Applied on spawn (join + respawn) and
+// refreshed every second for every player, no particles.
+safe("all_players", () => {
+  const EFFECTS = __EFFECTS__;
+  function give(player) {
+    safe("all_players give", () => {
+      for (const [fx, amp] of EFFECTS) {
+        player.addEffect(fx, 60, { amplifier: amp, showParticles: false });
+      }
+    });
+  }
+  world.afterEvents.playerSpawn.subscribe((event) => give(event.player));
+  system.runInterval(() => {
+    for (const player of world.getAllPlayers()) give(player);
+  }, 20);
+});
+'''
+
+
 def build_script(enabled, injects=None, morph=None, scale=1,
-                 events=None, freq=3):
+                 events=None, freq=3, all_players=None):
     """scripts/main.js: markers first, powers, crazy pack, injects
     loaded by dynamic import so one bad inject cannot kill Powers."""
     enabled = _check_enabled(enabled)
+    all_players = _check_all_players(all_players)
     injects, morph, scale, events, freq = _check_crazy(
         injects, morph, scale, events, freq)
     parts = ['// wockcraft-powers:' + ','.join(enabled),
+             '// wockcraft-all-players:' + ','.join(
+                 '%s:%d' % kv for kv in all_players.items()),
              '// wockcraft-injects:' + ','.join(
                  i['name'].replace(',', ' ') for i in injects),
              '// wockcraft-morph:' + (morph or ''),
@@ -524,6 +602,9 @@ def build_script(enabled, injects=None, morph=None, scale=1,
         parts.append(_BREAK_HELPER)
     for power in enabled:
         parts.append(_SECTIONS[power])
+    if all_players:
+        parts.append(_ALL_PLAYERS_JS.replace('__EFFECTS__', json.dumps(
+            [[fx, level - 1] for fx, level in all_players.items()])))
     if morph:
         parts.append(_MORPH_JS.replace('__MORPH__', json.dumps(morph)))
     if scale != 1:
@@ -541,17 +622,21 @@ def build_script(enabled, injects=None, morph=None, scale=1,
 
 
 def build_powers_pack(enabled, injects=None, morph=None, scale=1,
-                      events=None, freq=3):
+                      events=None, freq=3, all_players=None):
     """The pack dict moblab.attach_packs takes, stable UUIDs."""
     enabled = _check_enabled(enabled)
+    all_players = _check_all_players(all_players)
     injects, morph, scale, events, freq = _check_crazy(
         injects, morph, scale, events, freq)
     if not enabled and not injects and not morph and scale == 1 \
-            and not events:
+            and not events and not all_players:
         raise MinecraftError('Nothing picked; turning everything off '
                              'removes the pack instead. Nothing was '
                              'changed.')
-    labels = ', '.join(POWER_LABELS[p] for p in enabled)
+    labels = ', '.join(
+        [POWER_LABELS[p] for p in enabled] +
+        ['All players %s %d' % (ALL_PLAYER_LABELS[fx], level)
+         for fx, level in all_players.items()])
     manifest = {
         'format_version': 2,
         'header': {'name': PACK_NAME,
@@ -571,11 +656,13 @@ def build_powers_pack(enabled, injects=None, morph=None, scale=1,
             'dependencies': manifest['dependencies'],
             'min_engine_version': MIN_ENGINE_VERSION,
             'module_types': ['data', 'script'], 'repairs': [],
-            'powers': enabled, 'warning': ACHIEVEMENTS_WARNING,
+            'powers': enabled, 'all_players': all_players,
+            'warning': ACHIEVEMENTS_WARNING,
             'files': dict(
                 {'manifest.json': json.dumps(manifest, indent=2).encode(),
                  'scripts/main.js': build_script(
-                     enabled, injects, morph, scale, events, freq).encode()},
+                     enabled, injects, morph, scale, events, freq,
+                     all_players).encode()},
                 **{'scripts/inject_%d.js' % i: inj['code'].encode()
                    for i, inj in enumerate(injects)})}
 
@@ -598,7 +685,7 @@ def current_powers(files):
     if not bound:
         return {'attached': False, 'powers': [], 'detectable': True,
                 'injects': [], 'morph': None, 'scale': 1,
-                'events': [], 'eventFreq': 3}
+                'events': [], 'eventFreq': 3, 'allPlayers': {}}
     for pack in moblab._visible_packs(files):
         if pack['uuid'] != HEADER_UUID:
             continue
@@ -610,6 +697,11 @@ def current_powers(files):
             def marker(key):
                 mm = re.search(r'// wockcraft-' + key + r':(.*)', text)
                 return mm.group(1).strip() if mm else ''
+            ap = {}
+            for item in marker('all-players').split(','):
+                fx, _, lvl = item.partition(':')
+                if fx in ALL_PLAYER_EFFECT_IDS and lvl.isdigit():
+                    ap[fx] = max(1, min(MAX_EFFECT_LEVEL, int(lvl)))
             ev = marker('events')
             ev_list, _, ev_freq = ev.rpartition(':')
             return {'attached': True, 'powers': powers, 'detectable': True,
@@ -618,26 +710,27 @@ def current_powers(files):
                     'morph': marker('morph') or None,
                     'scale': float(marker('scale') or 1),
                     'events': [x for x in ev_list.split(',') if x in EVENTS],
-                    'eventFreq': int(ev_freq or 3)}
+                    'eventFreq': int(ev_freq or 3), 'allPlayers': ap}
         return {'attached': True, 'powers': [], 'detectable': False,
                     'injects': [], 'morph': None, 'scale': 1,
-                    'events': [], 'eventFreq': 3}
+                    'events': [], 'eventFreq': 3, 'allPlayers': {}}
     return {'attached': True, 'powers': [], 'detectable': False,
                     'injects': [], 'morph': None, 'scale': 1,
-                    'events': [], 'eventFreq': 3}
+                    'events': [], 'eventFreq': 3, 'allPlayers': {}}
 
 
 def apply_powers(files, enabled, injects=None, morph=None,
-                 scale=1, events=None, freq=3):
+                 scale=1, events=None, freq=3, all_players=None):
     """(new_files, changes): attach/replace the powers pack with
     exactly the enabled powers, or detach it when all are off.
     Chaining onto a pending send is the coordinator's job, exactly
     like give-items."""
     enabled = _check_enabled(enabled)
+    all_players = _check_all_players(all_players)
     injects, morph, scale, events, freq = _check_crazy(
         injects, morph, scale, events, freq)
     if not enabled and not injects and not morph and scale == 1 \
-            and not events:
+            and not events and not all_players:
         if not current_powers(files)['attached']:
             return dict(files), [
                 'Powers: all off, and no Wockcraft Powers pack is '
@@ -646,14 +739,25 @@ def apply_powers(files, enabled, injects=None, morph=None,
         return new, ['Powers: all off -- Wockcraft Powers pack removed '
                      'from this world.'] + changes
     pack = build_powers_pack(enabled, injects, morph, scale,
-                             events, freq)
+                             events, freq, all_players)
     new, changes = moblab.attach_packs(files, [pack], creator_notes=False)
     changes.append('Powers on: %s. One Wockcraft Powers pack; applying '
                    'again replaces it, turning all off removes it. '
                    'Vein miner / tree feller extra blocks drop their '
                    'loot but get no Fortune/Silk Touch, and sneak '
                    'breaks a single block.'
-                   % ', '.join(POWER_LABELS[p] for p in enabled))
+                   % (', '.join(POWER_LABELS[p] for p in enabled)
+                      or 'no powers, all-players effects only'))
+    if all_players:
+        changes.append(
+            'All players (live effects): %s -- everyone in the world, '
+            'including people who join later, on join/respawn and '
+            'refreshed every second. Same one Wockcraft Powers pack; '
+            'turning every effect and power off removes it. Stored '
+            'stats for players already saved in the world are the '
+            'separate All players (saved players) section.'
+            % ', '.join('%s %d' % (ALL_PLAYER_LABELS[fx], level)
+                        for fx, level in all_players.items()))
     if injects:
         changes.append('Script injects on: %s (syntax-checked by %s; '
                        'never run on this PC). A bad script can break '

@@ -99,7 +99,7 @@ class PowersPack(unittest.TestCase):
         self.assertEqual(state, {'attached': True,
                                  'powers': ['double_jump', 'super_speed'],
                                  'detectable': True, 'injects': [], 'morph': None, 'scale': 1,
-                                 'events': [], 'eventFreq': 3})
+                                 'events': [], 'eventFreq': 3, 'allPlayers': {}})
         bound = json.loads(files['world_behavior_packs.json'])
         self.assertEqual([e['pack_id'] for e in bound], [pw.HEADER_UUID])
         folders = {n.split('/')[1] for n in files
@@ -122,7 +122,7 @@ class PowersPack(unittest.TestCase):
         self.assertEqual(pw.current_powers(files3),
                          {'attached': False, 'powers': [],
                           'detectable': True, 'injects': [], 'morph': None, 'scale': 1,
-                                 'events': [], 'eventFreq': 3})
+                                 'events': [], 'eventFreq': 3, 'allPlayers': {}})
         self.assertIn('all off', changes3[0])
         # All off with nothing attached is a plain no-op.
         same, changes4 = pw.apply_powers(world(), [])
@@ -134,7 +134,7 @@ class PowersPack(unittest.TestCase):
         self.assertEqual(pw.current_powers(files),
                          {'attached': True, 'powers': [],
                           'detectable': False, 'injects': [], 'morph': None, 'scale': 1,
-                                 'events': [], 'eventFreq': 3})
+                                 'events': [], 'eventFreq': 3, 'allPlayers': {}})
 
 
 class OpItemBuilder(unittest.TestCase):
@@ -265,9 +265,9 @@ class OpItemBuilder(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_version_and_ui(self):
-        self.assertEqual(app.VERSION, '1.0.56')
-        self.assertIn('v1.0.56', HTML)
-        self.assertIn('1.0.56', (ROOT / 'desktop/WockcraftShell/'
+        self.assertEqual(app.VERSION, '1.0.57')
+        self.assertIn('v1.0.57', HTML)
+        self.assertIn('1.0.57', (ROOT / 'desktop/WockcraftShell/'
                                  'Program.cs').read_text(encoding='utf-8'))
         # Tabs stay exactly World / Player / Inventory / Import / Servers (1.0.56).
         for tab in ('world', 'player', 'inventory', 'import', 'servers'):

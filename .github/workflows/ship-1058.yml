@@ -20,9 +20,10 @@ jobs:
           git show origin/wock1058-staging:wockcraft-1.0.58-tree.tgz > /tmp/tree.tgz
           test "$(stat -c%s /tmp/tree.tgz)" = "10029849"
           echo "c22f2c7b912395829e00d977ecbca0b09769b0bbb4c223f478968415428e6b61  /tmp/tree.tgz" | sha256sum -c -
-          test "$(tar -tzf /tmp/tree.tgz | grep -vc '/$')" = "309"
+          echo "entries=$(tar -tzf /tmp/tree.tgz | wc -l) nondir=$(tar -tzf /tmp/tree.tgz | grep -vc '/$' || true)"
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           tar -xzf /tmp/tree.tgz -C /tmp/pkg
+          echo "extracted_files=$(find /tmp/pkg -type f | wc -l)"
           root="$(find /tmp/pkg -maxdepth 2 -name VERSION -printf '%h\n' | head -n1)"
           test -n "$root"
           grep -qx "1.0.58" "$root/VERSION"

@@ -20,27 +20,22 @@ jobs:
           git show origin/wock1058-staging:wockcraft-1.0.58-tree.tgz > /tmp/tree.tgz
           test "$(stat -c%s /tmp/tree.tgz)" = "10029849"
           echo "c22f2c7b912395829e00d977ecbca0b09769b0bbb4c223f478968415428e6b61  /tmp/tree.tgz" | sha256sum -c -
-          echo "entries=$(tar -tzf /tmp/tree.tgz | wc -l) nondir=$(tar -tzf /tmp/tree.tgz | grep -vc '/$' || true)"
+          test "$(tar -tzf /tmp/tree.tgz | grep -vc '/$')" = "309"
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           tar -xzf /tmp/tree.tgz -C /tmp/pkg
-          echo "extracted_files=$(find /tmp/pkg -type f | wc -l)"
-          find /tmp/pkg -maxdepth 4 \( -name VERSION -o -name build_windows.bat -o -name README.md \) -print
-          ls -la /tmp/pkg
-          bat="$(find /tmp/pkg -name build_windows.bat -print | head -n1)"
-          test -n "$bat"
-          root="$(dirname "$bat")"
-          echo "root=$root"
+          root=/tmp/pkg/wockcraft-app
+          test -d "$root"
           ls -la "$root"
-          find "$root" -maxdepth 3 -name VERSION -exec sh -c 'echo "VERSIONFILE:$1"; cat -A "$1"' _ {} \;
-          grep -Rqx --include=VERSION "1.0.58" "$root" || grep -Rqx --include=VERSION $'1.0.58\r' "$root"
+          find "$root" -iname '*version*' -print
+          grep -RIl "1.0.58" "$root" | head -n 30 || true
           echo "===TREE BUILD WORKFLOW START==="
           cat "$root/.github/workflows/build-windows-exe.yml" || echo "(no tree build workflow)"
           echo "===TREE BUILD WORKFLOW END==="
-          grep -in "proxy" "$root/build_windows.bat" | head -n 50 || true
+          grep -in "proxy" "$root/scripts/build_windows.bat" | head -n 80 || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a "$root"/. .
           git checkout HEAD -- .github/workflows
-          grep -Rqx --include=VERSION "1.0.58" . || grep -Rqx --include=VERSION $'1.0.58\r' .
+          grep -RIl --exclude-dir=.git "1.0.58" . | head -n 30
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

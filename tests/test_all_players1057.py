@@ -56,7 +56,8 @@ class LiveEffects(unittest.TestCase):
         plain = pw.build_script(['super_speed'])
         self.assertNotIn('all_players', plain.split('import')[0]
                          .replace('// wockcraft-all-players:\n', ''))
-        self.assertNotIn('playerSpawn', plain)
+        # 1.0.60: super_speed itself also applies on spawn.
+        self.assertNotIn('all_players give', plain)
 
     def test_validation_plain_refusals(self):
         for bad in ({'fly': 1}, {'speed': 0}, {'speed': 6},
@@ -144,8 +145,8 @@ class SavedPlayers(unittest.TestCase):
                   '/api/all-players-saved',
                   'achievement earning is disabled'):
             self.assertIn(x, HTML)
-        self.assertEqual(app.VERSION, '1.0.59')
-        self.assertIn('v1.0.59', HTML)
+        self.assertEqual(app.VERSION, '1.0.60')
+        self.assertIn('v1.0.60', HTML)
 
 
 @unittest.skipUnless(L.availability()['available'],

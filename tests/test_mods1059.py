@@ -1,4 +1,4 @@
-"""1.0.59: player/inventory/world mods not showing in game.
+"""1.0.60: player/inventory/world mods not showing in game.
 
 Shape copied from a real 26.71 Xbox ~local_player (audited, not the
 file itself): Inventory 36 placeholders with Slot, Armor 5 empty

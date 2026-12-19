@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.59'
+VERSION = '1.0.60'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1323,6 +1323,22 @@ def _expand_preset_package(options):
     return merged, ("Preset package: " + pkg["label"]
                     + (" [experimental]" if pkg.get("experimental") else ""))
 
+def _requested_speed(player_edits):
+    """1.0.60: speed the user actually asked for, from any speed
+    control in this edit (movement attribute, walk speed, preset
+    stats). None when no speed control was touched."""
+    vals = []
+    stats = player_edits.get('player_stats') or {}
+    attrs = stats.get('attributes') or {}
+    if attrs.get('movement_speed') is not None:
+        vals.append(float(attrs['movement_speed']))
+    if stats.get('max_stats'):
+        vals.append(0.2)
+    abilities = player_edits.get('abilities') or {}
+    if abilities.get('walkSpeed') is not None:
+        vals.append(float(abilities['walkSpeed']))
+    return max(vals) if vals else None
+
 def preview_edit(options):
     if not SESSION.get('level_data'):
         raise ToolError('Download a world first.')
@@ -1347,7 +1363,7 @@ def preview_edit(options):
         base, import_world = SESSION.get('files'), False
     if base and options.get("gamemode") in ("survival", "creative",
                                              "adventure"):
-        # 1.0.59: level.dat GameType alone does not change an existing
+        # 1.0.60: level.dat GameType alone does not change an existing
         # player's mode -- they load PlayerGameMode from LevelDB, so a
         # World-tab gamemode edit looked like it did nothing in game.
         # Write both; the level.dat half stays in options.
@@ -1383,6 +1399,20 @@ def preview_edit(options):
             result = None
         if result is not None:
             changes = changes + result['changes']
+            speed_req = _requested_speed(player_edits)
+            if speed_req is not None:
+                # 1.0.60: saved movement/walk speed is reset by the
+                # game on load; attach the live Speed effect in the
+                # same pending send (or remove it at normal speed).
+                try:
+                    speed_files, speed_changes = \
+                        powers1049.ensure_speed(result['files'],
+                                                speed_req)
+                except minecraft.MinecraftError as e:
+                    raise ToolError(str(e))
+                result = dict(result, files=speed_files,
+                              changed=True)
+                changes = changes + speed_changes
             if result['changed'] or chained:
                 # db/ delta (changed + new + deleted) only fits the files
                 # path; omission there is deletion, as proven.
@@ -2545,15 +2575,18 @@ def preview_powers(body):
     if injects is None:  # default: library entries toggled on
         injects = [{'name': i['name'], 'code': i['code']}
                    for i in inject_library()['injects'] if i['on']]
-    out = _files_preview('Powers', lambda base:
-                         powers1049.apply_powers(
-                             base, body.get('powers') or [],
-                             injects=injects,
-                             morph=body.get('morph') or None,
-                             scale=body.get('scale') or 1,
-                             events=body.get('events') or [],
-                             freq=body.get('eventFreq') or 3,
-                             all_players=body.get('allPlayers') or {}))
+    def make(base):
+        cur = powers1049.current_powers(base)
+        amp = cur.get('speedAmp')
+        return powers1049.apply_powers(
+            base, body.get('powers') or [], injects=injects,
+            morph=body.get('morph') or None,
+            scale=body.get('scale') or 1,
+            events=body.get('events') or [],
+            freq=body.get('eventFreq') or 3,
+            all_players=body.get('allPlayers') or {},
+            speed_amp=amp if amp is not None else 2)
+    out = _files_preview('Powers', make)
     out['powers'] = powers1049.current_powers(SESSION['pending_files'])
     return out
 
@@ -2572,10 +2605,16 @@ def preview_all_players_saved(body):
     if not edits:
         raise ToolError('Pick at least one saved-player stat first. '
                         'Nothing was changed.')
-    return _files_preview(
-        'All players (saved stats)',
-        lambda base: leveldb_player.apply_all_player_edits(
-            base, edits, backup_confirmed=True))
+    def make(base):
+        new_files, changes = leveldb_player.apply_all_player_edits(
+            base, edits, backup_confirmed=True)
+        speed_req = _requested_speed(edits)
+        if speed_req is not None:
+            new_files, speed_changes = powers1049.ensure_speed(
+                new_files, speed_req)
+            changes = changes + speed_changes
+        return new_files, changes
+    return _files_preview('All players (saved stats)', make)
 
 def preview_experiments(body):
     return _files_preview('Experiments', lambda base:

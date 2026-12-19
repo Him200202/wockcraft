@@ -315,14 +315,18 @@ safe("item_magnet", () => {
 '''
 
 _SUPER_SPEED = '''
-// Super speed: vanilla Speed III, refreshed before it expires.
+// Super speed: vanilla Speed effect, refreshed every second and on
+// spawn. Amplifier is set by Wockcraft (2 = Speed III by default;
+// the movement-speed control scales it, see ensure_speed).
 safe("super_speed", () => {
+  function give(player) {
+    safe("super_speed tick", () => {
+      player.addEffect("speed", 60, { amplifier: __AMP__, showParticles: false });
+    });
+  }
+  world.afterEvents.playerSpawn.subscribe((event) => give(event.player));
   system.runInterval(() => {
-    for (const player of world.getAllPlayers()) {
-      safe("super_speed tick", () => {
-        player.addEffect("speed", 60, { amplifier: 2, showParticles: false });
-      });
-    }
+    for (const player of world.getAllPlayers()) give(player);
   }, 20);
 });
 '''
@@ -582,7 +586,7 @@ safe("all_players", () => {
 
 
 def build_script(enabled, injects=None, morph=None, scale=1,
-                 events=None, freq=3, all_players=None):
+                 events=None, freq=3, all_players=None, speed_amp=2):
     """scripts/main.js: markers first, powers, crazy pack, injects
     loaded by dynamic import so one bad inject cannot kill Powers."""
     enabled = _check_enabled(enabled)
@@ -597,11 +601,15 @@ def build_script(enabled, injects=None, morph=None, scale=1,
              '// wockcraft-morph:' + (morph or ''),
              '// wockcraft-scale:' + str(scale),
              '// wockcraft-events:' + ','.join(events) + ':' + str(freq),
+             '// wockcraft-speed-amp:' + str(int(speed_amp)),
              _PREAMBLE]
     if 'vein_miner' in enabled or 'tree_feller' in enabled:
         parts.append(_BREAK_HELPER)
     for power in enabled:
-        parts.append(_SECTIONS[power])
+        section = _SECTIONS[power]
+        if power == 'super_speed':
+            section = section.replace('__AMP__', str(int(speed_amp)))
+        parts.append(section)
     if all_players:
         parts.append(_ALL_PLAYERS_JS.replace('__EFFECTS__', json.dumps(
             [[fx, level - 1] for fx, level in all_players.items()])))
@@ -622,7 +630,7 @@ def build_script(enabled, injects=None, morph=None, scale=1,
 
 
 def build_powers_pack(enabled, injects=None, morph=None, scale=1,
-                      events=None, freq=3, all_players=None):
+                      events=None, freq=3, all_players=None, speed_amp=2):
     """The pack dict moblab.attach_packs takes, stable UUIDs."""
     enabled = _check_enabled(enabled)
     all_players = _check_all_players(all_players)
@@ -662,7 +670,7 @@ def build_powers_pack(enabled, injects=None, morph=None, scale=1,
                 {'manifest.json': json.dumps(manifest, indent=2).encode(),
                  'scripts/main.js': build_script(
                      enabled, injects, morph, scale, events, freq,
-                     all_players).encode()},
+                     all_players, speed_amp).encode()},
                 **{'scripts/inject_%d.js' % i: inj['code'].encode()
                    for i, inj in enumerate(injects)})}
 
@@ -685,7 +693,7 @@ def current_powers(files):
     if not bound:
         return {'attached': False, 'powers': [], 'detectable': True,
                 'injects': [], 'morph': None, 'scale': 1,
-                'events': [], 'eventFreq': 3, 'allPlayers': {}}
+                'events': [], 'eventFreq': 3, 'allPlayers': {}, 'speedAmp': None}
     for pack in moblab._visible_packs(files):
         if pack['uuid'] != HEADER_UUID:
             continue
@@ -710,17 +718,21 @@ def current_powers(files):
                     'morph': marker('morph') or None,
                     'scale': float(marker('scale') or 1),
                     'events': [x for x in ev_list.split(',') if x in EVENTS],
-                    'eventFreq': int(ev_freq or 3), 'allPlayers': ap}
+                    'eventFreq': int(ev_freq or 3), 'allPlayers': ap,
+                    'speedAmp': (int(marker('speed-amp'))
+                                 if marker('speed-amp').isdigit()
+                                 else None)}
         return {'attached': True, 'powers': [], 'detectable': False,
                     'injects': [], 'morph': None, 'scale': 1,
-                    'events': [], 'eventFreq': 3, 'allPlayers': {}}
+                    'events': [], 'eventFreq': 3, 'allPlayers': {}, 'speedAmp': None}
     return {'attached': True, 'powers': [], 'detectable': False,
                     'injects': [], 'morph': None, 'scale': 1,
-                    'events': [], 'eventFreq': 3, 'allPlayers': {}}
+                    'events': [], 'eventFreq': 3, 'allPlayers': {}, 'speedAmp': None}
 
 
 def apply_powers(files, enabled, injects=None, morph=None,
-                 scale=1, events=None, freq=3, all_players=None):
+                 scale=1, events=None, freq=3, all_players=None,
+                 speed_amp=2):
     """(new_files, changes): attach/replace the powers pack with
     exactly the enabled powers, or detach it when all are off.
     Chaining onto a pending send is the coordinator's job, exactly
@@ -739,7 +751,7 @@ def apply_powers(files, enabled, injects=None, morph=None,
         return new, ['Powers: all off -- Wockcraft Powers pack removed '
                      'from this world.'] + changes
     pack = build_powers_pack(enabled, injects, morph, scale,
-                             events, freq, all_players)
+                             events, freq, all_players, speed_amp)
     new, changes = moblab.attach_packs(files, [pack], creator_notes=False)
     changes.append('Powers on: %s. One Wockcraft Powers pack; applying '
                    'again replaces it, turning all off removes it. '
@@ -783,6 +795,101 @@ def apply_powers(files, enabled, injects=None, morph=None,
     changes.append('Unproven on Xbox until you open the world there and '
                    'the powers work. Nothing is sent until Send to Xbox.')
     return new, changes
+
+def speed_amplifier_for(movement):
+    """Movement-speed value -> Speed effect amplifier.
+
+    Vanilla Speed adds +20% per level, so matching a requested
+    multiple of the 0.1 normal speed needs level
+    round((movement/0.1 - 1) / 0.2): 0.2 -> Speed V (2x),
+    0.35 -> Speed XII (3.4x), 0.6 -> Speed XXV (6x). Capped at
+    amplifier 49 (Speed L, 11x) so an extreme typed value stays
+    fast instead of unplayable. None at/below normal speed.
+    """
+    try:
+        v = float(movement)
+    except (TypeError, ValueError):
+        return None
+    if v <= 0.1:
+        return None
+    level = round((v / 0.1 - 1) / 0.2)
+    return max(0, min(49, level - 1))
+
+
+def _recover_injects(files):
+    """Inject scripts already in the attached pack, so rebuilding it
+    for speed never drops them."""
+    for pack in moblab._visible_packs(files):
+        if pack['uuid'] != HEADER_UUID:
+            continue
+        out = []
+        pfiles = pack.get('files') or {}
+        script = (pfiles.get('scripts/main.js') or b'').decode(
+            'utf-8', 'replace')
+        m = re.search(r'// wockcraft-injects:(.*)', script)
+        names = [x for x in (m.group(1).strip().split(',')
+                             if m else []) if x]
+        for i, name in enumerate(names):
+            code = pfiles.get('scripts/inject_%d.js' % i)
+            if code is not None:
+                out.append({'name': name, 'code': code.decode(
+                    'utf-8', 'replace'), 'how': 'already in pack'})
+        return out
+    return []
+
+
+def ensure_speed(files, movement):
+    """1.0.60: the movement-speed control, wired to what works.
+
+    Bedrock resets abilities walkSpeed/flySpeed to 0.1/0.05 on load
+    (minecraft.wiki: "always 0.1" / "always 0.05") and derives the
+    player's movement from them, so saved movement/walk fields sent
+    fine and still moved slow in game (Professor, 26.71, 1.0.59).
+    The live route is the Speed effect re-applied every second.
+    movement > 0.1 attaches/replaces the one Powers pack with
+    super_speed at the scaled amplifier, preserving every other
+    power/effect/inject already on the world. movement <= 0.1
+    removes only a speed this route added (marker present); a
+    manually toggled Super speed is left alone.
+    Returns (new_files, changes).
+    """
+    cur = current_powers(files)
+    if cur['attached'] and not cur['detectable']:
+        raise MinecraftError(
+            'A Wockcraft Powers pack is attached but its contents '
+            'are not in this download, so speed cannot be added '
+            'without risking the powers already on it. Nothing '
+            'was changed.')
+    amp = speed_amplifier_for(movement)
+    if amp is None:
+        if cur.get('speedAmp') is None or \
+                'super_speed' not in cur['powers']:
+            return dict(files), []
+        enabled = [p for p in cur['powers'] if p != 'super_speed']
+        new, changes = apply_powers(
+            files, enabled, injects=_recover_injects(files),
+            morph=cur['morph'], scale=cur['scale'],
+            events=cur['events'], freq=cur['eventFreq'],
+            all_players=cur['allPlayers'])
+        return new, ['Movement speed back to normal: the Speed '
+                     'effect pack speed was removed.'] + changes
+    enabled = list(cur['powers'])
+    if 'super_speed' not in enabled:
+        enabled.append('super_speed')
+    new, changes = apply_powers(
+        files, enabled, injects=_recover_injects(files),
+        morph=cur['morph'], scale=cur['scale'],
+        events=cur['events'], freq=cur['eventFreq'],
+        all_players=cur['allPlayers'], speed_amp=amp)
+    return new, [
+        'Movement speed %g: the game resets saved walk/movement '
+        'speed on load, so Wockcraft attached the Speed effect '
+        '(Speed level %d, about %gx normal, refreshed every '
+        'second) in the Wockcraft Powers pack. Set movement speed '
+        'back to 0.1 and Send to remove it. A behavior pack '
+        'disables achievement earning on this world.'
+        % (float(movement), amp + 1, 1 + 0.2 * (amp + 1))] + changes
+
 
 # ------------------------------------------------- 1.0.54 crazy pack
 # Script Injects + Morph + Giant/Tiny + World Events, same pack.

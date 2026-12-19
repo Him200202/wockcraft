@@ -84,8 +84,8 @@ class Flow(unittest.TestCase):
 
 class Version(unittest.TestCase):
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.59'); self.assertIn('v1.0.59',HTML)
+  self.assertEqual(app.VERSION,'1.0.60'); self.assertIn('v1.0.60',HTML)
   self.assertIn('## 1.0.40 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
   for p in ('desktop/WockcraftShell/Program.cs','desktop/WockcraftShell/WockcraftShell.csproj','.github/workflows/build-windows-exe.yml'):
-   self.assertIn('1.0.59',(ROOT/p).read_text(encoding='utf-8'))
+   self.assertIn('1.0.60',(ROOT/p).read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

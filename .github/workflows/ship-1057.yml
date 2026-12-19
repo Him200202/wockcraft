@@ -20,10 +20,21 @@ jobs:
           echo "7d2cc0b69a0e31fc6ba0f1b35104928cf2824ca55c7047160f63f67be34ac391  /tmp/staging/wockcraft-1.0.57-tree.tgz" | sha256sum -c -
           count=$(tar tzf /tmp/staging/wockcraft-1.0.57-tree.tgz | grep -vc '/$' || true)
           echo "package files: $count"
+          test "$count" = "306"
+          tar tzf /tmp/staging/wockcraft-1.0.57-tree.tgz | head -20
           mkdir -p /tmp/pkg && tar xzf /tmp/staging/wockcraft-1.0.57-tree.tgz -C /tmp/pkg
-          grep -RIn '1\.0\.57' /tmp/pkg/desktop /tmp/pkg/engine /tmp/pkg/README.md | head -20
+          ls -la /tmp/pkg
+          root=/tmp/pkg
+          if [ ! -d "$root/desktop" ]; then
+            inner=$(find /tmp/pkg -mindepth 2 -maxdepth 3 -type d -name desktop | head -1)
+            test -n "$inner"
+            root=$(dirname "$inner")
+          fi
+          echo "package root: $root"
+          ls -la "$root"
+          grep -RIn '1\.0\.57' "$root/desktop" "$root/engine" "$root/README.md" | head -20
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a /tmp/pkg/. .
+          cp -a "$root/." .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

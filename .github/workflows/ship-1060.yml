@@ -21,10 +21,12 @@ jobs:
           tar -xzf /tmp/tree.tgz -C /tmp/tree --strip-components=1
           grep -E "VERSION[[:space:]]*=[[:space:]]*['\"]1\.0\.60['\"]" /tmp/tree/engine/app.py
           find /tmp/tree -type f | wc -l
-          cp .github/workflows/build-windows-exe.yml /tmp/build-windows-exe.yml.bak || true
+          cp -a .github/workflows /tmp/workflows.bak
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a /tmp/tree/. .
-          if [ ! -f .github/workflows/build-windows-exe.yml ] && [ -f /tmp/build-windows-exe.yml.bak ]; then mkdir -p .github/workflows && cp /tmp/build-windows-exe.yml.bak .github/workflows/build-windows-exe.yml; fi
+          rm -rf .github/workflows
+          mkdir -p .github
+          cp -a /tmp/workflows.bak .github/workflows
           grep -E "VERSION[[:space:]]*=[[:space:]]*['\"]1\.0\.60['\"]" engine/app.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

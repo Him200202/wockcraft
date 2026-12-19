@@ -40,4 +40,17 @@ if errorlevel 1 (
   echo build.json could not be written
   exit /b 1
 )
-dir "%DIST%\Wockcraft.exe" "%DIST%\WockcraftEngine.exe" "%DIST%\build.json"
+rem 1.0.58: the Servers proxy + licences must still be in _internal
+rem after the shell publish (1.0.56/1.0.57 shipped without them).
+for %%F in (nethernet-proxy.exe NETHERNETPROXY-LICENSE.txt NETHERNETPROXY-THIRD-PARTY.md) do (
+  if not exist "%DIST%\_internal\%%~F" (
+    echo PACKAGE FAILED: _internal\%%~F missing after shell publish -- refusing to package without the Servers proxy.
+    exit /b 1
+  )
+)
+"%DIST%\_internal\nethernet-proxy.exe" -version
+if errorlevel 1 (
+  echo PACKAGE FAILED: _internal\nethernet-proxy.exe -version failed
+  exit /b 1
+)
+dir "%DIST%\Wockcraft.exe" "%DIST%\WockcraftEngine.exe" "%DIST%\build.json" "%DIST%\_internal\nethernet-proxy.exe"

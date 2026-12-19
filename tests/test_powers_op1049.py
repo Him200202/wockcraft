@@ -265,9 +265,9 @@ class OpItemBuilder(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_version_and_ui(self):
-        self.assertEqual(app.VERSION, '1.0.57')
-        self.assertIn('v1.0.57', HTML)
-        self.assertIn('1.0.57', (ROOT / 'desktop/WockcraftShell/'
+        self.assertEqual(app.VERSION, '1.0.58')
+        self.assertIn('v1.0.58', HTML)
+        self.assertIn('1.0.58', (ROOT / 'desktop/WockcraftShell/'
                                  'Program.cs').read_text(encoding='utf-8'))
         # Tabs stay exactly World / Player / Inventory / Import / Servers (1.0.56).
         for tab in ('world', 'player', 'inventory', 'import', 'servers'):

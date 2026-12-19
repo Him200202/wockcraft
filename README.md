@@ -1,11 +1,6 @@
 # Wockcraft
 
-Xbox-only Minecraft Bedrock cloud world editor. Pitch black, Minecraft
-accents, static banner. Subtitle: Minecraft Xbox World Modification.
-
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage),
-GNU GPL v3.0 — see LICENSE, NOTICE, CREDITS.md. Not affiliated with
-Mojang or Microsoft. Not an official Minecraft product.
+The only known Xbox cloud save editor for Minecraft. Safe, open source, no malware — nothing installs on your Xbox. GNU GPL v3.0 — see LICENSE, NOTICE, CREDITS.md. Not affiliated with Mojang or Microsoft. Not an official Minecraft product.
 
 ## What it does
 - Sign in through the Windows Xbox app (broker), list Minecraft cloud

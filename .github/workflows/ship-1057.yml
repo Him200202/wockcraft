@@ -23,10 +23,10 @@ jobs:
           test "$count" = "306"
           mkdir -p /tmp/pkg && tar xzf /tmp/staging/wockcraft-1.0.57-tree.tgz -C /tmp/pkg
           root=/tmp/pkg/wockcraft-app
-          ls -la "$root"
           grep -RIn '1\.0\.57' "$root/desktop" "$root/engine" "$root/README.md" > /tmp/ver.txt; head -20 /tmp/ver.txt
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a "$root/." .
+          git checkout HEAD -- .github/workflows
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

@@ -18,7 +18,7 @@
 #      background (random port + one-time token, 127.0.0.1 only); see
 #      desktop/WockcraftShell/README.md. The older engine-only folder is
 #      still uploaded too, as "Wockcraft-windows-x64" (it opens in a browser).
-#   5. Release: tag v1.0.57 (matching engine/app.py VERSION). The workflow
+#   5. Release: tag v1.0.58 (matching engine/app.py VERSION). The workflow
 #      also makes build_out/release/Wockcraft-1.0.42-windows-x64-app.zip
 #      (top folder Wockcraft/: shell + engine + _internal + build.json with
 #      wockcraft:true) and SHA256SUMS.txt, and attaches them to the GitHub
@@ -92,6 +92,33 @@ jobs:
           WOCKCRAFT_LEVELDB_MCPE: ${{ github.workspace }}\build_out\leveldb\leveldb_mcpe.dll
         run: python -m unittest tests.test_leveldb1042 tests.test_players1045 -v
 
+      # 1.0.56: Servers tab LAN proxy -- FlowLabsWorks/NetherNetProxy
+      # (MIT), pinned to v0.2.1 (upstream-tested on Xbox 26.70), built
+      # here from that exact tag. It advertises Bedrock servers as LAN
+      # worlds so Xbox can join them; not reimplemented in Wockcraft.
+      - name: Check out NetherNetProxy v0.2.1 (Servers tab proxy)
+        uses: actions/checkout@v4
+        with:
+          repository: FlowLabsWorks/NetherNetProxy
+          ref: v0.2.1
+          path: proxy-src
+
+      - name: Set up Go 1.25 (NetherNetProxy)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+
+      - name: Build nethernet-proxy.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build_out/proxy | Out-Null
+          Push-Location proxy-src
+          go build -trimpath -ldflags "-s -w" -o ../build_out/proxy/nethernet-proxy.exe ./cmd/nethernet-proxy
+          Pop-Location
+          & build_out/proxy/nethernet-proxy.exe -version
+          if ($LASTEXITCODE -ne 0) { throw "nethernet-proxy.exe -version failed" }
+          Write-Host "nethernet-proxy.exe $((Get-Item build_out/proxy/nethernet-proxy.exe).Length) bytes"
+
       - name: Build Wockcraft.exe (PyInstaller, onedir)
         run: scripts\build_windows.bat
 
@@ -101,7 +128,9 @@ jobs:
         shell: pwsh
         run: |
           $i = "build_out/dist/Wockcraft/_internal"
-          foreach ($f in @("leveldb_mcpe.dll","LEVELDB-MCPE-LICENSE.txt","ZLIB-LICENSE.txt","SEEDS.md","ui/index.html","ui/art/wockcraft-banner.jpg","ui/art/icon.png","engine/xbox_cloud/windows/native_storage_broker.ps1","NOTICE","LICENSE")) {
+          Copy-Item proxy-src/LICENSE "$i/NETHERNETPROXY-LICENSE.txt" -Force
+          Copy-Item proxy-src/THIRD_PARTY_NOTICES.md "$i/NETHERNETPROXY-THIRD-PARTY.md" -Force
+          foreach ($f in @("nethernet-proxy.exe","NETHERNETPROXY-LICENSE.txt","NETHERNETPROXY-THIRD-PARTY.md","leveldb_mcpe.dll","LEVELDB-MCPE-LICENSE.txt","ZLIB-LICENSE.txt","SEEDS.md","ui/index.html","ui/art/manifest.json")) {
             if (-not (Test-Path "$i/$f")) { throw "Bundled data missing: _internal/$f" }
           }
           $maps = if (Test-Path "$i/ui/art/maps") { (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count } else { 0 }
@@ -131,7 +160,7 @@ jobs:
         run: scripts\package_windows_app.bat
 
       - name: Show what was built
-        run: Get-ChildItem -Recurse build_out\dist\Wockcraft, build_out\dist\Wockcraft-engine | Select-Object FullName, Length | Format-Table -AutoSize
+        run: Get-ChildItem -Recurse build_out\dist\Wockcraft, build_out\dist\Wockcraft-engine | Select-Object FullName, Length
 
       - name: Upload Wockcraft.exe folder (engine only, opens in a browser)
         uses: actions/upload-artifact@v4
@@ -161,6 +190,30 @@ jobs:
           Set-Content -NoNewline -Path build_out/release/SHA256SUMS.txt -Value "$hash  $zip`n"
           Get-ChildItem build_out/release
           "WOCKCRAFT_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      # 1.0.58: verify the FINAL zip, not just _internal. 1.0.56/1.0.57
+      # shipped without nethernet-proxy.exe because this workflow file
+      # on GitHub never received the proxy steps (tree-swap shipping
+      # does not update .github/workflows) and the old verify list did
+      # not check for it. build_windows.bat now builds the proxy itself
+      # and fails without it; this step is the last gate on the actual
+      # release zip contents.
+      - name: Verify release zip contains Servers proxy
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zipPath = Get-ChildItem build_out/release/*.zip | Select-Object -First 1
+          if (-not $zipPath) { throw "no release zip found" }
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath.FullName)
+          try {
+            $names = @{}
+            foreach ($e in $zip.Entries) { $names[$e.FullName.Replace('\','/')] = $e.Length }
+          } finally { $zip.Dispose() }
+          foreach ($f in @("Wockcraft/_internal/nethernet-proxy.exe","Wockcraft/_internal/NETHERNETPROXY-LICENSE.txt","Wockcraft/_internal/NETHERNETPROXY-THIRD-PARTY.md")) {
+            if (-not $names.ContainsKey($f)) { throw "release zip missing $f" }
+            Write-Host "zip contains $f ($($names[$f]) bytes)"
+          }
+          if ($names["Wockcraft/_internal/nethernet-proxy.exe"] -lt 1000000) { throw "nethernet-proxy.exe in zip too small" }
 
       # Optional in-runner signing. The private key comes only from the
       # WOCKCRAFT_UPDATE_PRIVATE_KEY secret, is written outside the repo,
@@ -201,6 +254,6 @@ jobs:
           $assets = Get-ChildItem build_out/release | ForEach-Object { $_.FullName }
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Wockcraft $env:WOCKCRAFT_VERSION" --notes "Wockcraft $env:WOCKCRAFT_VERSION (based on Save Garage $env:WOCKCRAFT_VERSION by NotHGM). Download Wockcraft-$env:WOCKCRAFT_VERSION-windows-x64-app.zip, unzip, run Wockcraft.exe. Installed builds update from here automatically once SHA256SUMS.txt.sig is attached."
+            gh release create $tag --title "Wockcraft $env:WOCKCRAFT_VERSION" --notes "Wockcraft $env:WOCKCRAFT_VERSION — download the zip, unzip, run Wockcraft.exe."
           }
           gh release upload $tag $assets --clobber

@@ -210,7 +210,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(len(result['containers'][0]['atoms']), 60)
             cloud_backup.verify(out)
         src = (ROOT / 'engine/app.py').read_text(encoding='utf-8')
-        self.assertIn("'Backing up world… %d of %d files'", src)
+        self.assertIn("'Downloading world… %d of %d files'", src)
 
     def test_timeout_plain_error_names_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -223,12 +223,12 @@ class BackupTests(unittest.TestCase):
         self.assertIn('nothing was uploaded', plain)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.50'); self.assertIn('v1.0.50', HTML)
+        self.assertEqual(app.VERSION, '1.0.51'); self.assertIn('v1.0.51', HTML)
         self.assertIn('## 1.0.38 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.50', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.51', (ROOT / p).read_text(encoding='utf-8'))
 
 if __name__ == '__main__':
     unittest.main()

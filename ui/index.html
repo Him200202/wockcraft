@@ -5870,7 +5870,7 @@ body{background:#000}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.50. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.50</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.51. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.51</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5889,18 +5889,18 @@ body{background:#000}
 <p>Close Minecraft on Xbox and wait for cloud synchronisation before downloading or sending worlds.</p></section>
 <div class="panel"><h2>Before you start</h2><ul>
 <li>Wockcraft uses the Xbox app’s own sign-in on this PC to read and replace Minecraft’s cloud worlds. Microsoft doesn’t offer this to other apps, so it may stop working at any time.</li>
-<li>Sending replaces your Minecraft cloud world. Wockcraft backs it up first, and Restore backup puts it back.</li></ul>
+<li>Sending replaces your Minecraft cloud world. No automatic backup is made — Save timestamped backup first if you want one.</li></ul>
 <div class="row"><button class="btn" id="openXboxApp2" type="button">Open Xbox app</button><button class="btn primary" id="continueBtn" type="button">Continue</button></div></div></div>
 <section class="title-card st3-head" id="signinCard" hidden><h1>Sign in to Xbox</h1><p id="status">Open the Xbox app to choose or change your account, then check the account here.</p><div class="row"><button class="btn" id="openXboxApp" type="button">Open Xbox app</button><button class="btn primary" id="signIn" type="button">Check Xbox account</button></div><p class="err" id="error" role="status"></p></section>
 <div class="panel" id="gamesCard" hidden><div class="section-head"><h2>Choose your game</h2><p>All cloud-storage titles on this account. Choose Minecraft to load its worlds.</p></div><div id="games"></div></div>
 <div class="panel" id="downloadCard" hidden>
-<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. Downloading from Xbox cloud makes a timestamped backup first, every time.</p></div>
+<div class="section-head"><h2>Worlds</h2><p>Pick any world to edit — Survival, Creative, Adventure or Hardcore. No automatic backups: downloading just downloads. Save timestamped backup makes one on demand.</p></div>
 <div id="worlds"></div>
 <div class="group"><div class="section-head"><h2>level.dat diagnostic</h2><p>If a world's level.dat will not parse, save the raw file and send it to us — it is also saved next to wockcraft.log on this PC.</p></div>
 <div class="row"><a class="btn" href="/api/level-diagnostic" download="level.dat-diagnostic.bin">Save diagnostic copy of level.dat</a></div></div><div class="group"><div class="section-head"><h2>SETTINGS diagnostic (skins?)</h2><p>Read-only check of the cloud SETTINGS container: names, sizes, types and skin-related key names only, values redacted. No lock, nothing written. Skins are not claimed — this decides what SETTINGS holds.</p></div>
 <div class="row"><button class="btn" id="settingsDiagnostic" type="button">Download SETTINGS diagnostic</button><button class="btn" id="copySettingsDiagnostic" type="button">Copy report</button></div>
 <div class="fields"><div class="field"><span class="name">Report</span><div class="inputs"><textarea id="settingsReport" rows="8" readonly></textarea></div></div></div></div></div>
-<div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>The original download is kept intact, with a timestamped backup.</p></div>
+<div class="panel" id="opsCard" hidden><div class="section-head"><h2>Operations</h2><p>Save a timestamped backup on demand, or export the world.</p></div>
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
@@ -5913,7 +5913,8 @@ body{background:#000}
 <section class="tab-panel" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
 <div class="section-head"><h2>World</h2><p>Every field shows this world’s actual current value. Change what you want; unchanged fields are not rewritten.</p></div>
 <div class="gamemode-group"><div class="section-head"><h2>Game mode</h2><p id="currentMode">Download a world to see its current mode. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.</p></div>
-<div class="fields"><div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/grass_block.png">Game mode (GameType)</span><div class="inputs"><select id="gamemode"><option value="survival">Survival</option><option value="creative">Creative</option><option value="adventure">Adventure</option></select><span class="detail">Creative / cheats can disable achievements on this world.</span></div></div></div></div>
+<div class="fields"><div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/grass_block.png">Game mode (GameType)</span><div class="inputs"><select id="gamemode"><option value="survival">Survival</option><option value="creative">Creative</option><option value="adventure">Adventure</option></select><span class="detail">Creative / cheats can disable achievements on this world.</span></div></div>
+<div class="field"><span class="name"><img class="field-ico" loading="lazy" alt="" src="/art/items/command_block.png">Force Cheats</span><div class="inputs"><label class="toggle"><input type="checkbox" id="force_cheats"><span class="track"></span><span class="vh">Force Cheats</span></label><span class="detail">For imported maps that won't let you switch survival to creative: turns cheats/commands on, gives you operator permissions, and clears forced-gamemode / hardcore / locked-template locks. Gamemode itself is left alone — switch in-game (settings or /gamemode creative) after sending. Cheats on disables achievement earning on this world.</span></div></div></div></div>
 <div class="group"><div class="section-head"><h2>Preset packages</h2><p>One click applies a combo of existing options. Send to Xbox recompiles your edits automatically.</p></div>
 <div class="fields"><div class="field"><span class="name">Preset package</span><div class="inputs"><select id="preset_package"><option value="">None</option><option value="survival_starter">Survival Starter</option><option value="maxed_survival">Maxed Survival [experimental]</option><option value="creative_builder">Creative Builder</option><option value="horror_night">Horror Night</option><option value="peaceful_farm">Peaceful Farm</option></select></div></div>
 <div class="field"><span class="name">World seed</span><div class="inputs"><span id="seedDisplay">Download a world to see its seed</span><button class="btn" id="copySeed" type="button">Copy seed</button><a class="btn" id="seedMapLink" href="https://www.chunkbase.com/apps/seed-map" target="_blank" rel="noopener">Seed map viewer (Chunkbase)</a></div></div></div>
@@ -5987,7 +5988,7 @@ body{background:#000}
 </section>
 
 <section class="tab-panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
-<div class="section-head"><h2>Player</h2><p>Real players saved in this world. Pick one — Player, Inventory and Ender chest edit that player. Experimental; a backup is kept.</p></div>
+<div class="section-head"><h2>Player</h2><p>Real players saved in this world. Pick one — Player, Inventory and Ender chest edit that player. Experimental; no automatic backup.</p></div>
 <div class="queue-row"><span class="nm">Player</span><select id="playerPick"><option value="">Download a world first</option></select></div>
 <div class="section-head"><h2>Teleport</h2><p>Overworld is world spawn. Nether and End terrain is not checked — Nether can land inside netherrack or over lava, and a never-visited End may have no platform yet.</p></div>
 <div class="row"><button class="btn" type="button" data-teleport="overworld" aria-pressed="false">Teleport to Overworld spawn</button><button class="btn" type="button" data-teleport="nether" aria-pressed="false">Teleport to Nether</button><button class="btn" type="button" data-teleport="end" aria-pressed="false">Teleport to End</button></div>
@@ -6040,8 +6041,8 @@ body{background:#000}
 </div></section>
 
 <section class="tab-panel" id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
-<div class="section-head"><h2>Inventory [experimental]</h2><p>Kit shortcuts, or build your own preset slot by slot. Backup first; nothing sends until Send to Xbox.</p></div>
-<div class="section-head"><h2>Full survival presets</h2><p>One tap fills all 36 slots + armor + offhand, replacing what is there. Backup first.</p></div><div class="row"><button class="btn" type="button" data-full-preset="full_starter">Starter</button><button class="btn" type="button" data-full-preset="full_iron">Iron</button><button class="btn" type="button" data-full-preset="full_diamond">Diamond</button><button class="btn" type="button" data-full-preset="full_netherite_max">Netherite max</button></div><p class="callout" id="inventoryStatus">Download a world to read its real inventory.</p>
+<div class="section-head"><h2>Inventory [experimental]</h2><p>Kit shortcuts, or build your own preset slot by slot. Nothing sends until Send to Xbox; no automatic backup.</p></div>
+<div class="section-head"><h2>Full survival presets</h2><p>One tap fills all 36 slots + armor + offhand, replacing what is there. No automatic backup.</p></div><div class="row"><button class="btn" type="button" data-full-preset="full_starter">Starter</button><button class="btn" type="button" data-full-preset="full_iron">Iron</button><button class="btn" type="button" data-full-preset="full_diamond">Diamond</button><button class="btn" type="button" data-full-preset="full_netherite_max">Netherite max</button></div><p class="callout" id="inventoryStatus">Download a world to read its real inventory.</p>
 <div class="section-head"><h2>Custom preset</h2><p>Tap a slot, search, pick. Filled slots replace what is there when you send; empty slots are untouched.</p></div>
 <div class="slot-grid gear" id="customGear"></div>
 <div class="slot-grid" id="customGrid"></div>
@@ -6108,16 +6109,15 @@ body{background:#000}
 <div class="panel" id="updateDialog" role="dialog" aria-label="Updates" hidden><div class="section-head"><h2>Updates</h2><p id="updateInfo"></p></div>
 <div class="row"><button class="btn primary" id="installUpdate">Update now</button><button class="btn" id="rollback">Go back to previous version</button><button class="btn quiet" id="closeUpdate" type="button">Close</button></div></div>
 <div id="sendCard" hidden><section class="title-card st3-head"><h1>Send back to Xbox</h1>
-<p>Wockcraft checks that the cloud world hasn’t changed since your download, keeps a backup, replaces only the world you edited, then reads it back to check it.</p></section>
+<p>Wockcraft checks that the cloud world hasn’t changed since your download, replaces only the world you edited, then reads it back to check it.</p></section>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="panel"><p class="sgxb-status" id="sendStatus" role="status">Nothing sent yet.</p>
 <div class="row send-actions"><button class="btn primary" id="send" type="button">Send to Xbox</button></div>
 <p class="ok" id="done"></p><details id="packDetails" hidden><summary>Details</summary><p class="detail" id="packDetailText"></p><pre id="packDiagnostic"></pre></details>
 <div class="group" id="backupsGroup">
-<div class="section-head"><h2>Backups</h2><p>Need to go back after uploading? Restore a dated backup from here.</p><p id="backupNote"></p></div>
+<div class="section-head"><h2>Backups</h2><p>No automatic backups. Save timestamped backup makes one on demand; backups already on disk still restore.</p><p id="backupNote"></p></div>
 <div class="row"><button class="btn" id="snapshot">Snapshot downloaded world</button><button class="btn" id="listBackups">List dated backups</button></div>
-<div class="fields"><div class="field"><span class="name">Scheduled backup</span><div class="inputs"><select id="backupSchedule"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every 60 minutes</option></select><span class="detail" id="scheduleNote">Snapshots the downloaded world on a timer — only while Wockcraft is open.</span></div></div></div>
-<div id="backupList"></div>
+<div class="fields"><div id="backupList"></div>
 
 </div></div></div>
 
@@ -6126,7 +6126,7 @@ body{background:#000}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.50</span></span>
+      <span class="foot-actions"><span id="version">v1.0.51</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6135,7 +6135,7 @@ body{background:#000}
 <script>
 const $=id=>document.getElementById(id);
 const UPLOAD_WARNING='Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.';
-const CONFIRM_EXTRA='This is experimental. It replaces your Minecraft cloud world; Wockcraft backs it up first, and Restore backup puts it back.';
+const CONFIRM_EXTRA='This replaces your Minecraft cloud world. No automatic backup is made, so this cannot be undone by Wockcraft.';
 /* ================================================================ 1.0.14: loading feedback -- no async action silently does
    nothing. Every action shows the global busy bar (blue spinner +
    status text + progress bar, polled from /api/progress), disables
@@ -6178,7 +6178,7 @@ async function runTask(label,fn,statusEl){busyStart(label);
   if(statusEl)statusEl.textContent='Failed: '+msg;
   return null}
  finally{busyEnd()}}
-async function confirmSend(path,btn,statusEl){const extra=(pendingSendLabel||'').startsWith('Restore deleted world as new world')?'This is experimental. It creates the deleted world again as a new cloud world and replaces nothing; the full backup stays on this PC.':CONFIRM_EXTRA;
+async function confirmSend(path,btn,statusEl){const extra=(pendingSendLabel||'').startsWith('Restore deleted world as new world')?'This is experimental. It creates the deleted world again as a new cloud world and replaces nothing; that backup stays on this PC.':CONFIRM_EXTRA;
  if(!window.confirm(UPLOAD_WARNING+'\n\n'+extra))return null;
  return runBusy(btn,'Sending to Xbox…',()=>api(path,{confirmed:true,options:(typeof worldLoaded!=='undefined'&&worldLoaded)?collectEditOptions():undefined}),statusEl)}
 async function api(path,body){let r;
@@ -6204,7 +6204,7 @@ function showState(s){if(!s)return;pendingSendLabel=s.pendingSend||null;pendingK
     in the data. The step the server reports is adopted by the wrapper
     below, so a reload resumes on the same tab. */
  if(s.selected){const sel=s.selected,mode=sel.gameMode||'Mode unknown';
-  $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+' · backup: '+s.backup+((sel.packReport&&sel.packReport.text)?' · '+sel.packReport.text:'');
+  $('summary').textContent=mode+' · Cheats: '+(sel.cheatsEnabled?'on':'off')+(fmtSize(sel.sizeBytes)?' · '+fmtSize(sel.sizeBytes):'')+((sel.packReport&&sel.packReport.text)?' · '+sel.packReport.text:'');
   $('currentMode').textContent='Current mode: '+mode+(sel.difficultyLabel?' · '+sel.difficultyLabel:'')+'. Any mode can be edited; change it here; Send to Xbox recompiles your edits automatically.';
   if(sel.achievements){const el=$('achievementStatus');if(!el.dataset.base)el.dataset.base=el.textContent;el.textContent=(!sel.achievements.blockers.length?'Achievements: no blockers found in level.dat (that is not a guarantee — packs/profile are not visible here). ':'Blockers in level.dat: '+sel.achievements.blockers.join(', ')+'. ')+el.dataset.base}
   $('editorTitle').textContent=(sel.levelName||sel.container)+' — '+mode;
@@ -6232,9 +6232,9 @@ function renderWorlds(worlds){
  :'<p class="detail">No Minecraft worlds found on this account yet. Play Minecraft on the Xbox while online, save once, wait for it to sync, then check again.</p>';
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>runBusy(b,'Downloading world…',async()=>{const r=await api('/api/download',{container:b.dataset.c});showState(r.state);selectTab('world');showToast('World downloaded — ready to edit.','ok')}));
  document.querySelectorAll('[data-delete-world]').forEach(b=>b.onclick=()=>{const name=b.dataset.deleteName||b.dataset.deleteWorld;
-  /* 1.0.47: experimental, cloud only. No public tool proves this delete, Xbox may refuse it, and the console copy may sync the world straight back -- the confirm says so, and a full verified backup is made before any delete attempt. */
-  if(!window.confirm('Delete "'+name+'" from Xbox cloud?\n\nExperimental and cloud only: this does not delete the copy on your console, and no public tool has proven Xbox allows it -- Xbox may refuse. Fully quit Minecraft first. Wockcraft makes a full verified backup first, and that backup can be restored as a new world from Backups. The console copy may bring this world back when Minecraft syncs again.'))return;
-  runBusy(b,'Backing up and deleting…',async()=>{const r=await api('/api/world/delete',{container:b.dataset.deleteWorld,confirmed:true});showState(r.state);renderWorlds(r.worlds);showToast('"'+name+'" deleted from Xbox cloud only. Full backup kept: '+r.backup+' — restore it as a new world from Backups. The console copy may bring it back.','ok',9000)})});
+  /* 1.0.47: experimental, cloud only. No public tool proves this delete, Xbox may refuse it, and the console copy may sync the world straight back -- the confirm says so, and no automatic backup is made. */
+  if(!window.confirm('Delete "'+name+'" from Xbox cloud?\n\nExperimental and cloud only: this does not delete the copy on your console, and no public tool has proven Xbox allows it -- Xbox may refuse. Fully quit Minecraft first. No automatic backup is made, so this cannot be undone. The console copy may bring this world back when Minecraft syncs again.'))return;
+  runBusy(b,'Deleting…',async()=>{const r=await api('/api/world/delete',{container:b.dataset.deleteWorld,confirmed:true});showState(r.state);renderWorlds(r.worlds);showToast('"'+name+'" deleted from Xbox cloud only. The console copy may bring it back.','ok',9000)})});
  document.querySelectorAll('[data-settings-diagnostic]').forEach(b=>b.onclick=()=>runSettingsDiagnostic(b))}
 $('signIn').onclick=()=>runBusy($('signIn'),'Checking Xbox account…',async()=>{const j=await api('/api/sign-in');showState(j.state);
  gamesAvailable=j.games.length>0;
@@ -6261,6 +6261,7 @@ function collectEditOptions(){
  if($('inventory_preset').value)o.inventory_preset=$('inventory_preset').value;
  if($('preset_package').value)o.preset_package=$('preset_package').value;
  if($('template_unlock').checked)o.template_unlock=true;
+ if($('force_cheats').checked)o.force_cheats=true;
  if($('armor_material').value)o.armor_material=$('armor_material').value;
  o.gear_enchants={};document.querySelectorAll('[data-enchant]').forEach(el=>{if(Number(el.value)>0)o.gear_enchants[el.dataset.enchant]=Number(el.value)});
  if(!Object.keys(o.gear_enchants).length)delete o.gear_enchants;
@@ -6479,7 +6480,7 @@ function renderPacks(){if(!ATTACHED_PACKS)return;
   $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('');
   ATTACHED_PACKS=r.packs;renderPacks();readyToSend('Pack order');showState(r.state)}));
  document.querySelectorAll('[data-remove-pack]').forEach(btn=>btn.onclick=()=>{
-  if(!window.confirm('Remove this pack? Its blocks, items or entities may go missing in this world. A backup is kept.'))return;
+  if(!window.confirm('Remove this pack? Its blocks, items or entities may go missing in this world. No automatic backup is made.'))return;
   runBusy(btn,'Removing pack…',async()=>{
    const r=await api('/api/packs/remove',{kind:btn.dataset.kind,pack_id:btn.dataset.removePack});
    $('packChanges').innerHTML=r.changes.map(c=>'<li>'+escHtml(c)+'</li>').join('');
@@ -6496,8 +6497,6 @@ async function loadPacks(){
    +'<p class="detail">Which pack wins is not verified.</p></details>':''}
  catch(e){$('packConflicts').innerHTML=''}}
 $('attachedPacksFold').addEventListener('toggle',e=>{if(e.target.open&&worldLoaded)runTask('Loading attached packs…',loadPacks)});
-$('backupSchedule').onchange=()=>runBusy($('backupSchedule'),'Saving schedule…',async()=>{const j=await api('/api/backups/schedule',{minutes:Number($('backupSchedule').value)});
- $('scheduleNote').textContent=j.note+(j.minutes?' On: every '+j.minutes+' minutes.':' Off.')});
 
 // ---- 1.0.11: prefilled fields (no Keep), presets, item picker ----
 let INITIAL={}, prefillKey=null;
@@ -6525,7 +6524,7 @@ function prefill(sel){
  if(key===prefillKey)return; prefillKey=key; INITIAL={}; clearStaleEdits();
  const c=sel.current||{}, ab=c.abilities||{}, pl=c.player||null, at=(pl&&pl.Attributes)||{};
  const inv=sel.inventory;
- $('playerStatus').textContent=(sel.leveldbPlayer&&sel.leveldbPlayer.available)?'Real player read from the world. Player edits are experimental; a backup is kept.':((sel.leveldbPlayer&&sel.leveldbPlayer.detail)||'Player data unavailable for this world.');
+ $('playerStatus').textContent=(sel.leveldbPlayer&&sel.leveldbPlayer.available)?'Real player read from the world. Player edits are experimental; no automatic backup.':((sel.leveldbPlayer&&sel.leveldbPlayer.detail)||'Player data unavailable for this world.');
  loadExperiments();loadPowers();
  $('inventoryStatus').textContent=inv?(inv.available?('Real inventory: '+inv.detail+(inv.items.length?' '+inv.items.map(i=>'slot '+i.slot+': '+i.name+' x'+i.count).join(' · '):' Empty.')):inv.detail):"Inventory unavailable — Wockcraft can't read it for this world.";
  setField('gamemode',{0:'survival',1:'creative',2:'adventure'}[sel.gameType]);
@@ -6671,7 +6670,7 @@ function clearPlayerEdits(){
  document.querySelectorAll('[data-enchant]').forEach(el=>el.value=0);savedOneShot=null}
 function applyPlayer(q){
  PLAYER_KEY=q.key;const pl=q.player||{},ab=pl.abilities||{},at=pl.Attributes||{};
- $('playerStatus').textContent='Editing '+playerLabel(q,PLAYERS.indexOf(q))+'. Player edits are experimental; a backup is kept.';
+ $('playerStatus').textContent='Editing '+playerLabel(q,PLAYERS.indexOf(q))+'. Player edits are experimental; no automatic backup.';
  const inv=q.inventory;
  $('inventoryStatus').textContent=playerLabel(q,PLAYERS.indexOf(q))+' — '+(inv?(inv.available?('real inventory: '+inv.detail+(inv.items.length?' '+inv.items.map(i=>'slot '+i.slot+': '+i.name+' x'+i.count).join(' · '):' Empty.')):inv.detail):'inventory unavailable.');
  document.querySelectorAll('[data-ability]').forEach(el=>{const t=el.dataset.ability;

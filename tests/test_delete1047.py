@@ -2,10 +2,11 @@
 
 No public prior art proves raw Connected Storage savedgames DELETE,
 so these tests pin the safety around the unproven symmetric route:
-verified backup first, etag re-checked under the lock, gone verified
-while still locked, lock always released, honest 404/412/405 wording,
-SETTINGS never touched, and the backup genuinely restorable as a new
-world over the proven standalone-import plumbing.
+no automatic backup (1.0.51, Professor's call), etag read under the
+lock, gone verified while still locked, lock always released, honest
+404/412/405 wording, SETTINGS never touched, and a deleted-world
+backup already on disk from an older version genuinely restorable as
+a new world over the proven standalone-import plumbing.
 """
 import copy, json, sys, tempfile, unittest, uuid
 from pathlib import Path
@@ -158,12 +159,12 @@ class WireTests(unittest.TestCase):
         cases = {404: ('xbox_delete_not_found', 'already gone'),
                  412: ('xbox_delete_changed', 'changed before it could be deleted'),
                  405: ('xbox_delete_refused', 'refused the experimental cloud delete'),
-                 500: ('xbox_delete_refused', 'backup made first is kept')}
+                 500: ('xbox_delete_refused', 'refused the experimental cloud delete')}
         for status, (code, words) in cases.items():
             e = ServiceError('DeleteSavedGame', status, 2008)
             self.assertEqual(errors.classify(e)[0], code)
             msg = app.plain_error(e)
-            self.assertIn(words, msg); self.assertIn('backup', msg)
+            self.assertIn(words, msg); self.assertNotIn('backup', msg)
             self.assertNotIn('no Minecraft worlds', msg)
             self.assertNotIn('Download it again', msg)
         # other stages keep their old mapping
@@ -208,58 +209,55 @@ class DeleteTests(unittest.TestCase):
         self.assertNotIn('delete', self.storage.calls)
         self.assertFalse((app.DATA / 'backups').exists())
 
-    def test_backup_first_then_locked_delete_and_verify_gone(self):
+    def test_no_backup_locked_delete_and_verify_gone(self):
         r = app.delete_world(NAME, True)
         s = self.storage
         self.assertEqual(s.deleted_with, (NAME, 'e1'))
-        self.assertTrue(s.backup_seen_at_delete)  # backup.json existed first
+        self.assertFalse(s.backup_seen_at_delete)  # no automatic backup
+        self.assertNotIn('download', s.calls)      # nothing backed up
         i = s.calls.index('delete')
-        self.assertEqual(s.calls[i - 2:i], ['lock', 'manifest'])   # etag re-read locked
-        self.assertEqual(s.calls[i + 1:], ['list', 'release'])    # gone checked locked
+        self.assertEqual(s.calls[i - 2:i], ['lock', 'manifest'])
+        self.assertEqual(s.calls[i + 1:], ['list', 'release'])
         self.assertEqual(s.releases, [True])
-        self.assertIn('download', s.calls[:i])
-        folder = app.DATA / 'backups' / r['backup']
-        self.assertIn('-deleted-', r['backup'])
-        meta = json.loads((folder / 'backup.json').read_text(encoding='utf-8'))
-        self.assertEqual(meta['schema'], 1)
-        self.assertEqual([c['container']['fileName'] for c in meta['containers']], [NAME])
-        self.assertEqual(app._deleted_marker(folder)['container'], NAME)
-        listed = {b['name']: b for b in app.list_backups()['backups']}
-        self.assertTrue(listed[r['backup']]['deletedWorld'])
-        self.assertEqual(listed[r['backup']]['displayName'], 'Throwaway')
+        self.assertIsNone(r['backup'])
+        self.assertIn('No automatic backup', r['note'])
         self.assertEqual(r['deleted'], NAME)
         self.assertEqual([w['container'] for w in r['worlds']],
                          [OTHER, 'SETTINGS,savedgame'])
         self.assertIn('cloud only', r['note'])
         self.assertIn('may bring this world back', r['note'])
 
-    def test_backup_failure_means_no_delete(self):
-        self.storage.download_error = ToolError('DownloadAtom: HTTP 500')
-        with self.assertRaises(ToolError):
-            app.delete_world(NAME, True)
-        self.assertNotIn('lock', self.storage.calls)
-        self.assertNotIn('delete', self.storage.calls)
-        self.assertIn(NAME, [c['fileName'] for c in self.storage.containers])
+    def _old_deleted_backup(self):
+        """A deleted-world backup as older versions left it on disk."""
+        from engine.xbox_cloud import backup as cloud_backup
+        folder = app.DATA / 'backups' / '20260101-deleted-old'
+        cloud_backup.backup(self.storage, folder, only=[NAME])
+        (folder / app.DELETED_MARKER).write_text(json.dumps(
+            {'deletedWorldBackup': True, 'container': NAME,
+             'displayName': 'Throwaway'}), encoding='utf-8')
+        return folder.name
 
-    def test_etag_changed_under_lock_means_no_delete(self):
-        self.storage.change_on_lock = True
+    def test_no_backup_download_needed(self):
+        self.storage.download_error = ToolError('DownloadAtom: HTTP 500')
+        r = app.delete_world(NAME, True)  # no backup download to fail
+        self.assertEqual(r['deleted'], NAME)
+
+    def test_no_etag_means_no_delete(self):
+        self.storage.etags[NAME] = None
         with self.assertRaises(ToolError) as cm:
             app.delete_world(NAME, True)
-        self.assertIn('changed after its backup', str(cm.exception))
-        self.assertIn('Full backup kept', str(cm.exception))
+        self.assertIn('no version', str(cm.exception))
         self.assertNotIn('delete', self.storage.calls)
         self.assertEqual(self.storage.releases, [False])
 
-    def test_delete_refused_keeps_backup_and_releases_attempted(self):
+    def test_delete_refused_releases_attempted(self):
         self.storage.delete_error = ServiceError('DeleteSavedGame', 405, 1000)
         with self.assertRaises(ToolError) as cm:
             app.delete_world(NAME, True)
         msg = app.plain_error(cm.exception)
         self.assertIn('refused the experimental cloud delete', msg)
-        self.assertIn('full backup kept', msg)
+        self.assertNotIn('backup', msg)
         self.assertEqual(self.storage.releases, [True])
-        backups = app.list_backups()['backups']
-        self.assertTrue(backups and backups[0]['deletedWorld'])
         self.assertIn(NAME, [w['container'] for w in app.STATE['worlds']])
 
     def test_accepted_but_still_listed_is_not_success(self):
@@ -287,7 +285,7 @@ class DeleteTests(unittest.TestCase):
         self.assertEqual(app.STATE['stage'], 'download')
 
     def test_restore_as_new_creates_fresh_world_replaces_nothing(self):
-        r = app.delete_world(NAME, True)
+        r = {'backup': self._old_deleted_backup()}
         # another world is open, carrying the same opaque atom name with
         # its own bytes: the restore must not be compared with it
         app.SESSION.update(container=OTHER, manifest={'atoms': []}, etag='e9',
@@ -313,7 +311,7 @@ class DeleteTests(unittest.TestCase):
                          b'opaque-atom-bytes-\x00\x01')
 
     def test_restore_as_new_needs_no_downloaded_world_and_a_marker(self):
-        r = app.delete_world(NAME, True)
+        r = {'backup': self._old_deleted_backup()}
         app.SESSION.update(container=None, files={})
         app.STATE['backup'] = None
         self.assertTrue(app.restore_preview(r['backup'], as_new=True)['asNew'])
@@ -334,9 +332,9 @@ class BrokerUiVersionTests(unittest.TestCase):
 
     def test_ui_hooks_and_honest_wording(self):
         for x in ('data-delete-world', 'btn danger small', 'world-actions',
-                  "/api/world/delete", 'Backing up and deleting…',
+                  "/api/world/delete", 'Deleting…',
                   'Experimental and cloud only', 'Fully quit Minecraft first',
-                  'full verified backup first', 'restored as a new world',
+                  'No automatic backup is made, so this cannot be undone',
                   'console copy may bring this world back',
                   'data-restore-new', 'Restore as new world', 'asNew:true',
                   'Deleted-world backup'):
@@ -354,13 +352,13 @@ class BrokerUiVersionTests(unittest.TestCase):
 
     def test_no_skins_readded_and_version(self):
         self.assertNotIn('skin_pack', HTML)
-        self.assertEqual(app.VERSION, '1.0.50'); self.assertIn('v1.0.50', HTML)
+        self.assertEqual(app.VERSION, '1.0.51'); self.assertIn('v1.0.51', HTML)
         self.assertIn('## 1.0.47 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.46 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.50', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.51', (ROOT / p).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

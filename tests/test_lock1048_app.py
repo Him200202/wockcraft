@@ -8,7 +8,7 @@ restores the label that was up before; delete / replace / new-world all
 lock through that helper and give the lock back even after an
 AcquireLock that got no answer; uploads.execute gets the same wait=;
 a lock failure clears no edits, pending send or session, and delete's
-names the full backup made before the lock without losing the waited
+names no backup (1.0.51: none made) without losing the waited
 time; the locked wording says fully quit (Quick Resume keeps the lock);
 the busy bar wraps the long wait label instead of truncating it.
 
@@ -191,7 +191,7 @@ class SiteTests(Base):
                 mock.patch.object(app, '_take_lock', take_lock):
             return app.delete_world(NAME, True)
 
-    def test_delete_lock_failure_names_backup_keeps_everything(self):
+    def test_delete_lock_failure_keeps_everything(self):
         self.pending()
         storage = FakeStorage()
         seen = []
@@ -200,12 +200,9 @@ class SiteTests(Base):
         with self.assertRaises(ToolError) as cm:
             self._delete(storage, take_lock)
         self.assertEqual(seen, [storage])       # the shared helper
-        folders = list((app.DATA / 'backups').glob('*-deleted-*'))
-        self.assertEqual(len(folders), 1)
-        self.assertTrue((folders[0] / app.DELETED_MARKER).exists())
+        self.assertEqual(list((app.DATA / 'backups').glob('*-deleted-*')), [])
         msg = app.plain_error(cm.exception)
-        self.assertIn(folders[0].name, msg)     # backup not lost
-        self.assertIn('nothing was deleted', msg)
+        self.assertIn('Your edits and pending send are kept', msg)
         self.assertIn('still locked after waiting 3 min', msg)
         self.assertIn('Quick Resume keeps the lock', msg)
         self.assertNotIn('delete', storage.calls)
@@ -222,7 +219,7 @@ class SiteTests(Base):
                             'timed out)')
         with self.assertRaises(ToolError) as cm:
             self._delete(storage, take_lock)
-        self.assertIn('full backup kept:', str(cm.exception))
+        self.assertNotIn('backup', str(cm.exception))
         self.assertEqual(storage.releases, [False])
         self.assert_pending_kept()
 

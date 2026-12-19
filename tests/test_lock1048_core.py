@@ -198,7 +198,7 @@ class TheLockIdIsKeptUntilGivenBack(unittest.TestCase):
         self.assertEqual(cloud.sent, [])
 
     def test_a_release_the_cloud_refuses_is_kept_not_forgotten(self):
-        # 1.0.50: an answered refusal (404/409/...) is ambiguous -- the
+        # 1.0.51: an answered refusal (404/409/...) is ambiguous -- the
         # lock may still be held under this id -- so it stays
         # remembered and the release is retried, never orphaned.
         cloud = Cloud({'ReleaseLock': [404, 404]})
@@ -239,7 +239,7 @@ class TheLockIdIsKeptUntilGivenBack(unittest.TestCase):
         key = '1000/' + SCID
         self.file.parent.mkdir(parents=True)
         self.file.write_text(json.dumps({key: {'ext': 'A' * 22 + '==', 'since': 0}}), 'utf-8')
-        # 1.0.50: never aged out -- an unconfirmed release is retried
+        # 1.0.51: never aged out -- an unconfirmed release is retried
         # however old, instead of orphaning the lock in the cloud.
         self.assertEqual(s.remembered_lock()['ext'], 'A' * 22 + '==')
         self.file.write_text(json.dumps(

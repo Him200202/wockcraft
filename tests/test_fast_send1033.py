@@ -182,9 +182,9 @@ class BrokerTimeoutTests(unittest.TestCase):
         self.assertFalse(stream.overlap)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.50'); self.assertIn('v1.0.50', HTML)
+        self.assertEqual(app.VERSION, '1.0.51'); self.assertIn('v1.0.51', HTML)
         self.assertIn('## 1.0.33 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
-        self.assertIn('1.0.50', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertIn('1.0.51', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

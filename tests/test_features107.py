@@ -162,12 +162,10 @@ class ScheduleTests(unittest.TestCase):
             app.SESSION.update(files=world(), container='w1,savedgame')
             try:
                 with self.assertRaises(Exception):
-                    app.set_backup_schedule(7)
-                app.set_backup_schedule(15, _seconds=0.05)
-                time.sleep(0.35)
-                app.set_backup_schedule(0)
-                self.assertTrue(app.SCHEDULE['last'])
-                self.assertTrue(Path(app.SCHEDULE['last']).is_dir())
+                    app.set_backup_schedule(15)  # 1.0.51: no automatic backups
+                self.assertEqual(app.set_backup_schedule(0)['minutes'], 0)
+                snap = app.snapshot_backup()  # manual backup still works
+                self.assertTrue(Path(snap['backup']).is_dir())
             finally:
                 app.set_backup_schedule(0)
                 app.DATA = old_data
@@ -180,10 +178,10 @@ class Ui107Tests(unittest.TestCase):
         for hook in ('preset_package', 'importBtn', 'attachedPacksFold',
                      'copySeed', 'seedMapLink', 'armor_material', 'data-enchant',
                      'template_unlock', 'importQueue',
-                     'backupSchedule', 'v1.0.50'):
+                     'force_cheats', 'v1.0.51'):
             self.assertIn(hook, html)
         from engine import app
-        self.assertEqual(app.VERSION, '1.0.50')
+        self.assertEqual(app.VERSION, '1.0.51')
 
 if __name__ == '__main__':
     unittest.main()

@@ -98,7 +98,7 @@ class Import1029Tests(unittest.TestCase):
     def test_backup_restore_on_send_back(self):
         send = HTML[HTML.index('id="sendCard"'):]
         self.assertIn('id="backupsGroup"', send)
-        self.assertIn('Restore a dated backup', send)
+        self.assertIn('Backups</h2>', send)
         self.assertIn('id="listBackups"', send)
         self.assertNotIn('backupsGroup', panel())
 
@@ -109,9 +109,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.50')
-        self.assertIn('v1.0.50', HTML)
-        self.assertIn('1.0.50', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertEqual(app.VERSION, '1.0.51')
+        self.assertIn('v1.0.51', HTML)
+        self.assertIn('1.0.51', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':

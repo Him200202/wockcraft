@@ -9,7 +9,7 @@ from .errors import CodedError
 from .storage import atoms_of, reference_fingerprint
 
 
-def backup(storage, out, only=None, progress=None):
+def backup(storage, out, only=None, progress=None, reuse_from=None):
     """Verified backup of the account's containers. `only` (a list of
     fileNames) backs up just those containers: downloading one world
     must not fail -- or take minutes -- because an unrelated world on
@@ -52,6 +52,19 @@ def backup(storage, out, only=None, progress=None):
         with path.open("xb") as f:
             f.write(data)
         inventory[relative] = {"size": len(data), "sha256": sha(data)}
+    # 1.0.51 incremental download: an atom reference (id) that the
+    # previous local copy already holds is the same bytes by
+    # construction -- copy it locally (hash-verified) instead of
+    # downloading it again through the serial broker pipe.
+    reuse = {}
+    if reuse_from:
+        try:
+            old = verify(reuse_from)
+            for c in old['containers']:
+                for a in c['atoms']:
+                    reuse[a['atom']] = (Path(reuse_from), a)
+        except Exception:
+            reuse = {}
     records = []
     for index, container in enumerate(containers):
         filename = container["fileName"]
@@ -66,18 +79,24 @@ def backup(storage, out, only=None, progress=None):
         if progress:
             progress(0, len(atoms))
         for ai, atom in enumerate(atoms):
-            try:
+            hit = reuse.get(atom["atom"])
+            if hit is not None:
+                data = safe_file(hit[0], hit[1]['path']).read_bytes()
+                if sha(data) != hit[1]['sha256']:
+                    hit = None
+            if hit is None:
+              try:
                 data = storage.download(atom["atom"])
-            except CodedError as exc:
-                raise CodedError(exc.code, "%s (backing up file %d of %d: %s; "
-                                 "backup incomplete, nothing was uploaded)"
-                                 % (exc.detail or exc.code, ai + 1, len(atoms),
-                                    atom["name"])) from None
-            except ToolError as exc:
-                # Original text first: errors.classify matches prefixes.
-                raise ToolError("%s (backing up file %d of %d: %s; backup "
-                                "incomplete, nothing was uploaded)"
-                                % (exc, ai + 1, len(atoms), atom["name"])) from None
+              except CodedError as exc:
+                  raise CodedError(exc.code, "%s (backing up file %d of %d: %s; "
+                                   "backup incomplete, nothing was uploaded)"
+                                   % (exc.detail or exc.code, ai + 1, len(atoms),
+                                      atom["name"])) from None
+              except ToolError as exc:
+                  # Original text first: errors.classify matches prefixes.
+                  raise ToolError("%s (backing up file %d of %d: %s; backup "
+                                  "incomplete, nothing was uploaded)"
+                                  % (exc, ai + 1, len(atoms), atom["name"])) from None
             if "size" in atom and atom["size"] != len(data):
                 raise ToolError("Atom download size differs from manifest; backup incomplete")
             relative = f"{prefix}/atoms/{ai:04d}.bin"

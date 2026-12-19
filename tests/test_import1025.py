@@ -213,7 +213,7 @@ class ReplaceTests(SendBase):
         payloads = self._blobs_by_logical(storage, manifest)
         self.assertEqual(payloads["levelname.txt"], b"Replacement")
         self.assertEqual(payloads["level.dat"], files["level.dat"])
-        self.assertEqual(result["backup"], "/tmp/fake-backup")
+        self.assertIsNone(result["backup"])  # 1.0.51: none made
 
     def test_derived_embedded_edit_preserves_atoms(self):
         storage = self._downloaded()
@@ -268,8 +268,8 @@ class SeededTests(SendBase):
 
 class VersionAndUiTests(unittest.TestCase):
     def test_version_and_diagnostic_ui(self):
-        self.assertEqual(app.VERSION, '1.0.50')
-        self.assertIn('v1.0.50', HTML)
+        self.assertEqual(app.VERSION, '1.0.51')
+        self.assertIn('v1.0.51', HTML)
         self.assertIn('j.diagnostic', HTML)
         self.assertIn('check it is in your worlds', HTML)
         self.assertEqual(HTML.count(">Send to Xbox</button>"), 1)

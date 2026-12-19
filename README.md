@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.50 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.51 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -860,6 +860,12 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.51 additions
+
+- Force Cheats (World tab, Professor's name): for imported maps that will not let you switch survival to creative in-game. Turns commandsEnabled/cheatsEnabled on, raises player permissions to operator (permissionsLevel/playerPermissionsLevel/abilities.op where present), and clears ForceGameType / IsHardcore / immutableWorld / locked-template flags where present. Gamemode itself is left alone -- switch in-game after sending. Cheats on disables achievement earning.
+- No automatic backups (Professor's call): download, edit, send, import and delete make no backup and wait for none; delete/import-replace confirms say plainly it cannot be undone. Save timestamped backup still makes a full backup on demand, and backups already on disk from older versions still restore (including deleted-world backups as a new world).
+- Speed: send no longer re-downloads every world before/after (manifest+etag check under lock, read-back of changed atoms only, after-state built locally); re-downloading an unchanged open world reuses the local copy; incremental download reuses identical atom references from the last download; world-list metadata + thumbnails are cached on disk keyed by cloud time; item catalog cached; editable files hardlink instead of copying.
 
 ## 1.0.50 additions
 

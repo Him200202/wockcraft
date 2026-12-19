@@ -150,7 +150,7 @@ class DownloadFixTests(unittest.TestCase):
         for label in ("set_progress('Preparing send…'",
                       "set_progress('Sending to Xbox…'",
                       "set_progress('Checking the cloud copy…'",
-                      "set_progress('Backing up world…'",
+                      "set_progress('Downloading world…'",
                       "set_progress('Reading level.dat…'",
                       "set_progress('Loading worlds…"):
             self.assertIn(label, APP_SRC, label)
@@ -301,8 +301,8 @@ class UiBusyTests(unittest.TestCase):
         self.assertIn("showToast(msg||'Experimental','info',2200)", HTML)
 
     def test_version_1014(self):
-        self.assertEqual(app.VERSION, '1.0.50')
-        self.assertIn('v1.0.50', HTML)
+        self.assertEqual(app.VERSION, '1.0.51')
+        self.assertIn('v1.0.51', HTML)
         self.assertNotIn('v1.0.13', HTML)
 
 

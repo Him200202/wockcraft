@@ -1098,6 +1098,41 @@ def apply_quick_options(data, options):
         if "cheatsEnabled" in root:
             _set(root, "cheatsEnabled", BYTE, on, changes,
                  "Cheats " + ("enabled" if on else "disabled"))
+    if options.get("force_cheats"):
+        # 1.0.51 Force Cheats (Professor's name): unlock cheats/commands
+        # and clear the locks that grey out in-game gamemode switching
+        # on imported maps.  Gamemode itself is NOT changed -- he picks
+        # survival/creative in-game once cheats are on.  Fields are the
+        # documented Bedrock level.dat tags (minecraft.wiki Bedrock
+        # level format): commandsEnabled/cheatsEnabled (cheats),
+        # ForceGameType (force player into GameType), IsHardcore
+        # (locks gamemode to survival + difficulty hard), immutableWorld
+        # (read-only world) and the locked-template flags.  Only tags
+        # the game already wrote are touched, except commandsEnabled
+        # which the existing cheats toggle already always writes.
+        _set(root, "commandsEnabled", BYTE, 1, changes,
+             "Force Cheats: commandsEnabled=1 (cheats/commands on)")
+        for name in ("cheatsEnabled",):
+            if name in root:
+                _set(root, name, BYTE, 1, changes,
+                     "Force Cheats: %s=1" % name)
+            else:
+                changes.append("Force Cheats: %s skipped (not in "
+                               "level.dat; commandsEnabled carries it)"
+                               % name)
+        for name in ("ForceGameType", "IsHardcore", "isHardcore",
+                     "immutableWorld", "isWorldTemplateOptionLocked",
+                     "isFromLockedTemplate", "lockedTemplate"):
+            t = root.get(name)
+            if t is not None and t.type in (BYTE, INT) and t.value:
+                root[name] = Tag(t.type, 0)
+                changes.append("Force Cheats: %s cleared (was %s) -- "
+                               "this lock can grey out gamemode "
+                               "switching" % (name, t.value))
+        changes.append("Force Cheats: gamemode left as-is -- switch "
+                       "survival/creative in-game (settings or "
+                       "/gamemode creative). WARNING: cheats on "
+                       "disables achievement earning on this world")
     for key, (tag, val) in GAMERULES.items():
         if options.get(key):
             _set(root, tag, BYTE, val, changes, "Gamerule %s=%d" % (tag, val))
@@ -1269,7 +1304,7 @@ def apply_quick_options(data, options):
         # It cannot unlock achievements (Xbox-profile/server-side) and
         # cannot keep achievements while cheats/creative stay on.
         require_exp("Re-enable achievements")
-        if options.get("enable_cheats") or options.get("gamemode") == "creative":
+        if options.get("enable_cheats") or options.get("force_cheats") or options.get("gamemode") == "creative":
             raise MinecraftError("Re-enable achievements conflicts with cheats/"
                 "creative in the same edit: achievements cannot stay on "
                 "while cheats or creative are enabled. Nothing was changed")

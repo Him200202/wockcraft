@@ -680,7 +680,7 @@ def player_summary_or_unavailable(files):
 _EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
               "armor_material", "gear_enchants", "abilities", "xp_level",
               "full_health", "full_hunger", "ender_chest", "teleport",
-              "built_item")
+              "built_item", "force_cheats")
 
 # 1.0.45 teleport (minecraft.wiki Bedrock entity format: Int
 # DimensionId, Float Pos/Motion, Float FallDistance; dimension ids
@@ -835,6 +835,44 @@ def _apply_abilities(player, abilities):
             if labels else ["Abilities: nothing chosen"])
 
 
+def _apply_force_cheats(player):
+    """1.0.51 Force Cheats, player half: operator permissions so
+    in-game commands/gamemode switching are allowed.  Only tags the
+    game already wrote (permissionsLevel/playerPermissionsLevel are
+    top-level player tags; abilities.op lives in the abilities
+    compound -- both already handled by _apply_abilities).  The
+    player's own gamemode (PlayerGameMode) is reported, not changed:
+    Professor switches in-game once cheats are unlocked."""
+    labels, skipped = [], []
+    for key in ("permissionsLevel", "playerPermissionsLevel"):
+        t = player.get(key)
+        if t is None:
+            skipped.append(key)
+        elif isinstance(t.value, (int, float)) and t.value < 2:
+            player[key] = Tag(minecraft.INT, 2)
+            labels.append("%s %s->2 (operator)" % (key, t.value))
+        else:
+            labels.append("%s already %s" % (key, t.value))
+    ab = player.get("abilities")
+    if ab is not None and ab.type == minecraft.COMPOUND and "op" in ab.value:
+        if not ab.value["op"].value:
+            ab.value["op"] = Tag(minecraft.BYTE, 1)
+            labels.append("abilities.op on")
+        else:
+            labels.append("abilities.op already on")
+    else:
+        skipped.append("abilities.op")
+    for key in ("PlayerGameMode", "playerGameType"):
+        t = player.get(key)
+        if t is not None:
+            labels.append("%s=%s (left as-is; switch in-game)"
+                          % (key, t.value))
+    if skipped:
+        labels.append("skipped (not in the LevelDB player): "
+                      + ", ".join(sorted(skipped)))
+    return ["Force Cheats (player): " + "; ".join(labels)]
+
+
 def _apply_edits(player, edits, addon_items=(), spawn=None):
     """Apply the existing Player/Inventory edit shapes to the real
     compound.  Everything is applied in memory first, so a refusal
@@ -887,6 +925,8 @@ def _apply_edits_inner(player, edits, addon_items=(), spawn=None):
             changes += _apply_abilities(player, effective["abilities"])
     if edits.get("abilities"):
         changes += _apply_abilities(player, edits["abilities"])
+    if edits.get("force_cheats"):
+        changes += _apply_force_cheats(player)
     if edits.get("inventory_preset"):
         changes += [_relabel(c) for c in minecraft.apply_inventory_preset(
             root, edits["inventory_preset"])]

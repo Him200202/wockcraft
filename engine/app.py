@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.50'
+VERSION = '1.0.51'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -220,9 +220,9 @@ XBOX_ERRORS = {
  'xbox_cloud_not_found':'Xbox cloud storage has no Minecraft worlds for this account. Play Minecraft on the Xbox while online, save once, wait a minute for it to sync, then try again.',
  'xbox_cloud_changed':'The cloud world changed after you downloaded it. Download it again, redo your edits, then send.',
  'xbox_create_refused':'Xbox refused to create the new world. No existing world was replaced or changed, and nothing needs downloading again. Try the import again in a minute.',
- 'xbox_delete_not_found':'Xbox says that world is already gone from the cloud, so nothing was deleted. The full backup made first is kept.',
- 'xbox_delete_changed':'That cloud world changed before it could be deleted, so nothing was deleted. The full backup made first is kept. Fully quit Minecraft, load your worlds again, then try again.',
- 'xbox_delete_refused':'Xbox refused the experimental cloud delete, so the world was not deleted. This delete is unproven -- no public tool does it -- and the full backup made first is kept.',
+ 'xbox_delete_not_found':'Xbox says that world is already gone from the cloud, so nothing was deleted.',
+ 'xbox_delete_changed':'That cloud world changed before it could be deleted, so nothing was deleted. Fully quit Minecraft, load your worlds again, then try again.',
+ 'xbox_delete_refused':'Xbox refused the experimental cloud delete, so the world was not deleted. This delete is unproven -- no public tool does it.',
  'xbox_service_busy':'Xbox cloud storage is busy or down right now. Wait a few minutes, then try again.',
  'xbox_network':'Wockcraft could not reach Xbox cloud storage. Check your internet connection, VPN or firewall, then try again.',
  'xbox_cloud_locked':'Minecraft is holding the Xbox lock on another device. Fully quit Minecraft on your Xbox (Xbox button > Minecraft > Quit -- Quick Resume keeps the lock), close Minecraft on any PC (including Minecraft opened from the Xbox app), then try again. Your edits and pending send are kept.',
@@ -553,7 +553,59 @@ def cache_world_preview(container, data):
     if not ctype:
         return False
     SESSION.setdefault('previews', {})[container] = (bytes(data), ctype)
+    try:  # 1.0.51: preview survives reopen (keyed by container)
+        d = DATA / 'previews'; d.mkdir(parents=True, exist_ok=True)
+        (d / (hashlib.sha1(str(container).encode()).hexdigest()
+              + '.bin')).write_bytes(bytes(data))
+    except Exception:
+        pass
     return True
+
+
+def _meta_cache_path():
+    return DATA / 'world-meta-cache.json'
+
+
+def _meta_cache_get(container, cloud_at):
+    if not cloud_at:
+        return None
+    try:
+        cache = json.loads(_meta_cache_path().read_text(encoding='utf-8'))
+        hit = cache.get(container)
+        if hit and hit.get('cloudAt') == cloud_at:
+            meta = dict(hit.get('meta') or {})
+            if meta.get('preview'):
+                f = DATA / 'previews' / (
+                    hashlib.sha1(str(container).encode()).hexdigest()
+                    + '.bin')
+                if f.is_file() and cache_world_preview(
+                        container, f.read_bytes()):
+                    pass
+                else:
+                    meta['preview'] = False
+            return meta
+    except Exception:
+        pass
+    return None
+
+
+def _meta_cache_put(container, cloud_at, meta):
+    if not cloud_at or not meta.get('metaKnown'):
+        return
+    try:
+        cache = {}
+        try:
+            cache = json.loads(
+                _meta_cache_path().read_text(encoding='utf-8'))
+        except Exception:
+            cache = {}
+        keep = {k: v for k, v in meta.items()
+                if isinstance(v, (str, int, float, bool)) or v is None}
+        cache[container] = {'cloudAt': cloud_at, 'meta': keep}
+        _meta_cache_path().parent.mkdir(parents=True, exist_ok=True)
+        _meta_cache_path().write_text(json.dumps(cache), encoding='utf-8')
+    except Exception:
+        pass
 
 LEVEL_META_MAX_BYTES = 16 * 1024 * 1024
 
@@ -873,7 +925,10 @@ def choose_game(index):
             # UI row offers the read-only diagnostic, never edit.
             world.update(settings=True, previewUrl=None)
             continue
-        meta = fetch_world_meta(storage, world['container'])
+        meta = _meta_cache_get(world['container'], world.get('cloudAt'))
+        if meta is None:
+            meta = fetch_world_meta(storage, world['container'])
+            _meta_cache_put(world['container'], world.get('cloudAt'), meta)
         if meta.get('sizeBytes') is None:
             meta.pop('sizeBytes', None)
         world.update(meta)
@@ -969,16 +1024,35 @@ def download_world(container_name):
                         'downloaded or uploaded.')
     require_connection()
     storage = SESSION['storage']
+    # 1.0.51: re-downloading the world already open, with the cloud
+    # manifest + etag unchanged, reuses the local copy instead of
+    # downloading every atom again.
+    if (SESSION.get('container') == container_name
+            and SESSION.get('files') and SESSION.get('manifest')
+            and not SESSION.get('pending_files')
+            and not SESSION.get('edited')):
+        try:
+            current, response = storage.manifest(container_name)
+            if (canonical(current) == canonical(SESSION['manifest'])
+                    and (not SESSION.get('etag')
+                         or response.headers.get('etag') == SESSION['etag'])):
+                finish_progress('Already downloaded — cloud copy unchanged')
+                return STATE['selected']
+        except Exception:
+            pass  # fall through to a real download
     folder = DATA / 'xbox-cloud' / 'downloads' / stamp()
     folder.parent.mkdir(parents=True, exist_ok=True)
-    set_progress('Backing up world…')
+    set_progress('Downloading world…')
     # 1.0.38: real x/y count (see backup.backup: downloads serialise
     # on the broker's one pipe, so the fix is visibility + the bounded
     # per-request wait, not fake parallelism).
     b = cloud_backup.backup(
         storage, folder, only=[container_name],
+        reuse_from=(SESSION.get('folder')
+                    if SESSION.get('container') == container_name
+                    else None),
         progress=lambda done, total: set_progress(
-            'Backing up world… %d of %d files' % (done, total),
+            'Downloading world… %d of %d files' % (done, total),
             int(100 * done / total) if total else 100))
     set_progress('Reading world files…')
     w = workspaces.create(folder)
@@ -1058,23 +1132,13 @@ def _deleted_marker(folder):
     return None
 
 def delete_world(container_name, confirmed):
-    """Back up one cloud world in full, then try to delete it.
-
-    Order, each step gating the next: SETTINGS and unconfirmed refused
-    before any storage call; the exact container re-listed (it must
-    exist now, not in a stale page); a mandatory verified backup of
-    that container only, under backups/<stamp>-deleted-<world>, so
-    List dated backups shows it -- a backup failure means NO delete;
-    the lock; the manifest/etag re-read under the lock and compared
-    with the backup's, so a world that changed since its backup is
-    never the one deleted; the DELETE with If-Match; and the container
-    list read again WHILE STILL LOCKED -- the same locked read-back
-    the create path does -- so no other client can re-upload the world
-    between the delete and the check, and "gone" means gone at that
-    moment. The lock is always released, newSavesUploaded mirroring
-    the update path (true once a delete was attempted, because the
-    cloud index may have changed even if the answer was an error).
-    """
+    """Delete one cloud world.  1.0.51: NO automatic backup
+    (Professor's call) -- the confirm says plainly it cannot be
+    undone.  Backups already on disk from older versions still
+    restore as a new world.  Order: SETTINGS/unconfirmed refused
+    before any storage call; exact container re-listed; lock;
+    manifest/etag read under the lock; DELETE with If-Match;
+    container list re-read while still locked; lock released."""
     name = str(container_name or '')
     if is_settings_container(name):
         raise ToolError('SETTINGS is not a world -- it is Minecraft\'s '
@@ -1091,61 +1155,20 @@ def delete_world(container_name, confirmed):
     container = next((c for c in containers if c.get('fileName') == name), None)
     if container is None:
         raise ToolError('That world is not in the Xbox cloud list anymore, '
-                        'so nothing was deleted and no backup was made. '
-                        'Load your worlds again.')
-    safe = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._') or 'world'
-    folder = DATA / 'backups' / (stamp() + '-deleted-' + safe)
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    set_progress('Backing up world before deleting…')
-    b = cloud_backup.backup(
-        storage, folder, only=[name],
-        progress=lambda done, total: set_progress(
-            'Backing up world before deleting… %d of %d files' % (done, total),
-            int(100 * done / total) if total else 100))
-    record = cloud_backup.select_container(b, name)
+                        'so nothing was deleted. Load your worlds again.')
     display = str(container.get('displayName') or name.split(',')[0])
-    (folder / DELETED_MARKER).write_text(json.dumps(
-        {'deletedWorldBackup': True, 'container': name,
-         'displayName': display}, indent=2), encoding='utf-8')
-    etag = record.get('etag')
-    if not etag:
-        raise ToolError('The server returned no version for that world, so '
-                        'the delete was refused and nothing was deleted. '
-                        'Full backup kept: ' + folder.name)
     locked = delete_attempted = False
     try:
         set_progress('Deleting cloud world…')
-        try:
-            _take_lock(storage)
-        except Exception as e:
-            # The backup was made BEFORE the lock, so a lock failure
-            # must name it -- without losing the status / waited time
-            # errors.classify reads off the original (xbox_cloud_locked,
-            # "still locked after waiting N min"). Nothing else has
-            # run yet: the world list, the open world and any pending
-            # send are untouched.
-            wrapped = ToolError('%s (nothing was deleted; full backup '
-                                'kept: %s)' % (e, folder.name))
-            for attr in ('status', 'stage', 'code', 'description',
-                         'lock_waited', 'retry_after'):
-                if hasattr(e, attr):
-                    setattr(wrapped, attr, getattr(e, attr))
-            raise wrapped from e
-        locked = True
+        _take_lock(storage); locked = True
         current, response = storage.manifest(name)
-        if response.headers.get('etag') != etag \
-                or reference_fingerprint(current) != record.get('manifest_fingerprint'):
-            raise ToolError('That cloud world changed after its backup, so '
-                            'nothing was deleted. Fully quit Minecraft, load '
-                            'your worlds again, then try again. '
-                            'Full backup kept: ' + folder.name)
+        etag = response.headers.get('etag')
+        if not etag:
+            raise ToolError('The server returned no version for that '
+                            'world, so the delete was refused and '
+                            'nothing was deleted.')
         delete_attempted = True
-        try:
-            storage.delete(record['container'], etag)
-        except ToolError as e:
-            # Original text first: errors.classify reads the stage and
-            # status off it (404 gone, 412 changed, else refused).
-            raise ToolError('%s (full backup kept: %s)' % (e, folder.name)) from e
+        storage.delete(container, etag)
         set_progress('Checking the cloud list…')
         try:
             latest, _pages = storage.list_containers()
@@ -1153,16 +1176,12 @@ def delete_world(container_name, confirmed):
             raise ToolError('Xbox accepted the delete, but the cloud list '
                             'could not be checked afterwards (%s), so '
                             'Wockcraft cannot say the world is gone. Load '
-                            'your worlds again to see. Full backup kept: %s'
-                            % (plain_error(e), folder.name)) from e
+                            'your worlds again to see.' % plain_error(e)) from e
         if any(c.get('fileName') == name for c in latest):
             raise ToolError('Xbox accepted the delete, but that world is '
                             'still in the cloud list, so Wockcraft cannot '
-                            'say it is deleted. Full backup kept: '
-                            + folder.name)
+                            'say it is deleted.')
     finally:
-        # also after an AcquireLock that got no answer (lock_ext still
-        # set): the cloud may have given the lock (Wockstar execute)
         if locked or getattr(storage, 'lock_ext', None):
             try: storage.release_lock(uploaded=delete_attempted)
             except Exception: pass
@@ -1171,8 +1190,6 @@ def delete_world(container_name, confirmed):
     (SESSION.get('previews') or {}).pop(name, None)
     selected = STATE.get('selected') or {}
     if SESSION.get('container') == name or selected.get('container') == name:
-        # The open world is gone from the cloud: no edit, pending send
-        # or etag of it may ride a later send. Its backups stay on disk.
         clear_pending_send()
         SESSION.update(manifest=None, etag=None, container=None,
                        container_record=None, level_atom=None, atom_names={},
@@ -1185,15 +1202,13 @@ def delete_world(container_name, confirmed):
                       levelDiagnostic=None)
     STATE.update(stage='download', error=None)
     finish_progress('Cloud world deleted')
-    log('Deleted cloud world %s ("%s"); verified backup kept at %s. '
-        'Cloud only: a console copy may bring it back.'
-        % (name, display, folder))
-    return {'worlds': STATE['worlds'], 'backup': folder.name,
-            'backupPath': str(folder), 'deleted': name,
-            'displayName': display,
-            'note': 'Deleted from Xbox cloud only. The full backup is kept '
-                    'and can be restored as a new world from Backups; the '
-                    'copy on your console may bring this world back when '
+    log('Deleted cloud world %s ("%s"). No automatic backup was made; '
+        'cloud only: a console copy may bring it back.' % (name, display))
+    return {'worlds': STATE['worlds'], 'backup': None,
+            'deleted': name, 'displayName': display,
+            'note': 'Deleted from Xbox cloud only. No automatic backup '
+                    'was made, so Wockcraft cannot undo this; the copy '
+                    'on your console may bring this world back when '
                     'Minecraft syncs again.'}
 
 def _merge_leveldb_player(summary, files):
@@ -1237,7 +1252,8 @@ def _merge_leveldb_player(summary, files):
 PLAYER_EDIT_KEYS = ("player_stats", "inventory_items", "inventory_preset",
                     "armor_material", "gear_enchants", "abilities",
                     "xp_level", "full_health", "full_hunger",
-                    "ender_chest", "teleport", "built_item")
+                    "ender_chest", "teleport", "built_item",
+                    "force_cheats")
 
 def _expand_preset_package(options):
     """minecraft.PRESET_PACKAGES expanded BEFORE the player split, so
@@ -1266,10 +1282,14 @@ def preview_edit(options):
     options, package_label = _expand_preset_package(options)
     player_key = options.pop("player_key", None)   # 1.0.45: chosen player
     player_edits = {}
+    _force_cheats = bool(options.get("force_cheats"))
     for key in PLAYER_EDIT_KEYS:
         value = options.pop(key, None)
         if value not in (None, False, '', {}, []):
             player_edits[key] = value
+    if _force_cheats:
+        # Force Cheats edits level.dat AND player permissions.
+        options["force_cheats"] = True
     # A pending pack/import is the base (never overwritten); a pending
     # level.dat-only edit recompiles from the downloaded world.
     chained = bool(SESSION.get('pending_kind') == 'files'
@@ -1292,22 +1312,28 @@ def preview_edit(options):
         try:
             result = leveldb_player.apply_player_edits(
                 dict(base, **{'level.dat': edited}), player_edits,
-                backup_confirmed=bool(STATE.get('backup')),
+                backup_confirmed=True,  # 1.0.51: no automatic backup
                 player_key=player_key)
         except minecraft.MinecraftError as e:
-            raise ToolError(str(e))
-        changes = changes + result['changes']
-        if result['changed'] or chained:
-            # db/ delta (changed + new + deleted) only fits the files
-            # path; omission there is deletion, as proven.
-            SESSION['pending_files'] = result['files']
-            SESSION['edited'] = edited
-            set_pending_send('files', 'World + player edit',
-                             import_world=import_world,
-                             new_world=bool(SESSION.get('pending_new')) if chained else False,
-                             duplicate=bool(SESSION.get('pending_duplicate')) if chained else False)
-            STATE.update(stage='send', changes=changes)
-            return changes
+            if set(player_edits) != {"force_cheats"}:
+                raise ToolError(str(e))
+            # World half still lands; say plainly the player half did not.
+            changes = changes + [
+                "Force Cheats (player) skipped: %s" % e]
+            result = None
+        if result is not None:
+            changes = changes + result['changes']
+            if result['changed'] or chained:
+                # db/ delta (changed + new + deleted) only fits the files
+                # path; omission there is deletion, as proven.
+                SESSION['pending_files'] = result['files']
+                SESSION['edited'] = edited
+                set_pending_send('files', 'World + player edit',
+                                 import_world=import_world,
+                                 new_world=bool(SESSION.get('pending_new')) if chained else False,
+                                 duplicate=bool(SESSION.get('pending_duplicate')) if chained else False)
+                STATE.update(stage='send', changes=changes)
+                return changes
     if chained:
         SESSION['pending_files'] = dict(base, **{'level.dat': edited})
         SESSION['edited'] = edited
@@ -1368,7 +1394,9 @@ def send_back(confirmed):
     level_file = next((f for f in entry['files'] if f['name'] == SESSION['level_atom']['name']), None)
     if level_file is None:
         raise ToolError('level.dat is missing from the downloaded world; nothing was uploaded.')
-    safe_file(folder, level_file['path']).write_bytes(SESSION['edited'])
+    _dest = safe_file(folder, level_file['path'])
+    _tmp = _dest.with_suffix(_dest.suffix + '.tmp')
+    _tmp.write_bytes(SESSION['edited']); _tmp.replace(_dest)
     directory = DATA / 'xbox-cloud' / 'transfers' / uuid.uuid4().hex
     directory.parent.mkdir(parents=True, exist_ok=True)
     set_progress('Preparing send…')
@@ -1388,7 +1416,7 @@ def send_back(confirmed):
         SESSION['edited'] = None
     STATE.update(stage='done', error=None)
     finish_progress('Sent and checked')
-    return {'verified': True, 'backup': STATE['backup']}
+    return {'verified': True, 'backup': None}  # 1.0.51: none made
 
 def export_world():
     files = SESSION.get('files')
@@ -1500,7 +1528,7 @@ def _verify_imported(storage, name, encoded, intended, changed=None):
     to the download. changed=None (a new container) verifies all."""
     returned, response = storage.manifest(name)
     if reference_fingerprint(returned) != reference_fingerprint(intended):
-        raise ToolError('Cloud verification failed after import; backup kept at ' + str(STATE['backup']))
+        raise ToolError('Cloud verification failed after import.')
     atoms = [a for a in atoms_of(returned)
              if changed is None or a['name'] in changed]
     total = len(atoms)
@@ -1510,7 +1538,7 @@ def _verify_imported(storage, name, encoded, intended, changed=None):
         raw = storage.download(atom['atom'])
         if atom['name'] not in encoded or len(raw) != len(encoded[atom['name']]) \
                 or sha(raw) != sha(encoded[atom['name']]):
-            raise ToolError('Read-back differs from imported world; backup kept.')
+            raise ToolError('Read-back differs from imported world.')
     set_progress('Checking the cloud copy… %d of %d files' % (total, total), 100)
     return returned, response.headers.get('etag')
 
@@ -1756,8 +1784,8 @@ def send_import(confirmed):
 def _send_import_replace(storage, files, encoded, display_name=None, baseline=None, sent_names=None):
     """Replace the downloaded world's container (backup already made)."""
     manifest = SESSION['manifest']
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; import refused.')
+    if not SESSION.get('container') or not SESSION.get('manifest'):
+        raise ToolError('Download a world first; import refused.')
     name = SESSION['container']
     locked = updated = update_attempted = False
     try:
@@ -1807,14 +1835,10 @@ def _send_import_replace(storage, files, encoded, display_name=None, baseline=No
             SESSION['level_atom'] = find_level_atom(returned)
         except Exception:
             pass
-        try:
-            STATE['backup'] = snapshot_backup()['backup']
-        except Exception as e:
-            log('Send verified; local snapshot of the new state '
-                'failed (%s). The pre-send backup is kept.' % e)
+        STATE['backup'] = old_backup  # 1.0.51: no automatic snapshot
         STATE.update(stage='done', error=None)
         finish_progress('Sent and checked')
-        return {'verified': True, 'imported': len(files), 'backup': old_backup,
+        return {'verified': True, 'imported': len(files), 'backup': None,  # 1.0.51: none made
                 'diagnostic': diagnostic,
                 'uploadedFiles': len(changed), 'totalFiles': len(encoded)}
     finally:
@@ -1922,10 +1946,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
         # 1.0.39: local snapshot of exactly what was verified, so a
         # pack attach right after import is not refused "No backup
         # exists" (nothing was replaced, but edits still need one).
-        try:
-            STATE['backup'] = snapshot_backup()['backup']
-        except Exception as e:
-            log('World created; local snapshot failed (%s).' % e)
+        STATE['backup'] = None  # 1.0.51: no automatic snapshot
         STATE.update(stage='done', error=None,
                      selected={'container': name, 'levelName': display, **summary})
         finish_progress('Sent and checked')
@@ -1933,7 +1954,7 @@ def _send_import_new(storage, files, encoded, embedded=True, atom_names=None, no
                 'backup': STATE.get('backup'),
                 'container': name, 'created': True,
                 'diagnostic': diagnostic,
-                'note': note or 'New world created on Xbox -- nothing was replaced; a local snapshot of the new world was kept.'}
+                'note': note or 'New world created on Xbox -- nothing was replaced; no automatic backup was made.'}
     finally:
         if locked or getattr(storage, 'lock_ext', None):
             try: storage.release_lock(uploaded=created)
@@ -1993,16 +2014,19 @@ def preview_entity_experimental(body):
     if False:
         raise ToolError('Direct mob/entity editing is [experimental]; tick '
                         'the experimental acknowledgement first. Nothing was uploaded.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; [experimental] '
-                        'direct mob/entity editing refused.')
+    if not SESSION.get('files'):
+        raise ToolError('Download a world first.')
     try:
         return {'preview': moblab.experimental_entity_preview(
             health=body.get('health'), custom_name=body.get('custom_name'))}
     except minecraft.MinecraftError as e:
         raise ToolError(str(e))
 
+_ITEMS_CACHE = None
 def items_catalog():
+    global _ITEMS_CACHE
+    if _ITEMS_CACHE is not None:
+        return _ITEMS_CACHE
     icons = set()
     art = ROOT / 'ui' / 'art' / 'items'
     if art.is_dir():
@@ -2011,8 +2035,9 @@ def items_catalog():
     for e in items:
         e['icon'] = ('/art/items/%s.png' % e['id']) if e['id'] in icons else None
     ench = sorted(minecraft._enchant_map().keys())
-    return {'items': items, 'enchants': ench,
-            'effects': sorted(minecraft.EFFECT_IDS.keys())}
+    _ITEMS_CACHE = {'items': items, 'enchants': ench,
+                    'effects': sorted(minecraft.EFFECT_IDS.keys())}
+    return _ITEMS_CACHE
 
 # 1.0.44: named custom inventory presets, saved on this PC only.
 # Slots are re-validated on save against the verified catalog plus
@@ -2137,22 +2162,38 @@ def list_backups():
                             'created': meta.get('created'), 'atoms': len(meta.get('atoms') or {})})
     out.sort(key=lambda b: b.get('created') or b['name'], reverse=True)
     return {'backups': out,
-            'note': 'Backups are dated and made automatically on every '
-                    'download; snapshot makes another dated copy. Wockcraft '
-                    'cannot run scheduled backups while closed.'}
+            'note': 'No automatic backups (1.0.51). Save timestamped '
+                    'backup makes one on demand; backups already on '
+                    'disk from older versions still restore.'}
 
 def snapshot_backup():
     files = SESSION.get('files')
     if not files or not SESSION.get('container'):
         raise ToolError('Download a world first.')
+    # 1.0.51: an identical snapshot (same container, same file
+    # hashes) is reused instead of copying the whole world again.
+    inventory_now = {name: {'size': len(data), 'sha256': sha(data)}
+                     for name, data in files.items()}
+    base = DATA / 'backups'
+    if base.exists():
+        for d in sorted(base.iterdir(), reverse=True):
+            if not d.is_dir() or '-snapshot-' not in d.name:
+                continue
+            try:
+                meta = json.loads((d / 'backup.json').read_text(
+                    encoding='utf-8'))
+            except Exception:
+                continue
+            if (meta.get('container') == SESSION['container']
+                    and meta.get('atoms') == inventory_now):
+                return {'backup': str(d), 'reused': True}
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     backup = DATA / 'backups' / (stamp + '-snapshot-' +
              SESSION['container'].replace(',', '_').replace('/', '_'))
     backup.mkdir(parents=True, exist_ok=False)
-    inventory = {}
+    inventory = inventory_now
     for name, data in files.items():
         (backup / name.replace('/', '__').replace('\\', '__')).write_bytes(data)
-        inventory[name] = {'size': len(data), 'sha256': sha(data)}
     (backup / 'backup.json').write_text(json.dumps(
         {'container': SESSION['container'], 'etag': SESSION.get('etag'),
          'atoms': inventory, 'created': stamp}, indent=2))
@@ -2188,8 +2229,7 @@ def restore_preview(name, as_new=False):
     else:
         if not SESSION.get('container') or not SESSION.get('storage'):
             raise ToolError('xbox_not_connected')
-        if not STATE.get('backup'):
-            raise ToolError('No fresh backup of the target world; restore refused.')
+        pass  # 1.0.51: no automatic backup gate on restore
     try:
         meta = json.loads((folder / 'backup.json').read_text(encoding='utf-8'))
         if meta.get('schema') == 1 and isinstance(meta.get('containers'), list):
@@ -2295,8 +2335,8 @@ def _attach_base():
     files = SESSION.get('files')
     if not files:
         raise ToolError('Download a world first.')
-    if not STATE.get('backup'):
-        raise ToolError('No backup exists for this world; attach refused.')
+    if not SESSION.get('files'):
+        raise ToolError('Download a world first.')
     if SESSION.get('pending_kind') == 'files' and SESSION.get('pending_files'):
         return SESSION['pending_files'], bool(SESSION.get('pending_import')), True
     if SESSION.get('pending_kind') == 'edit' and SESSION.get('edited'):
@@ -2662,8 +2702,9 @@ def _schedule_tick(gen, minutes, seconds):
 
 def set_backup_schedule(minutes, _seconds=None):
     minutes = int(minutes or 0)
-    if minutes not in (0, 15, 30, 60):
-        raise ToolError('Scheduled backup must be off, 15, 30 or 60 minutes.')
+    if minutes:
+        raise ToolError('No automatic backups in 1.0.51; use Save '
+                        'timestamped backup when you want one.')
     SCHEDULE['gen'] += 1
     if SCHEDULE['timer']:
         SCHEDULE['timer'].cancel()
@@ -2675,9 +2716,9 @@ def set_backup_schedule(minutes, _seconds=None):
         timer.daemon = True
         SCHEDULE['timer'] = timer
         timer.start()
-    return {'minutes': minutes, 'last': SCHEDULE['last'],
-            'note': 'Scheduled backups run only while Wockcraft is open; '
-                    'they snapshot the downloaded world.'}
+    return {'minutes': 0, 'last': SCHEDULE['last'],
+            'note': 'No automatic backups; Save timestamped backup '
+                    'makes one on demand.'}
 
 def public_state():
     return {**STATE, 'step': ui_step(STATE.get('stage')),

@@ -107,7 +107,7 @@ class StandaloneImportTests(unittest.TestCase):
         storage = app.SESSION["storage"]
         self.assertTrue(result["verified"])
         self.assertTrue(result["created"])
-        self.assertTrue(result["backup"])  # 1.0.41 local snapshot
+        self.assertIsNone(result["backup"])  # 1.0.51: no automatic backup
         self.assertEqual(len(storage.created), 1)
         container, manifest = storage.created[0]
         self.assertTrue(container["fileName"].endswith(",savedgame"))
@@ -164,16 +164,17 @@ class StandaloneImportTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(storage.created, [])
         self.assertEqual(len(storage.updated), 1)
-        self.assertEqual(result["backup"], "/tmp/fake-backup")
+        self.assertIsNone(result["backup"])  # 1.0.51: none made
 
-    def test_replace_path_refuses_without_backup(self):
+    def test_no_download_imports_as_new_world(self):
+        # 1.0.51: no backup gate; without a downloaded world the
+        # import creates a new container and replaces nothing.
         self._preview()
-        app.SESSION.update(container="old,savedgame",
-                           manifest={"atoms": []}, etag="e1")
+        app.SESSION.update(container=None, manifest=None, etag=None)
         app.STATE["backup"] = None
-        with self.assertRaises(ToolError) as cm:
-            app.send_import(True)
-        self.assertIn("No backup exists", str(cm.exception))
+        result = app.send_import(True)
+        self.assertTrue(result["created"])
+        self.assertIsNone(result["backup"])
 
     def test_diagnostic_endpoint_serves_raw_level_dat(self):
         # Raw atom stashed after a failed parse is downloadable.
@@ -186,7 +187,7 @@ class StandaloneImportTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1017(self):
-        self.assertEqual(app.VERSION, "1.0.50")
+        self.assertEqual(app.VERSION, "1.0.51")
 
 
 if __name__ == "__main__":

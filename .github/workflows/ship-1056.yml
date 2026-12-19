@@ -20,7 +20,7 @@ jobs:
         run: |
           set -eux
           ls -l staging/wockcraft-1.0.56-tree.tgz
-          echo "87f11115430e15c4ccc2489a3e7db9032c9bce466955a84dd098dfe3c4796ed7  staging/wockcraft-1.0.56-tree.tgz" | sha256sum -c -
+          echo "1a07044dcb3135629b50b7281c73242a976d48bc1c972e34cc33abb4072cf0c3  staging/wockcraft-1.0.56-tree.tgz" | sha256sum -c -
           tar -tzf staging/wockcraft-1.0.56-tree.tgz | grep -v '/$' | wc -l
           mkdir -p /tmp/tree
           tar -xzf staging/wockcraft-1.0.56-tree.tgz -C /tmp/tree

@@ -21,18 +21,10 @@ jobs:
           count=$(tar tzf /tmp/staging/wockcraft-1.0.57-tree.tgz | grep -vc '/$' || true)
           echo "package files: $count"
           test "$count" = "306"
-          tar tzf /tmp/staging/wockcraft-1.0.57-tree.tgz | head -20
           mkdir -p /tmp/pkg && tar xzf /tmp/staging/wockcraft-1.0.57-tree.tgz -C /tmp/pkg
-          ls -la /tmp/pkg
-          root=/tmp/pkg
-          if [ ! -d "$root/desktop" ]; then
-            inner=$(find /tmp/pkg -mindepth 2 -maxdepth 3 -type d -name desktop | head -1)
-            test -n "$inner"
-            root=$(dirname "$inner")
-          fi
-          echo "package root: $root"
+          root=/tmp/pkg/wockcraft-app
           ls -la "$root"
-          grep -RIn '1\.0\.57' "$root/desktop" "$root/engine" "$root/README.md" | head -20
+          grep -RIn '1\.0\.57' "$root/desktop" "$root/engine" "$root/README.md" > /tmp/ver.txt; head -20 /tmp/ver.txt
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a "$root/." .
           git config user.name "github-actions[bot]"

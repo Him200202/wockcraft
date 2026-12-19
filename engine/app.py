@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.54'
+VERSION = '1.0.55'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -566,11 +566,31 @@ def _meta_cache_path():
     return DATA / 'world-meta-cache.json'
 
 
-def _meta_cache_get(container, cloud_at):
+def _meta_cache_load():
+    """1.0.55: read world-meta-cache.json once.  choose_game loads it
+    a single time for the whole list and writes it back once, instead
+    of reading+rewriting the whole file per world."""
+    try:
+        cache = json.loads(_meta_cache_path().read_text(encoding='utf-8'))
+        return cache if isinstance(cache, dict) else {}
+    except Exception:
+        return {}
+
+
+def _meta_cache_save(cache):
+    try:
+        _meta_cache_path().parent.mkdir(parents=True, exist_ok=True)
+        _meta_cache_path().write_text(json.dumps(cache), encoding='utf-8')
+    except Exception:
+        pass
+
+
+def _meta_cache_get(container, cloud_at, cache=None):
     if not cloud_at:
         return None
     try:
-        cache = json.loads(_meta_cache_path().read_text(encoding='utf-8'))
+        if cache is None:
+            cache = _meta_cache_load()
         hit = cache.get(container)
         if hit and hit.get('cloudAt') == cloud_at:
             meta = dict(hit.get('meta') or {})
@@ -589,23 +609,26 @@ def _meta_cache_get(container, cloud_at):
     return None
 
 
-def _meta_cache_put(container, cloud_at, meta):
+def _meta_cache_put(container, cloud_at, meta, cache=None):
+    """Stage one entry.  With a cache dict (choose_game) nothing hits
+    disk here -- the caller saves once; without one, save immediately
+    (old single-call behaviour).  Returns True if staged."""
     if not cloud_at or not meta.get('metaKnown'):
-        return
+        return False
     try:
-        cache = {}
-        try:
-            cache = json.loads(
-                _meta_cache_path().read_text(encoding='utf-8'))
-        except Exception:
-            cache = {}
-        keep = {k: v for k, v in meta.items()
-                if isinstance(v, (str, int, float, bool)) or v is None}
-        cache[container] = {'cloudAt': cloud_at, 'meta': keep}
-        _meta_cache_path().parent.mkdir(parents=True, exist_ok=True)
-        _meta_cache_path().write_text(json.dumps(cache), encoding='utf-8')
+        if cache is None:
+            cache = _meta_cache_load()
+            keep = {k: v for k, v in meta.items()
+                    if isinstance(v, (str, int, float, bool)) or v is None}
+            cache[container] = {'cloudAt': cloud_at, 'meta': keep}
+            _meta_cache_save(cache)
+        else:
+            keep = {k: v for k, v in meta.items()
+                    if isinstance(v, (str, int, float, bool)) or v is None}
+            cache[container] = {'cloudAt': cloud_at, 'meta': keep}
+        return True
     except Exception:
-        pass
+        return False
 
 LEVEL_META_MAX_BYTES = 16 * 1024 * 1024
 
@@ -931,6 +954,8 @@ def choose_game(index):
               for c in containers]
     worlds.sort(key=lambda w: w.get('cloudAt') or '', reverse=True)
     total = len(worlds)
+    meta_cache = _meta_cache_load()  # 1.0.55: once for the whole list
+    meta_dirty = False
     for i, world in enumerate(worlds):
         # Mode/name/last-played/cheats/achievements/size/thumbnail per
         # row, best-effort. No mode filter: Survival, Creative,
@@ -942,14 +967,19 @@ def choose_game(index):
             # UI row offers the read-only diagnostic, never edit.
             world.update(settings=True, previewUrl=None)
             continue
-        meta = _meta_cache_get(world['container'], world.get('cloudAt'))
+        meta = _meta_cache_get(world['container'], world.get('cloudAt'),
+                               meta_cache)
         if meta is None:
             meta = fetch_world_meta(storage, world['container'])
-            _meta_cache_put(world['container'], world.get('cloudAt'), meta)
+            if _meta_cache_put(world['container'], world.get('cloudAt'),
+                               meta, meta_cache):
+                meta_dirty = True
         if meta.get('sizeBytes') is None:
             meta.pop('sizeBytes', None)
         world.update(meta)
         world['previewUrl'] = world_preview_url(world['container']) if world.get('preview') else None
+    if meta_dirty:
+        _meta_cache_save(meta_cache)  # 1.0.55: one write for the list
     finish_progress()
     STATE.update(stage='download', worlds=worlds, error=None)
     return worlds

@@ -27,6 +27,8 @@ if errorlevel 1 (
   move /y "%DIST%\WockcraftEngine.exe" "%DIST%\Wockcraft.exe" >nul
   exit /b 1
 )
+rem 1.0.55: WebView2 *.xml are API docs only; the runtime never loads them.
+del /q "%DIST%\Microsoft.Web.WebView2.*.xml" >nul 2>nul
 if not exist "%DIST%\Wockcraft.exe" (
   echo shell publish produced no Wockcraft.exe
   exit /b 1

@@ -322,6 +322,37 @@ class _NativeDB:
         finally:
             self.lib.leveldb_iter_destroy(it)
 
+    def matching_items(self, predicate):
+        """1.0.55: ([(key, value) for keys matching predicate], total
+        key count).  The value bytes are copied out of LevelDB only
+        for matching keys -- chunk/actor values (the bulk of a big
+        world) are never copied through Python on a player scan."""
+        found, total = [], 0
+        it = self.lib.leveldb_create_iterator(self.db, self._ro)
+        try:
+            self.lib.leveldb_iter_seek_to_first(it)
+            while self.lib.leveldb_iter_valid(it):
+                total += 1
+                n = ctypes.c_size_t()
+                ptr = self.lib.leveldb_iter_key(it, ctypes.byref(n))
+                key = ctypes.string_at(ptr, n.value) if ptr else b""
+                if predicate(key):
+                    n = ctypes.c_size_t()
+                    ptr = self.lib.leveldb_iter_value(it, ctypes.byref(n))
+                    found.append((key, ctypes.string_at(ptr, n.value)
+                                  if ptr else b""))
+                self.lib.leveldb_iter_next(it)
+            err = ctypes.c_char_p()
+            self.lib.leveldb_iter_get_error(it, ctypes.byref(err))
+            self._check(err, "read the whole database")
+        finally:
+            self.lib.leveldb_iter_destroy(it)
+        return found, total
+
+    def key_count(self):
+        """1.0.55: total keys, copying keys only, never values."""
+        return self.matching_items(lambda k: False)[1]
+
     def digest_except(self, skip):
         """(key count, sha256) of every key/value except ``skip``.  This
         is the proof that a player edit changed nothing else."""
@@ -619,7 +650,7 @@ def read_player(files, key=None):
         db_path = _materialise(raw, tmp)
         with _NativeDB(db_path) as db:
             _raw, _name, player = _read_player_from(db, key)
-            keys = sum(1 for _k, _v in db.items())
+            keys = db.key_count()  # 1.0.55: keys only, no chunk values copied
         out = _summary(player, key)
         out.update({"dbFiles": sorted(raw), "keys": keys,
                     "library": availability()["library"]})
@@ -637,11 +668,11 @@ def read_players(files):
     with tempfile.TemporaryDirectory(prefix="wockcraft-leveldb-") as tmp:
         db_path = _materialise(raw, tmp)
         with _NativeDB(db_path) as db:
-            found, keys = {}, 0
-            for k, v in db.items():
-                keys += 1
-                if _PLAYER_KEY.match(k):
-                    found[k] = v
+            # 1.0.55: only player values are copied out; chunk/actor
+            # values stay in LevelDB.
+            pairs, keys = db.matching_items(
+                lambda k: bool(_PLAYER_KEY.match(k)))
+            found = dict(pairs)
         players = []
         for k in sorted(found, key=lambda x: (x != LOCAL_PLAYER_KEY, x)):
             try:
@@ -1005,7 +1036,8 @@ def apply_player_edits(files, edits, backup_confirmed=False, compact=False,
             # exist too -- never a silent wrong-key edit.
             player_keys = sorted(
                 k.decode("utf-8", "surrogateescape")
-                for k, _v in db.items() if _PLAYER_KEY.match(k))
+                for k, _v in db.matching_items(
+                    lambda k: bool(_PLAYER_KEY.match(k)))[0])
             keys, digest = db.digest_except(key)
             # 1.0.44: custom-preset addon ids only if a bound pack in
             # this exact file set declares them.

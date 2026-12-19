@@ -136,9 +136,9 @@ class WeirdHeaderTests(unittest.TestCase):
 
 class VersionTests(unittest.TestCase):
     def test_version_1016(self):
-        self.assertEqual(app.VERSION, "1.0.54")
+        self.assertEqual(app.VERSION, "1.0.55")
         html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text(encoding='utf-8')
-        self.assertIn("v1.0.54", html)
+        self.assertIn("v1.0.55", html)
 
 
 if __name__ == "__main__":

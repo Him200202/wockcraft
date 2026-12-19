@@ -1,6 +1,11 @@
 # Wockcraft
 
-The only known Xbox cloud save editor for Minecraft. Safe, open source, no malware — nothing installs on your Xbox. GNU GPL v3.0 — see LICENSE, NOTICE, CREDITS.md. Not affiliated with Mojang or Microsoft. Not an official Minecraft product.
+Xbox-only Minecraft Bedrock cloud world editor. Pitch black, Minecraft
+accents, static banner. Subtitle: Minecraft Xbox World Modification.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage),
+GNU GPL v3.0 — see LICENSE, NOTICE, CREDITS.md. Not affiliated with
+Mojang or Microsoft. Not an official Minecraft product.
 
 ## What it does
 - Sign in through the Windows Xbox app (broker), list Minecraft cloud
@@ -27,7 +32,7 @@ The only known Xbox cloud save editor for Minecraft. Safe, open source, no malwa
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.54 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.55 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -855,6 +860,10 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.55 additions
+
+- Speed, fastest-to-fix wins only: LevelDB player scans copy only player values out of the database (chunk/actor values stay put; the other-keys digest proof is unchanged); the world-list metadata cache loads once and saves once per list instead of reading+rewriting per world; Import Package intermediate payloads are stored, not recompressed, since they are only unzipped again; packaging drops dead bundle weight (ui/art *.b64 GitHub carriers and WebView2 *.xml docs, neither loaded at runtime).
 
 ## 1.0.54 additions
 

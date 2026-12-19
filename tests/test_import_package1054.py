@@ -1,4 +1,4 @@
-"""1.0.54 Import Package: zip -> scan (writes nothing) -> confirm ->
+"""1.0.55 Import Package: zip -> scan (writes nothing) -> confirm ->
 persistent library with real extracted thumbnails; apply reuses the
 Import queue / Script Injects. Synthetic fixtures only."""
 import base64, io, json, os, struct, subprocess, sys, tempfile

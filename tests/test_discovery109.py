@@ -79,7 +79,7 @@ if __name__ == '__main__':
 
 
 class AutoSelect1054(unittest.TestCase):
-    """1.0.54: confident Minecraft match skips the game picker."""
+    """1.0.55: confident Minecraft match skips the game picker."""
 
     def select(self, titles):
         games, _ = discovery.discover_with_diagnostics(FakeBroker(titles))

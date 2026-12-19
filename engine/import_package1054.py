@@ -67,8 +67,11 @@ def _stem(path):
 
 
 def _zip_bytes(files):
+    # 1.0.55: ZIP_STORED -- these payloads are only ever unzipped again
+    # (moblab.read_pack / library apply), so recompressing subfolder
+    # payloads on scan was pure waste.  Same entries, same order.
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as z:
         for name in sorted(files):
             z.writestr(name, files[name])
     return buf.getvalue()

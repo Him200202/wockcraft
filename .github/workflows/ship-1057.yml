@@ -1,0 +1,32 @@
+name: ship-1057
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Replace tree with 1.0.57 package
+        run: |
+          set -euo pipefail
+          git fetch origin wock1057-staging
+          mkdir -p /tmp/staging
+          git --work-tree=/tmp/staging checkout origin/wock1057-staging -- wockcraft-1.0.57-tree.tgz
+          test "$(stat -c%s /tmp/staging/wockcraft-1.0.57-tree.tgz)" = "10025669"
+          echo "7d2cc0b69a0e31fc6ba0f1b35104928cf2824ca55c7047160f63f67be34ac391  /tmp/staging/wockcraft-1.0.57-tree.tgz" | sha256sum -c -
+          count=$(tar tzf /tmp/staging/wockcraft-1.0.57-tree.tgz | grep -vc '/$' || true)
+          echo "package files: $count"
+          mkdir -p /tmp/pkg && tar xzf /tmp/staging/wockcraft-1.0.57-tree.tgz -C /tmp/pkg
+          grep -RIn '1\.0\.57' /tmp/pkg/desktop /tmp/pkg/engine /tmp/pkg/README.md | head -20
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/pkg/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Wockcraft 1.0.57: All players live effects + saved stats for everyone in world"
+          git push origin HEAD:main

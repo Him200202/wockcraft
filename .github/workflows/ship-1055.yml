@@ -1,0 +1,31 @@
+name: Ship 1.0.55 tree to main (one-off)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wock1055-staging
+          fetch-depth: 0
+      - name: Ship tree to main
+        run: |
+          set -eux
+          echo "600b87c0cf6dce151b8d835122dd8cdc2d2fe403e9f7351b513ad0ae24cd8d8b  wockcraft-1.0.55-tree.tgz" | sha256sum -c -
+          mkdir -p /tmp/tree
+          tar -xzf wockcraft-1.0.55-tree.tgz -C /tmp/tree --strip-components=1
+          test "$(find /tmp/tree -type f | wc -l)" -eq 298
+          grep -R "VERSION = '1.0.55'" /tmp/tree
+          git config user.name "Him200202"
+          git config user.email "Him200202@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          rsync -a --delete --exclude '.git' --exclude '.github/workflows/' /tmp/tree/ ./
+          git add -A
+          git status
+          git commit -m "Wockcraft 1.0.55: fastest speed fixes"
+          git push origin main
+          git push origin --delete wock1055-staging

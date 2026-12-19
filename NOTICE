@@ -39,6 +39,16 @@ Jean-loup Gailly and Mark Adler under the zlib License. Both licence texts ship 
 (LEVELDB-MCPE-LICENSE.txt, ZLIB-LICENSE.txt); scripts/build_leveldb_mcpe.bat is the build, with its two patches
 documented there. Neither Google Inc. nor the LevelDB contributors endorse Wockcraft.
 
+Wockcraft 1.0.56 also bundles nethernet-proxy.exe, built in CI from
+FlowLabsWorks/NetherNetProxy v0.2.1 (https://github.com/FlowLabsWorks/NetherNetProxy),
+Copyright (c) 2026 FlowLabsWorks, under the MIT License. It is the Servers
+tab LAN proxy that advertises Bedrock servers to an Xbox on the same network.
+Its licence and third-party notices ship in the app bundle
+(NETHERNETPROXY-LICENSE.txt, NETHERNETPROXY-THIRD-PARTY.md); a copy of the
+licence is also in licenses/NETHERNETPROXY-LICENSE.txt. FlowLabsWorks does
+not endorse Wockcraft. Server names on the Servers tab belong to their
+owners; Wockcraft is not affiliated with them.
+
 ADDITIONAL TERMS (GNU General Public License version 3, section 7)
 
 These terms apply to the material NotHGM added to Save Garage, as permitted by section 7 of the licence, starting with

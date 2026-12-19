@@ -10,7 +10,7 @@ class T(unittest.TestCase):
   # 1.0.42: one multi-file Import input (opened by the Import button,
   # no accept filter so content detection decides) + the world icon.
   inputs=re.findall(r'<input type="file"[^>]*>',HTML)
-  self.assertEqual(len(inputs),4)  # + 1.0.53 inject picker, 1.0.55 package picker
+  self.assertEqual(len(inputs),4)  # + 1.0.53 inject picker, 1.0.56 package picker
   imp=[i for i in inputs if 'importFiles' in i][0]
   self.assertIn('multiple',imp); self.assertNotIn('accept=',imp); self.assertNotIn('disabled',imp)
   self.assertIn("if(el.type==='file'||['importBtn','importApply'].includes(el.id)){el.disabled=false;return}",HTML)
@@ -29,7 +29,7 @@ class T(unittest.TestCase):
   self.assertIn('hasUnsavedEdits()||!pendingSendLabel',HTML)
   self.assertEqual(HTML.count('>Send to Xbox</button>'),1)
  def test_version(self):
-  self.assertEqual(app.VERSION,'1.0.55'); self.assertIn('v1.0.55',HTML)
-  self.assertIn('1.0.55',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+  self.assertEqual(app.VERSION,'1.0.56'); self.assertIn('v1.0.56',HTML)
+  self.assertIn('1.0.56',(ROOT/'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
   self.assertIn('## 1.0.31 additions',(ROOT/'README.md').read_text(encoding='utf-8'))
 if __name__=='__main__': unittest.main()

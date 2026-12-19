@@ -183,21 +183,21 @@ class SeededWorldTests(unittest.TestCase):
     def test_standalone_ui(self):
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text(encoding='utf-8')
-        self.assertIn("STANDALONE_TABS=['import']", html)
+        self.assertIn("STANDALONE_TABS=['import','servers']", html)
         self.assertIn('id="customSeedFold"', html)  # 1.0.42
         self.assertIn("data-requires-world", html)
         self.assertIn('id="panel-import"', html)
         self.assertEqual(html.count(">Send to Xbox</button>"), 1)
         self.assertNotIn("panel-catalog", html)  # removed in 1.0.19
-        self.assertIn("Import works standalone", html)
+        self.assertIn("Import and Servers work standalone", html)
 
 
 class VersionTests(unittest.TestCase):
     def test_version_1018(self):
-        self.assertEqual(app.VERSION, "1.0.55")
+        self.assertEqual(app.VERSION, "1.0.56")
         html = (Path(__file__).resolve().parent.parent
                 / "ui" / "index.html").read_text(encoding='utf-8')
-        self.assertIn("v1.0.55", html)
+        self.assertIn("v1.0.56", html)
 
 
 if __name__ == "__main__":

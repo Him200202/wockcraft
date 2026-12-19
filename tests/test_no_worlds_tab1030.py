@@ -1,5 +1,5 @@
 """1.0.30: no Worlds tab in the editor (Professor). World choice is
-the Download step; editor tabs World / Player / Inventory / Import."""
+the Download step; editor tabs World / Player / Inventory / Import / Servers (1.0.56, Professor)."""
 import re, sys, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -8,16 +8,16 @@ from engine import app
 HTML = (ROOT / 'ui' / 'index.html').read_text(encoding='utf-8')
 
 class NoWorldsTab1030Tests(unittest.TestCase):
-    def test_editor_tabs_exactly_four(self):
+    def test_editor_tabs_exactly_five(self):
         tabs = re.findall(r'class="round" role="tab"[^>]*data-tab="(\w+)"', HTML)
-        self.assertEqual(tabs, ['world', 'player', 'inventory', 'import'])
+        self.assertEqual(tabs, ['world', 'player', 'inventory', 'import', 'servers'])
         panels = re.findall(r'class="tab-panel" id="panel-(\w+)"', HTML)
-        self.assertEqual(panels, ['world', 'player', 'inventory', 'import'])
+        self.assertEqual(panels, ['world', 'player', 'inventory', 'import', 'servers'])
         for gone in ('tab-worlds', 'panel-worlds', 'data-tab="worlds"',
                      'data-count="worlds"', "selectTab('worlds')",
                      'Export world (.mcworld)'):
             self.assertNotIn(gone, HTML, gone)
-        self.assertIn("STANDALONE_TABS=['import']", HTML)
+        self.assertIn("STANDALONE_TABS=['import','servers']", HTML)
         self.assertIn("selectTab('import')}", HTML)  # gated fallback
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
 
@@ -43,9 +43,9 @@ class NoWorldsTab1030Tests(unittest.TestCase):
             self.assertIn(hook, HTML)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.55')
-        self.assertIn('v1.0.55', HTML)
-        self.assertIn('1.0.55', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertEqual(app.VERSION, '1.0.56')
+        self.assertIn('v1.0.56', HTML)
+        self.assertIn('1.0.56', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.30 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':

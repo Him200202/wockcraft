@@ -32,7 +32,7 @@ Mojang or Microsoft. Not an official Minecraft product.
 
 ## Build / release
 GitHub Actions "Build Wockcraft.exe (Windows)" builds the desktop app
-(C# WebView2 shell + engine). Tag v1.0.55 to publish; sign
+(C# WebView2 shell + engine). Tag v1.0.56 to publish; sign
 SHA256SUMS.txt locally with scripts/sign_release.py and the private key
 kept outside the repo (~/workspace/wockcraft-update-private.key).
 
@@ -860,6 +860,15 @@ kept outside the repo (~/workspace/wockcraft-update-private.key).
 - Cloud only, never "delete everywhere": fully quit Minecraft first, and the console's local copy may re-upload the world or raise a sync conflict on the next launch — unknown until a throwaway-world live test. The broker's DELETE gate widened only to the lock release or one saved game (single segment, no query, SETTINGS refused there too).
 - The backup is genuinely restorable: List dated backups marks it a deleted-world backup and offers Restore as new world, which sends it over the standalone-import new-container plumbing (proven live 2026-12-10) under a fresh `WORLD<id>` container — no downloaded world needed, nothing replaced, opaque atoms byte-for-byte. It is a new cloud world, not the old container resurrected. Ordinary backup restore is unchanged.
 - Unproven live until Professor's throwaway-world Xbox test: make a disposable world, let it sync, fully quit Minecraft, delete it in Wockcraft, check the cloud list, then launch Minecraft and see whether the console copy brings it back.
+
+## 1.0.56 additions
+
+- Servers tab (in Edit, after Import; standalone — no sign-in, no downloaded world): join popular/custom Bedrock servers from Xbox. **Your Xbox must be ON Minecraft to join and play** — the opposite of editing, where Minecraft must be quit. Press Join, then on Xbox Play > Worlds > LAN Games and tap the server; it connects twice in a row, which is normal. Keep the PC/Wockcraft open until in-game, then the proxy can stop.
+- How: Wockcraft starts a bundled LAN transfer proxy on this PC — FlowLabsWorks/NetherNetProxy (MIT), pinned to v0.2.1 and built in CI from that tag, never reimplemented here. It advertises each chosen server as a LAN world (UDP 7551); the Xbox joins it, gets transferred, and reconnects to the real server with its own identity. Game traffic then runs Xbox-to-server directly. Several favorites can advertise at once. Xbox and PC must be on the same network; online play needs Game Pass; first Join may prompt Windows Firewall to allow UDP. Unofficial; may break on Minecraft updates. A local build without the proxy binary says so plainly instead of pretending.
+- Curated servers (27, all port 19132): DonutSMP, AkumaMC, ManaCube, InPVP, OPBlocks, EnchantedMC, Complex, Minecadia, BagelSMP, TalonMC, Zeqa, JartexNetwork, Hoplite, FadeCloud, LemonCloud, SunRealms, Mineplex, VortexNetwork, MellowCraft, Lifesteal, CherryCraft, Venity, NetherGames, Advancius, SimpleSurvival, BlockRealms, BlossomCraft. Addresses from public Bedrock listings, then every one checked live 2026-12-18 via GET /v1/join (HTTPS first, then HTTP) — only servers that answered are listed; PikaNetwork, Hyperlands and others that gave no NetherNet answer at their listed Bedrock addresses were dropped, not guessed. Search box filters the list. Check button re-checks live and reports players/version and whether it answered HTTPS or only HTTP (Xbox 26.70+ needs HTTPS, so HTTP-only servers may fail after the transfer — unproven per server until an Xbox test). Hypixel is Java-only and never listed.
+- Server images: each card (curated, custom, favorite, featured) fetches the server's own icon at runtime from its website — /favicon.ico, then apple-touch-icon, then homepage icon links / og:image — validates the image bytes (magic bytes, 512 KB cap, no SVG), and caches it on this PC only (server-images/ in the app data folder, source URL kept, re-fetched weekly; misses retry daily). No server logos are bundled in the repo or zip. No image found means a plain initial-letter tile, never fake art.
+- Join all button starts the proxy for every favorite at once; single Join per server otherwise.
+- Custom servers (name/address/port) and favorites save on this PC only (servers.json). Featured servers (The Hive, CubeCraft, Lifeboat, Mineville, Galaxite, Enchanted) are labelled already in game under Play > Servers. Fallback panel: BedrockConnect add-friend method (BCMain gamertags); DNS method warned broken since Minecraft 26.70.
 
 ## 1.0.55 additions
 

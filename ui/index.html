@@ -5783,6 +5783,19 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 .pkg-meta{font-size:.78rem;color:var(--sg-text-3,#a8a8a8);overflow-wrap:anywhere}
 .pkg-desc{font-size:.82rem;color:var(--sg-text-2,#d9d9d9);overflow-wrap:anywhere}
 .pkg-actions{display:flex;gap:.45rem;margin-top:auto;padding-top:.45rem}
+/* 1.0.56 Servers tab */
+.srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.7rem;margin:.7rem 0}
+.srv-card{border:1px solid var(--sg-line-1,#262626);border-radius:12px;background:var(--sg-surface-1,#0a0a0a);display:flex;flex-direction:column;padding:.7rem .8rem;gap:.25rem}
+.srv-name{font-weight:700;color:var(--sg-text-1,#fff);overflow-wrap:anywhere}
+.srv-addr{font-size:.8rem;color:var(--sg-text-3,#a8a8a8);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.srv-note{font-size:.82rem;color:var(--sg-text-2,#d9d9d9);overflow-wrap:anywhere}
+.srv-status{font-size:.8rem;color:var(--sg-text-3,#a8a8a8);overflow-wrap:anywhere}
+.srv-actions{display:flex;gap:.45rem;margin-top:auto;padding-top:.45rem;flex-wrap:wrap}
+.srv-fav[aria-pressed="true"]{color:#ffd166;border-color:#ffd166}
+.srv-head{display:flex;gap:.6rem;align-items:center}
+.srv-img,.srv-tile{width:48px;height:48px;border-radius:10px;flex:0 0 48px;object-fit:cover;background:#050505;border:1px solid var(--sg-line-1,#262626)}
+.srv-tile{display:grid;place-items:center;font-size:1.35rem;font-weight:800;color:var(--sg-text-2,#d9d9d9)}
+.srv-search{width:100%;max-width:420px}
 .pkg-scan{border:1px solid var(--sg-line-1,#262626);border-radius:12px;padding:.7rem .9rem;margin:.7rem 0}
 </style>
 </head>
@@ -5890,7 +5903,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.55. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.55</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.56. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.56</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -5924,9 +5937,9 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 <div class="row"><button class="btn" id="opsSnapshot" type="button">Save timestamped backup</button><a class="btn" href="/api/export">Export .mcworld</a><button class="btn primary" id="openEditor" type="button">Open editor</button></div>
 <p class="ok" id="opsNote"></p></div>
 <div class="panel" id="editorCard" hidden>
-<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Send back to Xbox (recompiles your edits automatically). World / Player / Inventory stay disabled until a world is loaded — Import works standalone for a .mcworld, no download needed.</div>
+<div class="callout" id="downloadFirst"><b>Download a world first.</b> Flow: 1 Download a world &rarr; 2 Edit (fields fill with its real values) &rarr; 3 Send back to Xbox (recompiles your edits automatically). World / Player / Inventory stay disabled until a world is loaded — Import and Servers work standalone, no download or sign-in needed.</div>
 <div class="edit-nav" data-edit-nav><div class="en-row"><span class="en-save"><h1 class="en-t" id="editorTitle">World</h1><span id="summary"></span></span></div>
-<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world" tabindex="0" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-import" aria-selected="false" aria-controls="panel-import" tabindex="-1" data-tab="import"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="import"></span></span><span class="lbl">Import</span></button></div></div>
+<div class="sections" role="tablist" aria-label="What to edit"><button class="round" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world" tabindex="0" data-tab="world"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg><span class="tag" data-count="world"></span></span><span class="lbl">World</span></button><button class="round" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" tabindex="-1" data-tab="player"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="tag" data-count="player"></span></span><span class="lbl">Player</span></button><button class="round" role="tab" id="tab-inventory" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-tab="inventory"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg><span class="tag" data-count="inventory"></span></span><span class="lbl">Inventory</span></button><button class="round" role="tab" id="tab-import" aria-selected="false" aria-controls="panel-import" tabindex="-1" data-tab="import"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="tag" data-count="import"></span></span><span class="lbl">Import</span></button><button class="round" role="tab" id="tab-servers" aria-selected="false" aria-controls="panel-servers" tabindex="-1" data-tab="servers"><span class="disc"><svg class="icon" aria-hidden="true"><use href="#i-console"/></svg><span class="tag" data-count="servers"></span></span><span class="lbl">Servers</span></button></div></div>
 
 
 
@@ -6148,7 +6161,28 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
 
 
 
-<div class="editor-foot">
+
+<section class="tab-panel" id="panel-servers" role="tabpanel" aria-labelledby="tab-servers" hidden>
+<div class="callout info"><b>Your Xbox must be ON Minecraft to join and play.</b> This is the opposite of editing: for editing you quit Minecraft, for servers you open it. Keep this PC and Wockcraft open until you are in the server — then you can stop the proxy or close Wockcraft.</div>
+<div class="section-head"><h2>Servers</h2><p>Popular Bedrock servers Xbox cannot add by itself. Press Join, then on Xbox go to <b>Play &gt; Worlds &gt; LAN Games</b> and tap the server. It connects twice in a row — that is normal, wait for the second one. No sign-in and no downloaded world needed. Xbox and this PC must be on the same network (same Wi-Fi/router, not guest Wi-Fi). Online play needs Game Pass. This is unofficial and may break when Minecraft updates; the first Join may ask Windows Firewall to allow UDP — allow it on your private network.</p></div>
+<div class="row"><span class="detail" id="srvProxyState">Checking proxy…</span><button class="btn" id="srvStop" type="button" hidden>Stop proxy</button><button class="btn" id="srvJoinAll" type="button">Join all</button></div>
+<div class="section-head"><h2>Popular servers</h2><p>Server images are fetched from each server&rsquo;s own website and cached on this PC — none are bundled with Wockcraft; a letter tile means no image was found. Status is checked live when you press Check; a server that only answers over HTTP may fail on Xbox 26.70+, which needs HTTPS — that is the server&rsquo;s side, not your Xbox.</p></div>
+<div class="row"><input type="search" class="srv-search" id="srvSearch" placeholder="Search servers…" aria-label="Search servers"></div>
+<div class="srv-grid" id="srvCurated"></div>
+<div class="section-head"><h2>Your servers</h2><p>Add any Bedrock server by address. Saved on this PC only.</p></div>
+<div class="fields"><div class="field"><span class="name">Name</span><div class="inputs"><input type="text" id="srvCustomName" maxlength="48" placeholder="My server"></div></div>
+<div class="field"><span class="name">Address</span><div class="inputs"><input type="text" id="srvCustomAddr" placeholder="play.example.com"></div></div>
+<div class="field"><span class="name">Port</span><div class="inputs"><input type="number" id="srvCustomPort" min="1" max="65535" value="19132"></div></div></div>
+<div class="row"><button class="btn primary" id="srvCustomAdd" type="button">Save server</button></div>
+<div class="srv-grid" id="srvCustom"></div>
+<div class="section-head"><h2>Featured — already in game</h2><p>These are already on Xbox under Play &gt; Servers. No proxy, no Wockcraft needed.</p></div>
+<div class="srv-grid" id="srvFeatured"></div>
+<details class="wc-fold"><summary>If Join does not work — BedrockConnect fallback</summary>
+<div class="group"><p class="detail">BedrockConnect is a free third-party server list. Add-friend method: in Minecraft, open the friends/social menu, search the gamertag <b>BCMain</b> (or BCMain1 / BCMain2 / BCMain3) and add it as a friend. Wait about 30 seconds, go back to Play, and join the BCMain world that appears in your friends list — then type the server address and port there. It may remove inactive friends after a few days; just add it again.</p>
+<p class="detail"><b>DNS method warning:</b> changing your Xbox DNS to BedrockConnect&rsquo;s used to work, but it is broken / not working as intended since Minecraft 26.70. Do not rely on it; use the add-friend method or the Join buttons above.</p></div></details>
+</section>
+
+<div class="editor-foot" id="editorFoot">
 <ul class="changes" id="changes"></ul>
 <div class="callout danger">Uploading to Xbox will force Microsoft to close Minecraft currently running on your console and update its save data. Save and close the game first. Otherwise, your current unsaved progress will be permanently lost.</div>
 <div class="row"><button class="btn primary" id="editorSend" type="button">Go to Send back</button></div></div>
@@ -6173,7 +6207,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.55</span></span>
+      <span class="foot-actions"><span id="version">v1.0.56</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6384,7 +6418,8 @@ async function sendToXbox(btn){
 $('send').onclick=e=>sendToXbox(e.currentTarget);
 function selectTab(name){document.querySelectorAll('.round[data-tab]').forEach(t=>{const on=t.dataset.tab===name;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
  document.querySelectorAll('.tab-panel').forEach(pn=>pn.hidden=pn.id!=='panel-'+name);
- if(name==='inventory')loadGiveItems();else if(name==='player'){loadItems();loadPowers()}}
+ const foot=$('editorFoot');if(foot)foot.hidden=name==='servers';
+ if(name==='inventory')loadGiveItems();else if(name==='player'){loadItems();loadPowers()}else if(name==='servers')loadServers()}
 document.querySelectorAll('.round[data-tab]').forEach(t=>t.onclick=()=>selectTab(t.dataset.tab));
 $('snapshot').onclick=()=>runBusy($('snapshot'),'Saving backup…',async()=>{const j=await api('/api/backups/snapshot');
  $('backupNote').textContent='Snapshot saved: '+j.backup});
@@ -7125,7 +7160,7 @@ $('opBuildDelete').onclick=()=>runBusy($('opBuildDelete'),'Deleting…',async()=
 
 // Editor gate: mods disabled until a saved world is downloaded/loaded
 let worldLoaded=false;
-const STANDALONE_TABS=['import'];
+const STANDALONE_TABS=['import','servers'];
 function gateEditor(loaded){worldLoaded=!!loaded;
  $('downloadFirst').hidden=worldLoaded;
  document.querySelectorAll('.round[data-tab]').forEach(t=>{
@@ -7141,6 +7176,66 @@ function gateEditor(loaded){worldLoaded=!!loaded;
    el.disabled=el.hasAttribute('data-unavailable')||(!worldLoaded&&(!standalone||!!el.closest('[data-requires-world]')||el.hasAttribute('data-apply-seed')))});});
  const cur=document.querySelector('.round[data-tab][aria-selected="true"]');
  if(!worldLoaded&&cur&&!STANDALONE_TABS.includes(cur.dataset.tab))selectTab('import')}
+/* 1.0.56: Servers tab. Join starts the bundled LAN proxy on this PC;
+   the Xbox must be ON Minecraft (opposite of editing). */
+let SRV={curated:[],custom:[],favorites:[],featured:[],proxy:null};
+function srvKey(s){return s.address+':'+s.port}
+function srvImg(s){
+ const letter=esc((s.name||'?').trim().charAt(0).toUpperCase()||'?');
+ const src='/api/servers/image?address='+encodeURIComponent(s.address||s.site||'')+(s.site?'&site='+encodeURIComponent(s.site):'');
+ return '<span class="srv-tile" aria-hidden="true">'+letter+'</span><img class="srv-img" alt="" loading="lazy" src="'+src+'" onerror="this.remove()" onload="this.previousElementSibling.remove()">'}
+function srvCard(s,custom){
+ const fav=SRV.favorites.includes(srvKey(s));
+ return '<div class="srv-card"><div class="srv-head">'+srvImg(s)+'<span><span class="srv-name">'+esc(s.name)+(s.unverified?' [unverified]':'')+'</span><br>'
+ +'<span class="srv-addr">'+esc(s.address)+':'+esc(s.port)+'</span></span></div>'
+ +(s.note?'<span class="srv-note">'+esc(s.note)+'</span>':'')
+ +'<span class="srv-status" id="srv-status-'+esc(srvKey(s).replace(/[^a-z0-9]/gi,'-'))+'">Not checked yet.</span>'
+ +'<div class="srv-actions"><button class="btn primary" type="button" data-srv-join="'+esc(srvKey(s))+'">Join</button>'
+ +'<button class="btn" type="button" data-srv-check="'+esc(srvKey(s))+'">Check</button>'
+ +'<button class="btn srv-fav" type="button" aria-pressed="'+fav+'" data-srv-fav="'+esc(srvKey(s))+'">'+(fav?'★ Favorite':'☆ Favorite')+'</button>'
+ +(custom?'<button class="btn" type="button" data-srv-del="'+esc(srvKey(s))+'">Delete</button>':'')
+ +'</div></div>'}
+function srvFind(key){return SRV.curated.concat(SRV.custom).find(s=>srvKey(s)===key)}
+function srvRender(){
+ const q=($('srvSearch').value||'').trim().toLowerCase();
+ const shown=SRV.curated.filter(s=>!q||(s.name+' '+s.address+' '+(s.note||'')).toLowerCase().includes(q));
+ $('srvCurated').innerHTML=shown.length?shown.map(s=>srvCard(s,false)).join(''):'<p class="detail">No servers match that search.</p>';
+ $('srvCustom').innerHTML=SRV.custom.length?SRV.custom.map(s=>srvCard(s,true)).join(''):'<p class="detail">No saved servers yet.</p>';
+ $('srvFeatured').innerHTML=SRV.featured.map(f=>'<div class="srv-card"><div class="srv-head">'+srvImg(f)+'<span><span class="srv-name">'+esc(f.name)+'</span><br><span class="srv-addr">Play &gt; Servers on Xbox</span></span></div></div>').join('');
+ const p=SRV.proxy||{};
+ $('srvProxyState').textContent=p.detail||'';
+ $('srvStop').hidden=!p.running;
+ document.querySelectorAll('[data-srv-join]').forEach(b=>b.onclick=()=>runBusy(b,'Starting proxy…',async()=>{
+  const s=srvFind(b.dataset.srvJoin);const r=await api('/api/servers/join',{servers:[s]});
+  SRV.proxy=r.proxy;srvRender();
+  showToast('Now on Xbox: Play > Worlds > LAN Games, tap '+s.name+'. It connects twice — normal.','ok',9000)}));
+ document.querySelectorAll('[data-srv-check]').forEach(b=>b.onclick=()=>runBusy(b,'Checking…',async()=>{
+  const s=srvFind(b.dataset.srvCheck);const r=await api('/api/servers/check',s);
+  const el=$('srv-status-'+srvKey(s).replace(/[^a-z0-9]/gi,'-'));
+  if(el)el.textContent=r.check.detail+(r.check.online&&!r.check.https?' Xbox 26.70+ needs HTTPS, so the join may fail after the transfer.':'')}));
+ document.querySelectorAll('[data-srv-fav]').forEach(b=>b.onclick=()=>runBusy(b,'Saving…',async()=>{
+  const r=await api('/api/servers/favorite',srvFind(b.dataset.srvFav));
+  SRV.favorites=r.stored.favorites;srvRender()}));
+ document.querySelectorAll('[data-srv-del]').forEach(b=>b.onclick=()=>runBusy(b,'Deleting…',async()=>{
+  const r=await api('/api/servers/custom/delete',srvFind(b.dataset.srvDel));
+  SRV.custom=r.stored.custom;SRV.favorites=r.stored.favorites;srvRender()}))}
+async function loadServers(){
+ try{const r=await fetch('/api/servers');if(!r.ok)throw new Error('load');
+  SRV=await r.json();srvRender()}
+ catch(e){$('srvProxyState').textContent='Could not load servers from Wockcraft.'}}
+$('srvSearch').addEventListener('input',srvRender);
+$('srvStop').onclick=()=>runBusy($('srvStop'),'Stopping…',async()=>{
+ const r=await api('/api/servers/stop',{});SRV.proxy=r.proxy;srvRender()});
+$('srvJoinAll').onclick=()=>runBusy($('srvJoinAll'),'Starting proxy…',async()=>{
+ const favs=SRV.curated.concat(SRV.custom).filter(s=>SRV.favorites.includes(srvKey(s)));
+ if(!favs.length){showToast('Star a favorite first, then Join all.','error');return}
+ const r=await api('/api/servers/join',{servers:favs});SRV.proxy=r.proxy;srvRender();
+ showToast('All favorites are in LAN Games on Xbox now. Tap one; it connects twice — normal.','ok',9000)});
+$('srvCustomAdd').onclick=()=>runBusy($('srvCustomAdd'),'Saving…',async()=>{
+ const body={name:$('srvCustomName').value,address:$('srvCustomAddr').value,port:Number($('srvCustomPort').value||19132)};
+ const r=await api('/api/servers/custom',body);
+ SRV.custom=r.stored.custom;SRV.favorites=r.stored.favorites;srvRender();
+ showToast('Server saved on this PC.','ok')});
 const _showState3=showState;showState=function(s){_showState3(s);gateEditor(!!(s&&s.selected))};
 gateEditor(false);
 fetch('/api/state').then(r=>r.json()).then(showState);

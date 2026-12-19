@@ -49,7 +49,7 @@ class Import1029Tests(unittest.TestCase):
                      'id="copyCustomSeed"', 'id="applyCustomSeed"',
                      'Attached packs', 'id="attachedPacksFold"', 'Import Package', 'id="pkgBtn"'):
             self.assertIn(hook, p, hook)
-        self.assertEqual(p.count('<p>'), 2)   # Import + Import Package (1.0.55) descriptions
+        self.assertEqual(p.count('<p>'), 2)   # Import + Import Package (1.0.56) descriptions
         for i in ('importFiles', 'customSeed'):
             self.assertEqual(HTML.count('id="%s"' % i), 1, i)
         worlds = HTML[HTML.index('id="downloadCard"'):]
@@ -57,7 +57,7 @@ class Import1029Tests(unittest.TestCase):
         for gone in ('importFiles', 'attachedPacksFold'):
             self.assertNotIn(gone, worlds)
         self.assertIn('level.dat diagnostic', worlds)
-        self.assertIn("STANDALONE_TABS=['import']", HTML)
+        self.assertIn("STANDALONE_TABS=['import','servers']", HTML)
         self.assertEqual(HTML.count('>Send to Xbox</button>'), 1)
         self.assertIn('data-requires-world', p)
         self.assertIn('data-apply-seed', p)
@@ -109,9 +109,9 @@ class Import1029Tests(unittest.TestCase):
         self.assertIn('Test-Path "$i/ui/art/maps"', wf)
         self.assertIn('"%MAPS%"=="0"', bat)
         self.assertIn('0 map pictures', bat)
-        self.assertEqual(app.VERSION, '1.0.55')
-        self.assertIn('v1.0.55', HTML)
-        self.assertIn('1.0.55', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertEqual(app.VERSION, '1.0.56')
+        self.assertIn('v1.0.56', HTML)
+        self.assertIn('1.0.56', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.29 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':

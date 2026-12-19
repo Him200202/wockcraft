@@ -265,14 +265,14 @@ class OpItemBuilder(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_version_and_ui(self):
-        self.assertEqual(app.VERSION, '1.0.55')
-        self.assertIn('v1.0.55', HTML)
-        self.assertIn('1.0.55', (ROOT / 'desktop/WockcraftShell/'
+        self.assertEqual(app.VERSION, '1.0.56')
+        self.assertIn('v1.0.56', HTML)
+        self.assertIn('1.0.56', (ROOT / 'desktop/WockcraftShell/'
                                  'Program.cs').read_text(encoding='utf-8'))
-        # Tabs stay exactly World / Player / Inventory / Import.
-        for tab in ('world', 'player', 'inventory', 'import'):
+        # Tabs stay exactly World / Player / Inventory / Import / Servers (1.0.56).
+        for tab in ('world', 'player', 'inventory', 'import', 'servers'):
             self.assertIn('data-tab="%s"' % tab, HTML)
-        self.assertEqual(HTML.count('role="tab"'), 4)
+        self.assertEqual(HTML.count('role="tab"'), 5)
         for power in pw.POWER_IDS:
             self.assertIn('data-power="%s"' % power, HTML)
         for token in ('Powers', 'powersApply', '/api/powers',

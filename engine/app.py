@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.55'
+VERSION = '1.0.56'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -70,14 +70,14 @@ SESSION = {'broker': None, 'storage': None, 'target': None, 'manifest': None,
            'previews': {}}
 
 try:
-    from . import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
+    from . import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, servers1056, updater, worldtools
     from .xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from .xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from .xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
     from .xbox_cloud.transport import Transport
 except ImportError:  # run as script
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from engine import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, updater, worldtools
+    from engine import import_package1054, leveldb_player, minecraft, moblab, packtools1042, powers1049, servers1056, updater, worldtools
     from engine.xbox_cloud import backup as cloud_backup, discovery, errors as cloud_errors, native_bridge, uploads, workspaces
     from engine.xbox_cloud.common import MINECRAFT_TITLE_ID, ToolError, canonical, require_minecraft, safe_file, sha
     from engine.xbox_cloud.storage import Storage, atoms_of, rebuild_manifest, reference_fingerprint
@@ -2896,6 +2896,31 @@ def set_backup_schedule(minutes, _seconds=None):
             'note': 'No automatic backups; Save timestamped backup '
                     'makes one on demand.'}
 
+# 1.0.56: Servers tab (in Edit). Standalone -- no sign-in, no world.
+# The LAN proxy is FlowLabsWorks/NetherNetProxy (MIT, pinned in
+# servers1056), built in CI; this only starts/stops it.
+SERVER_STORE = servers1056.ServerStore(DATA / 'servers.json')
+SERVER_PROXY = servers1056.ProxyManager(ROOT, DATA)
+SERVER_IMAGES = servers1056.ServerImageCache(DATA / 'server-images')
+
+def servers_state():
+    stored = SERVER_STORE.state()
+    return {'curated': servers1056.CURATED, 'featured': servers1056.FEATURED,
+            'custom': stored['custom'], 'favorites': stored['favorites'],
+            'proxy': SERVER_PROXY.status()}
+
+def servers_check(body):
+    s = servers1056.validate_server(body or {})
+    return {'check': servers1056.check_server(
+        s['address'], s['port'], https_hint=s['https'])}
+
+def servers_join(body):
+    picked = (body or {}).get('servers')
+    if not isinstance(picked, list) or not picked:
+        raise ToolError('Pick at least one server first.')
+    return {'proxy': SERVER_PROXY.start(picked[:20])}
+
+
 def public_state():
     return {**STATE, 'step': ui_step(STATE.get('stage')),
             'version': VERSION, 'update': UPDATER.public(),
@@ -3036,6 +3061,22 @@ class Handler(BaseHTTPRequestHandler):
                                     'private, no-store')])
             except Exception as e:
                 return self._send(400, {'error': plain_error(e)})
+        if path == '/api/servers':
+            try:
+                return self._send(200, servers_state())
+            except Exception as e:
+                return self._send(400, {'error': plain_error(e)})
+        if path == '/api/servers/image':
+            # Runtime-fetched from the server's own site, cached on
+            # this PC; 404 -> the UI shows a letter tile.
+            q = parse_qs(urlsplit(self.path).query)
+            found = SERVER_IMAGES.get((q.get('address') or [''])[0],
+                                      (q.get('site') or [None])[0])
+            if not found:
+                return self._send(404, {'error': 'no image'})
+            return self._send(200, found[0], found[1],
+                              [('Cache-Control', 'private, max-age=86400'),
+                               ('X-Server-Image-Source', found[2])])
         if path == '/api/powers':
             try:
                 return self._send(200, powers_state())
@@ -3107,6 +3148,12 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/package/cancel': result = cancel_package(body)
                 elif path == '/api/package/delete': result = delete_package_item(body)
                 elif path == '/api/package/apply': result = apply_package_item(body)
+                elif path == '/api/servers/check': result = servers_check(body)
+                elif path == '/api/servers/join': result = servers_join(body)
+                elif path == '/api/servers/stop': result = {'proxy': SERVER_PROXY.stop()}
+                elif path == '/api/servers/custom': result = {'stored': SERVER_STORE.save_custom(body)}
+                elif path == '/api/servers/custom/delete': result = {'stored': SERVER_STORE.delete_custom(body)}
+                elif path == '/api/servers/favorite': result = {'stored': SERVER_STORE.toggle_favorite(body)}
                 elif path == '/api/give-items': result = preview_give_items(body)
                 elif path == '/api/powers': result = preview_powers(body)
                 elif path == '/api/injects': result = save_inject(body)
@@ -3131,6 +3178,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == '/api/update/rollback':
                     result = {'rolledBackTo': updater.request_rollback(UPDATER.dir), 'restart': True}
                 elif path == '/api/quit':
+                    SERVER_PROXY.stop()
                     threading.Thread(target=lambda: os._exit(0), daemon=True).start()
                     result = {'bye': True}
                 else:

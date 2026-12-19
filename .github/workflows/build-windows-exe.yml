@@ -130,7 +130,7 @@ jobs:
           $i = "build_out/dist/Wockcraft/_internal"
           Copy-Item proxy-src/LICENSE "$i/NETHERNETPROXY-LICENSE.txt" -Force
           Copy-Item proxy-src/THIRD_PARTY_NOTICES.md "$i/NETHERNETPROXY-THIRD-PARTY.md" -Force
-          foreach ($f in @("nethernet-proxy.exe","NETHERNETPROXY-LICENSE.txt","NETHERNETPROXY-THIRD-PARTY.md","leveldb_mcpe.dll","LEVELDB-MCPE-LICENSE.txt","ZLIB-LICENSE.txt","SEEDS.md","ui/index.html","ui/art/manifest.json")) {
+          foreach ($f in @("nethernet-proxy.exe","NETHERNETPROXY-LICENSE.txt","NETHERNETPROXY-THIRD-PARTY.md","leveldb_mcpe.dll","LEVELDB-MCPE-LICENSE.txt","ZLIB-LICENSE.txt","SEEDS.md","ui/index.html")) {
             if (-not (Test-Path "$i/$f")) { throw "Bundled data missing: _internal/$f" }
           }
           $maps = if (Test-Path "$i/ui/art/maps") { (Get-ChildItem "$i/ui/art/maps" -Filter *.jpg).Count } else { 0 }

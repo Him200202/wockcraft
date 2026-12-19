@@ -5929,7 +5929,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
       </a>
       <div class="mast-side">
         <div class="status" id="statusMast" aria-live="polite"></div>
-        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.58. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.58</span><span class="vh"> Check for updates</span></button>
+        <button class="mast-pill" id="updateBtn" type="button" title="Wockcraft 1.0.59. Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="mast-pill-label">v1.0.59</span><span class="vh"> Check for updates</span></button>
       </div>
     </div>
     <nav class="route is-ready" id="route" style="--count:6;--lit:.0833" aria-label="Steps"><ol class="steps">
@@ -6277,7 +6277,7 @@ details.wc-fold>summary{cursor:pointer;font-weight:700}
     <p class="credit">Minecraft artwork © Mojang. Wockcraft is a fan-made tool, not made, approved or endorsed by Mojang or Microsoft. Not an official Minecraft product.</p>
     <div class="foot-row">
       <span><span class="legal"><span data-no-i18n>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).</span> Wockcraft is a modified version, not the official Save Garage. Free software under the GNU GPL v3, with no warranty.</span></span>
-      <span class="foot-actions"><span id="version">v1.0.58</span></span>
+      <span class="foot-actions"><span id="version">v1.0.59</span></span>
     </div>
   </footer>
   <!-- 1.0.14: loading feedback -- global busy bar + error/ok toast -->
@@ -6470,7 +6470,7 @@ async function sendToXbox(btn){
   $('sendStatus').textContent='Current edits recompiled — confirm to send them to Xbox.'}
  const j=await confirmSend('/api/send-pending',btn,$('sendStatus'));
  if(!j){$('sendStatus').textContent='Nothing sent yet.';return}
- $('sendStatus').textContent=j.created?'New world sent and checked: the cloud has it. Start Minecraft on the Xbox and check it is in your worlds.':'Sent and checked: the cloud has your edited world. Start Minecraft on the Xbox to load it.';
+ $('sendStatus').textContent=j.created?'New world sent and checked: the cloud has it. Fully quit Minecraft on the Xbox (not Quick Resume), reopen it, and check the world is in your worlds.':'Sent and checked: the cloud has your edited world. Fully quit Minecraft on the Xbox (not Quick Resume), then reopen it so it pulls the cloud copy — a suspended game can overwrite the edit with its old local copy. If Xbox asks which save to keep, choose the cloud/newer one.';
  /* 1.0.25: a created world also shows the post-create diagnostic --
     the exact container record Xbox lists (or that it is not listed),
     so an invisible import is diagnosable from this page. */
@@ -6708,7 +6708,7 @@ function prefill(sel){
   setEl(el,'ab_'+t,ab[t]===undefined?undefined:String(ab[t]?1:0))});
  document.querySelectorAll('[data-ability-num]').forEach(el=>setEl(el,'abn_'+el.dataset.abilityNum,ab[el.dataset.abilityNum]));
  setField('xp_level',pl?pl.PlayerLevel:undefined);
- const attr=n=>at[n]?at[n].Current:undefined;
+ const attr=n=>at[n]?(at[n].Current??at[n].Base):undefined;
  const attrMax=n=>at[n]?(at[n].DefaultMax??at[n].Max):undefined;
  setField('ps_health',attr('minecraft:health'));
  setField('ps_max_health',attrMax('minecraft:health'));
@@ -6751,7 +6751,7 @@ Object.entries(PRESETS).forEach(([id,list])=>{const el=$(id);if(!el)return;
  el.parentNode.appendChild(wrap)});
 $('maxStats').onclick=()=>{const vals={ps_health:100,ps_max_health:100,ps_hunger:20,ps_saturation:20,xp_level:100,ps_xp_progress:0.99,ps_movement_speed:0.2,ps_attack_damage:20,ps_knockback_resistance:1,ps_luck:10};
  Object.entries(vals).forEach(([id,v])=>{if($(id))$(id).value=v});
- [['ab_mayfly','1'],['ab_invulnerable','1'],['ab_instabuild','1'],['ab_build','1'],['ab_mine','1']].forEach(([id,v])=>{if($(id))$(id).value=v});
+ [['ab_mayfly','1'],['ab_invulnerable','1'],['ab_instabuild','1'],['ab_build','1'],['ab_mine','1'],['ab_walkSpeed','0.2'],['ab_flySpeed','0.1']].forEach(([id,v])=>{if($(id))$(id).value=v});
  $('error').textContent='Preset stats filled in (chosen values, not game maximums). Then Send to Xbox.'};
 // 1.0.44: no 1,000-item list. Catalog data stays in memory for
 // search only; results render (max 24) only while a slot is open
@@ -6835,7 +6835,7 @@ function applyPlayer(q){
   setEl(el,'ab_'+t,ab[t]===undefined?undefined:String(ab[t]?1:0))});
  document.querySelectorAll('[data-ability-num]').forEach(el=>setEl(el,'abn_'+el.dataset.abilityNum,ab[el.dataset.abilityNum]??pl[el.dataset.abilityNum]));
  setField('xp_level',pl.PlayerLevel);
- const attr=n=>at[n]?at[n].Current:undefined,attrMax=n=>at[n]?(at[n].DefaultMax??at[n].Max):undefined;
+ const attr=n=>at[n]?(at[n].Current??at[n].Base):undefined,attrMax=n=>at[n]?(at[n].DefaultMax??at[n].Max):undefined;
  setField('ps_health',attr('minecraft:health'));setField('ps_max_health',attrMax('minecraft:health'));
  setField('ps_hunger',attr('minecraft:player.hunger'));setField('ps_saturation',attr('minecraft:player.saturation'));
  setField('ps_xp_progress',pl.PlayerLevelProgress);

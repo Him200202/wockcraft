@@ -20,9 +20,9 @@ class FakeIterDB:
 
 class T(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.58')
+        self.assertEqual(app.VERSION, '1.0.59')
         html = (ROOT / 'ui/index.html').read_text(encoding='utf-8')
-        self.assertIn('v1.0.58', html)
+        self.assertIn('v1.0.59', html)
 
     def test_leveldb_scan_paths(self):
         src = (ROOT / 'engine/leveldb_player.py').read_text(encoding='utf-8')

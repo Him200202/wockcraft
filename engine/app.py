@@ -24,7 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = '1.0.58'
+VERSION = '1.0.59'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 PORT = int(os.environ.get('WOCKCRAFT_PORT', '7284'))
 HOST = os.environ.get('WOCKCRAFT_HOST', '127.0.0.1')
@@ -1345,6 +1345,15 @@ def preview_edit(options):
         base, import_world, _c = _attach_base()
     else:
         base, import_world = SESSION.get('files'), False
+    if base and options.get("gamemode") in ("survival", "creative",
+                                             "adventure"):
+        # 1.0.59: level.dat GameType alone does not change an existing
+        # player's mode -- they load PlayerGameMode from LevelDB, so a
+        # World-tab gamemode edit looked like it did nothing in game.
+        # Write both; the level.dat half stays in options.
+        ps = dict(player_edits.get("player_stats") or {})
+        ps.setdefault("gamemode", options["gamemode"])
+        player_edits["player_stats"] = ps
     source = base['level.dat'] if base else SESSION['level_data']
     try:
         edited, changes = minecraft.apply_quick_options(source, options)
@@ -1362,11 +1371,15 @@ def preview_edit(options):
                 backup_confirmed=True,  # 1.0.51: no automatic backup
                 player_key=player_key)
         except minecraft.MinecraftError as e:
-            if set(player_edits) != {"force_cheats"}:
+            gamemode_only = (set(player_edits) == {"player_stats"}
+                             and set(player_edits["player_stats"])
+                             == {"gamemode"})
+            if set(player_edits) != {"force_cheats"} and not gamemode_only:
                 raise ToolError(str(e))
             # World half still lands; say plainly the player half did not.
             changes = changes + [
-                "Force Cheats (player) skipped: %s" % e]
+                "%s (player) skipped: %s" % (
+                    "Gamemode" if gamemode_only else "Force Cheats", e)]
             result = None
         if result is not None:
             changes = changes + result['changes']

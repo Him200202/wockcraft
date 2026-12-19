@@ -144,8 +144,8 @@ class SavedPlayers(unittest.TestCase):
                   '/api/all-players-saved',
                   'achievement earning is disabled'):
             self.assertIn(x, HTML)
-        self.assertEqual(app.VERSION, '1.0.58')
-        self.assertIn('v1.0.58', HTML)
+        self.assertEqual(app.VERSION, '1.0.59')
+        self.assertIn('v1.0.59', HTML)
 
 
 @unittest.skipUnless(L.availability()['available'],

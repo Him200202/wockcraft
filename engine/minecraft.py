@@ -1620,11 +1620,68 @@ def _item_occupied(it):
 def _occupied_slots(items):
     return {_item_slot(it) for it in items if _item_occupied(it)}
 
-def _place_item(items, slot, item):
-    """Put item in slot, removing any placeholder/old entry there first
-    so a slot is never duplicated."""
-    items[:] = [it for it in items if _item_slot(it) != slot]
-    items.append(item)
+def _place_item(items, slot, item, positional=False):
+    """Put item in slot, in the exact shape a real Xbox player uses
+    (Professor's 26.71 world, audited 1.0.59).
+
+    Inventory/EnderChestInventory: 36/27 entries in slot order, each
+    carrying its Slot tag (empty slots are placeholders). Replace the
+    matching entry IN PLACE -- the old code removed it and appended the
+    item at the end, scrambling the order the game wrote.
+
+    Armor/Offhand/Mainhand: POSITIONAL lists. Real entries carry NO
+    Slot tag at all (Armor is 5 compounds, empty ones completely
+    empty; Offhand 1). The old code searched by Slot, found nothing,
+    and appended -- the equipped item landed past the entries the game
+    reads, so armor/offhand edits never showed in game. Replace by
+    index, keep the list length, strip any Slot tag."""
+    if positional:
+        if item.type == COMPOUND:
+            item = Tag(COMPOUND, {k: v for k, v in item.value.items()
+                                  if k != "Slot"})
+        while len(items) <= slot:
+            items.append(Tag(COMPOUND, {}))
+        items[slot] = item
+        return
+    placed = False
+    out = []
+    for it in items:
+        if _item_slot(it) == slot:
+            if not placed:
+                out.append(item); placed = True
+            # duplicate slot entries are dropped, never kept
+        else:
+            out.append(it)
+    if not placed:
+        idx = next((i for i, it in enumerate(out)
+                    if (_item_slot(it) or 0) > slot), len(out))
+        out.insert(idx, item)
+    items[:] = out
+
+def _sync_mainhand(p):
+    """Mainhand mirrors the selected inventory slot (real 26.71 player:
+    SelectedInventorySlot 0, Mainhand[0] = copy of Inventory[0] minus
+    Slot). Editing the selected slot without updating Mainhand leaves
+    a stale copy of the old held item for the game to restore. Only
+    syncs when the game already wrote Mainhand; never invents it."""
+    import copy as _copy
+    mh = p.get("Mainhand"); inv = p.get("Inventory")
+    sel = p.get("SelectedInventorySlot")
+    if (mh is None or mh.type != LIST or inv is None or inv.type != LIST
+            or sel is None or not isinstance(sel.value, int)):
+        return
+    held = next((it for it in inv.value[1]
+                 if _item_slot(it) == sel.value and _item_occupied(it)), None)
+    items = mh.value[1]
+    if held is None:
+        entry = Tag(COMPOUND, {})
+    else:
+        entry = Tag(COMPOUND, {k: _copy.deepcopy(v)
+                               for k, v in held.value.items() if k != "Slot"})
+    if items:
+        items[0] = entry
+    else:
+        items.append(entry)
 
 def inventory_summary(root):
     """Real level.dat inventory, or plainly unavailable. Never a
@@ -1728,12 +1785,22 @@ def _apply_full_preset(root, preset):
     if player is None or player.type!=COMPOUND:
         return ["Inventory skipped: player data is not in level.dat on this world (LevelDB)"]
     p=player.value
-    def put(name,items):
+    def put(name,items,positional=False):
         lst=p.get(name)
         if lst is None: lst=Tag(LIST,(COMPOUND,[])); p[name]=lst
         if lst.type!=LIST: raise MinecraftError("Player %s has an unexpected type; nothing was changed"%name)
-        lst.value=(COMPOUND,[_item("minecraft:"+i,c,slot,e) for slot,(i,c,e) in enumerate(items)])
-    put("Inventory",spec["inventory"]); put("Armor",spec["armor"]); put("Offhand",[spec["offhand"]])
+        old=lst.value[1]
+        made=[_item("minecraft:"+i,c,slot,e) for slot,(i,c,e) in enumerate(items)]
+        if positional:
+            # Armor/Offhand are positional, no Slot tags; keep any extra
+            # entries the game wrote past the ones we replace (real
+            # Armor has 5 entries, we equip 4).
+            made=[Tag(COMPOUND,{k:v for k,v in it.value.items() if k!="Slot"})
+                  for it in made]
+            made+=old[len(made):]
+        lst.value=(COMPOUND,made)
+    put("Inventory",spec["inventory"]); put("Armor",spec["armor"],True)
+    put("Offhand",[spec["offhand"]],True); _sync_mainhand(p)
     return ["Full inventory preset: %s — all 36 slots + armor + offhand replaced. "
             "WARNING: inventory edits are an achievement grey area"%preset]
 
@@ -1762,6 +1829,7 @@ def apply_inventory_preset(root, preset):
                              "nothing was changed" % (len(free), len(wanted)))
     for slot, (name, count, ench) in zip(free, wanted):
         _place_item(items, slot, _item(name, count, slot, ench))
+    _sync_mainhand(p)
     return ["Inventory preset added: %s (%d items). WARNING: inventory edits are "
             "an achievement grey area" % (preset, len(wanted))]
 
@@ -1859,6 +1927,7 @@ def apply_gear(root, material, enchants, experimental_ack=False):
                              "nothing was changed" % (len(free), len(gear)))
     for slot, (name, ench) in zip(free, gear):
         _place_item(items, slot, _item(name, 1, slot, ench or None))
+    _sync_mainhand(player.value)
     over = [n for n, l in clean.items() if l > ENCHANT_CAPS[n]]
     label = "Gear added: %s armor set + %s sword/pickaxe" % (material, tool_mat)
     if clean:
@@ -2083,13 +2152,14 @@ def apply_inventory_items(root, picks, experimental_ack=False, addon_items=()):
         if slot == "offhand" or slot in _ARMOR_SLOTS:
             lst = get_list("Offhand" if slot == "offhand" else "Armor")
             idx = 0 if slot == "offhand" else _ARMOR_SLOTS[slot]
-            _place_item(lst, idx, make(q, idx))
+            _place_item(lst, idx, make(q, idx), positional=True)
             labels.append("%s x%d -> %s%s" % (q["_name"], q["count"], slot, suffix))
         else:
             if slot == "auto":
                 slot = free_after.pop(0)
             _place_item(inv, slot, make(q, slot))
             labels.append("%s x%d -> slot %d%s" % (q["_name"], q["count"], slot, suffix))
+    _sync_mainhand(p)
     return ["Inventory items added [experimental]: " + "; ".join(labels) +
             ". WARNING: inventory edits are an achievement grey area; "
             "backup + Send to Xbox confirmation still gate the send"]
@@ -2297,7 +2367,9 @@ def apply_built_item(root, spec, addon_items=()):
     if lst.type != LIST or (lst.value[1] and lst.value[0] != COMPOUND):
         raise MinecraftError("Player %s has an unexpected type; nothing "
                              "was changed" % list_name)
-    _place_item(lst.value[1], idx, build_built_item_nbt(clean, idx))
+    _place_item(lst.value[1], idx, build_built_item_nbt(clean, idx),
+                positional=(list_name != "Inventory"))
+    _sync_mainhand(p)
     bits = []
     if clean["name"]:
         bits.append('named "%s"' % clean["name"])
@@ -2438,6 +2510,34 @@ def apply_player_stats(root, stats, experimental_ack=False):
             raise MinecraftError("Attribute %s out of range" % key)
         if set_attr(PLAYER_ATTRIBUTES[key], current=v):
             labels.append("%s %g" % (key, v))
+            if key == "movement_speed":
+                # 1.0.59: the movement attribute alone did not move the
+                # player (Professor 26.71). Abilities walkSpeed is the
+                # speed the game derives movement from, so write both,
+                # only where the game already wrote walkSpeed.
+                ab = p.get("abilities")
+                if (ab is not None and ab.type == COMPOUND
+                        and "walkSpeed" in ab.value):
+                    ab.value["walkSpeed"] = Tag(FLOAT, v)
+                    labels.append("walkSpeed %g (movement speed needs "
+                                  "both; game may still reset it -- "
+                                  "Powers super speed is the reliable "
+                                  "route)" % v)
+    if stats.get("gamemode") in ("survival", "creative", "adventure",
+                                  "spectator"):
+        # 1.0.59: level.dat GameType is only the default for new
+        # players; an existing player loads PlayerGameMode. World-tab
+        # gamemode edits now write both (preview_edit routes it here).
+        mode = {"survival": 0, "creative": 1, "adventure": 2,
+                "spectator": 3}[stats["gamemode"]]
+        for key in ("PlayerGameMode", "playerGameType"):
+            if key in p:
+                p[key] = Tag(p[key].type, mode)
+                labels.append("Player gamemode: %s" % stats["gamemode"])
+                break
+        else:
+            labels.append("Player gamemode skipped: no PlayerGameMode "
+                          "in this player")
     if "xp_level" in stats:
         lvl = int(stats["xp_level"])
         if not 0 <= lvl <= 10000:

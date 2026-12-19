@@ -43,9 +43,9 @@ class NoWorldsTab1030Tests(unittest.TestCase):
             self.assertIn(hook, HTML)
 
     def test_version(self):
-        self.assertEqual(app.VERSION, '1.0.58')
-        self.assertIn('v1.0.58', HTML)
-        self.assertIn('1.0.58', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
+        self.assertEqual(app.VERSION, '1.0.59')
+        self.assertIn('v1.0.59', HTML)
+        self.assertIn('1.0.59', (ROOT / 'desktop/WockcraftShell/Program.cs').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.30 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 if __name__ == '__main__':

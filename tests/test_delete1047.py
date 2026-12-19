@@ -352,13 +352,13 @@ class BrokerUiVersionTests(unittest.TestCase):
 
     def test_no_skins_readded_and_version(self):
         self.assertNotIn('skin_pack', HTML)
-        self.assertEqual(app.VERSION, '1.0.58'); self.assertIn('v1.0.58', HTML)
+        self.assertEqual(app.VERSION, '1.0.59'); self.assertIn('v1.0.59', HTML)
         self.assertIn('## 1.0.47 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         self.assertIn('## 1.0.46 additions', (ROOT / 'README.md').read_text(encoding='utf-8'))
         for p in ('desktop/WockcraftShell/Program.cs',
                   'desktop/WockcraftShell/WockcraftShell.csproj',
                   '.github/workflows/build-windows-exe.yml'):
-            self.assertIn('1.0.58', (ROOT / p).read_text(encoding='utf-8'))
+            self.assertIn('1.0.59', (ROOT / p).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
